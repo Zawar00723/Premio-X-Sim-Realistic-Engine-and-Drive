@@ -24,8 +24,22 @@ jobs:
 
       - name: Configure Capacitor & Android
         run: |
-          npm install --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "MyApp" com.myapp.android --web-dir=dist || true
+          npm install --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android @capacitor/status-bar
+          rm -f capacitor.config.ts capacitor.config.js capacitor.config.json
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.premiox.sim",
+            "appName": "Premio X Sim",
+            "webDir": "dist",
+            "plugins": {
+              "StatusBar": {
+                "overlaysWebView": false,
+                "style": "DARK",
+                "backgroundColor": "#000000"
+              }
+            }
+          }
+          EOF
           if [ ! -d "android" ]; then
             npx cap add android
           fi
