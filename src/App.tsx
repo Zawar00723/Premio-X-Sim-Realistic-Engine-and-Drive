@@ -133,6 +133,7 @@ export default function App() {
   const drive3dTimeOfDay = drive3dPrefs.timeOfDay;
   const trafficEnabled = drive3dPrefs.trafficEnabled;
 
+  const appShellRef = useRef<HTMLDivElement | null>(null);
   const appModeRef = useRef<AppMode>(appMode);
   const drive3dPrefsRef = useRef<Drive3DPreferences>(drive3dPrefs);
   const drive3dStateRef = useRef<Drive3DState>(drive3dState);
@@ -2237,6 +2238,12 @@ export default function App() {
         setSteerInputUi(0);
       }
       setDrive3dPrefs((prev) => ({ ...prev, appMode: nextMode }));
+      if (nextMode === 'DRIVE_3D') {
+        window.scrollTo(0, 0);
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+        if (appShellRef.current) appShellRef.current.scrollTop = 0;
+      }
     },
     [ensureAudio, triggerHaptic]
   );
@@ -2422,17 +2429,34 @@ export default function App() {
       ? 'Cold Fast Idle'
       : 'Warm Idle';
 
+  const isLockedViewport = appMode === 'DRIVE_3D' || isPhoneLandscape;
+
+  useEffect(() => {
+    if (!isLockedViewport) return;
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    if (appShellRef.current) {
+      appShellRef.current.scrollTop = 0;
+    }
+  }, [isLockedViewport]);
+
   return (
     <div
+      ref={appShellRef}
       className={`${
-        appMode === 'DRIVE_3D' || isPhoneLandscape
-          ? 'h-dvh overflow-hidden'
-          : 'min-h-dvh pb-safe sm:pb-3'
-      } app-safe-area text-slate-100 flex flex-col justify-between`}
+        isLockedViewport
+          ? 'fixed inset-0 w-full overflow-hidden'
+          : 'min-h-dvh pb-safe sm:pb-3 justify-between'
+      } app-safe-area text-slate-100 flex flex-col`}
     >
       <ToastPopupStack toasts={toasts} onDismiss={dismissToast} />
       {/* COMPACT TOP HEADER BAR */}
-      <header className="sticky sticky-safe-top z-30 tex-dash-vinyl border-b border-white/[0.08] shrink-0">
+      <header
+        className={`${
+          isLockedViewport ? 'relative' : 'sticky sticky-safe-top'
+        } z-30 tex-dash-vinyl border-b border-white/[0.08] shrink-0`}
+      >
         <div
           className={`h-[2px] w-full opacity-85 ${
             isPremio ? 'tex-walnut-trim' : 'tex-brushed-alloy'

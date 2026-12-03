@@ -550,64 +550,11 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       : 'Fan Idle';
 
   return (
-    <div className="relative flex-1 w-full min-h-0 overflow-hidden bg-[#06090f] select-none">
-      {/* Dedicated WebGL Canvas Container (Supports touch/mouse orbit drag in ENGINE_BAY mode) */}
+    <div className="relative flex-1 w-full min-h-0 overflow-hidden bg-[#06090f] select-none flex flex-col">
+      {/* CLEAN SINGLE-ROW TOP HUD BAR (In-flow shrink-0 bar so it never hides behind header in APK WebView) */}
       <div
-        ref={mountRef}
-        onPointerDown={(e) => {
-          if (cameraMode !== 'ENGINE_BAY') return;
-          orbitDragRef.current = {
-            pointerId: e.pointerId,
-            lastX: e.clientX,
-            lastY: e.clientY,
-          };
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          if (cameraMode !== 'ENGINE_BAY' || orbitDragRef.current.pointerId !== e.pointerId) return;
-          const dx = e.clientX - orbitDragRef.current.lastX;
-          const dy = e.clientY - orbitDragRef.current.lastY;
-          orbitDragRef.current.lastX = e.clientX;
-          orbitDragRef.current.lastY = e.clientY;
-          sceneRef.current?.adjustEngineBayOrbit(-dx * 0.0085, dy * 0.0065);
-        }}
-        onPointerUp={(e) => {
-          if (orbitDragRef.current.pointerId === e.pointerId) {
-            orbitDragRef.current.pointerId = null;
-            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-              e.currentTarget.releasePointerCapture(e.pointerId);
-            }
-          }
-        }}
-        onPointerCancel={() => {
-          orbitDragRef.current.pointerId = null;
-        }}
-        onWheel={(e) => {
-          if (cameraMode !== 'ENGINE_BAY') return;
-          sceneRef.current?.adjustEngineBayOrbit(0, 0, e.deltaY * 0.0014);
-        }}
-        className={`absolute inset-0 ${
-          cameraMode === 'ENGINE_BAY' ? 'cursor-grab active:cursor-grabbing touch-none' : ''
-        }`}
-      />
-
-      {contextLost && (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#06090f]/95 text-slate-200 p-6 text-center gap-3">
-          <p className="text-sm font-semibold">3D Graphics Context Paused</p>
-          <button
-            type="button"
-            {...instantPointerButton(() => window.location.reload())}
-            className="touch-none px-4 py-2 rounded-lg bg-sky-500/25 border border-sky-400/50 text-sky-200 text-xs font-semibold cursor-pointer"
-          >
-            Reload View
-          </button>
-        </div>
-      )}
-
-      {/* CLEAN SINGLE-ROW TOP HUD BAR */}
-      <div
-        className={`pointer-events-none absolute z-10 flex items-center justify-between gap-1.5 flex-nowrap ${
-          isPhoneLandscape ? 'top-1 left-1.5 right-1.5' : 'top-1.5 left-2 right-2'
+        className={`relative z-20 shrink-0 bg-[#06090f] border-b border-white/[0.08] flex items-center justify-between gap-1.5 flex-nowrap ${
+          isPhoneLandscape ? 'px-1.5 py-0.5' : 'px-2 py-1'
         }`}
       >
         {!cleanHud ? (
@@ -897,12 +844,65 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
         </div>
       </div>
 
+      {/* 3D VIEWPORT & OVERLAYS (strictly below top HUD bar) */}
+      <div className="relative flex-1 w-full min-h-0 overflow-hidden">
+        {/* Dedicated WebGL Canvas Container (Supports touch/mouse orbit drag in ENGINE_BAY mode) */}
+        <div
+          ref={mountRef}
+          onPointerDown={(e) => {
+            if (cameraMode !== 'ENGINE_BAY') return;
+            orbitDragRef.current = {
+              pointerId: e.pointerId,
+              lastX: e.clientX,
+              lastY: e.clientY,
+            };
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (cameraMode !== 'ENGINE_BAY' || orbitDragRef.current.pointerId !== e.pointerId) return;
+            const dx = e.clientX - orbitDragRef.current.lastX;
+            const dy = e.clientY - orbitDragRef.current.lastY;
+            orbitDragRef.current.lastX = e.clientX;
+            orbitDragRef.current.lastY = e.clientY;
+            sceneRef.current?.adjustEngineBayOrbit(-dx * 0.0085, dy * 0.0065);
+          }}
+          onPointerUp={(e) => {
+            if (orbitDragRef.current.pointerId === e.pointerId) {
+              orbitDragRef.current.pointerId = null;
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+            }
+          }}
+          onPointerCancel={() => {
+            orbitDragRef.current.pointerId = null;
+          }}
+          onWheel={(e) => {
+            if (cameraMode !== 'ENGINE_BAY') return;
+            sceneRef.current?.adjustEngineBayOrbit(0, 0, e.deltaY * 0.0014);
+          }}
+          className={`absolute inset-0 ${
+            cameraMode === 'ENGINE_BAY' ? 'cursor-grab active:cursor-grabbing touch-none' : ''
+          }`}
+        />
+
+        {contextLost && (
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#06090f]/95 text-slate-200 p-6 text-center gap-3">
+            <p className="text-sm font-semibold">3D Graphics Context Paused</p>
+            <button
+              type="button"
+              {...instantPointerButton(() => window.location.reload())}
+              className="touch-none px-4 py-2 rounded-lg bg-sky-500/25 border border-sky-400/50 text-sky-200 text-xs font-semibold cursor-pointer"
+            >
+              Reload View
+            </button>
+          </div>
+        )}
+
       {/* ENGINE BAY INSPECTION OVERLAY BAR (Compact Orbit / Zoom / Hood Latch / Telemetry) */}
       {cameraMode === 'ENGINE_BAY' && (
         <div
-          className={`pointer-events-auto absolute left-2 max-w-[calc(100vw-16px)] z-10 flex flex-wrap items-center gap-1.5 sm:gap-2 rounded-lg bg-[#090d14]/92 border border-amber-400/35 px-2.5 py-1.5 text-[10.5px] text-slate-200 font-mono-tabular shadow-lg ${
-            isPhoneLandscape ? 'top-9' : 'top-11'
-          }`}
+          className="pointer-events-auto absolute top-2 left-2 max-w-[calc(100vw-16px)] z-10 flex flex-wrap items-center gap-1.5 sm:gap-2 rounded-lg bg-[#090d14]/92 border border-amber-400/35 px-2.5 py-1.5 text-[10.5px] text-slate-200 font-mono-tabular shadow-lg"
         >
           <BrandEmblem variant={engineVariant} size={18} />
           <span className="font-bold text-amber-200 whitespace-nowrap">
@@ -965,9 +965,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
         <button
           type="button"
           {...instantPointerButton(() => setHoodOpen(false))}
-          className={`touch-none pointer-events-auto absolute left-2 z-10 flex items-center gap-1.5 rounded-lg bg-amber-500/90 hover:bg-amber-400 border border-amber-200/70 px-2.5 py-1 text-[10.5px] font-bold text-slate-950 font-mono-tabular shadow-lg cursor-pointer ${
-            isPhoneLandscape ? 'top-9' : 'top-11'
-          }`}
+          className="touch-none pointer-events-auto absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-lg bg-amber-500/90 hover:bg-amber-400 border border-amber-200/70 px-2.5 py-1 text-[10.5px] font-bold text-slate-950 font-mono-tabular shadow-lg cursor-pointer"
         >
           <Wrench className="w-3 h-3" />
           <span>Close Hood</span>
@@ -977,8 +975,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       {/* LIVE CAMERA TUNING POPOVER */}
       {camTuneOpen && (
         <div
-          className={`pointer-events-auto absolute right-2 z-20 w-[238px] rounded-xl bg-[#090d14]/95 border border-white/15 p-3 text-[11px] text-slate-200 font-mono-tabular shadow-xl ${
-            isPhoneLandscape ? 'top-9 max-h-[76vh] overflow-y-auto touch-pan-y' : 'top-11'
+          className={`pointer-events-auto absolute top-2 right-2 z-20 w-[238px] rounded-xl bg-[#090d14]/95 border border-white/15 p-3 text-[11px] text-slate-200 font-mono-tabular shadow-xl ${
+            isPhoneLandscape ? 'max-h-[76vh] overflow-y-auto touch-pan-y' : ''
           }`}
         >
           <div className="flex items-center justify-between mb-2">
@@ -2236,6 +2234,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
           </div>
         );
       })()}
+      </div>
     </div>
   );
 };

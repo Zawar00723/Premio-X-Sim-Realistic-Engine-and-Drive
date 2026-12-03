@@ -90,7 +90,7 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": "6cc7a9afaff2d032fcfa6e7e0b31aba3"
   }, {
     "url": "index.html",
-    "revision": "e845b36baec90630ad1a15f10f08083c"
+    "revision": "abb90820fe96b323cd607f80258014d9"
   }, {
     "url": "icon.svg",
     "revision": "fe1325e9fbe3e6d01cf85d1e98a0f1f4"
@@ -104,10 +104,10 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "url": "audio/premio-worklet.js",
     "revision": "235496a61c2c33dffcbfe047a4589924"
   }, {
-    "url": "assets/index-CWxidWhU.css",
+    "url": "assets/index-xKKxh9Na.css",
     "revision": null
   }, {
-    "url": "assets/index-COUhEmNr.js",
+    "url": "assets/index-DOKaoz1C.js",
     "revision": null
   }, {
     "url": "assets/aistudio/toyota-supra-rz-1998_06_d63055a4.png",

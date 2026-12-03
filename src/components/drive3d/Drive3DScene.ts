@@ -261,6 +261,7 @@ export class Drive3DScene {
   private onContextLostBound: (e: Event) => void;
   private onContextRestoredBound: () => void;
   private onResizeBound: () => void;
+  private containerResizeObserver: ResizeObserver | null = null;
   private onContextStatusChange?: (lost: boolean) => void;
   private swRenderBusy = false;
   private lastSwRenderMs = 0;
@@ -418,6 +419,10 @@ export class Drive3DScene {
 
     this.onResizeBound = () => this.handleResize();
     window.addEventListener('resize', this.onResizeBound);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.containerResizeObserver = new ResizeObserver(() => this.handleResize());
+      this.containerResizeObserver.observe(this.container);
+    }
 
     this.onContextLostBound = (e: Event) => {
       e.preventDefault();
@@ -1740,6 +1745,10 @@ export class Drive3DScene {
     this.disposed = true;
 
     window.removeEventListener('resize', this.onResizeBound);
+    if (this.containerResizeObserver) {
+      this.containerResizeObserver.disconnect();
+      this.containerResizeObserver = null;
+    }
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLostBound);
     this.renderer.domElement.removeEventListener(
       'webglcontextrestored',
