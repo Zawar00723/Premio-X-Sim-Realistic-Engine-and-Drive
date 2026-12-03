@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { EngineVariant, HvacVentMode, SimulatorState } from '../types/simulator';
 import { getEngineSpec } from '../engine/engineCatalog';
+import { instantPointerButton, pointerRangeProps } from '../utils/pointerControls';
 
 /** Tracks discrete step changes on a dial value so CSS detent animations replay cleanly only when adjusted */
 function useDialStepAnimation(value: number, epsilon = 0.05) {
@@ -434,8 +435,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
       >
         <button
           type="button"
-          onClick={() => setMobileExpanded(true)}
-          className="flex items-center gap-1 min-w-0 flex-1 text-left cursor-pointer min-h-[26px]"
+          {...instantPointerButton(() => setMobileExpanded(true))}
+          className="touch-none flex items-center gap-1 min-w-0 flex-1 text-left cursor-pointer min-h-[26px]"
         >
           <div
             className={`px-1 py-0.5 rounded border font-mono-tabular text-[9.5px] font-bold whitespace-nowrap overflow-hidden ${themeStyles.lcd}`}
@@ -506,8 +507,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={onToggleAc}
-            className={`min-h-[26px] px-1.5 rounded-md border text-[10px] font-bold cursor-pointer ${
+            {...instantPointerButton(onToggleAc)}
+            className={`touch-none min-h-[26px] px-1.5 rounded-md border text-[10px] font-bold cursor-pointer ${
               climate.hasEcoButton
                 ? !state.acEnabled && hvacOn
                   ? themeStyles.btnActive
@@ -522,8 +523,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
           {climate.hasAuto && (
             <button
               type="button"
-              onClick={onToggleAuto}
-              className={`min-h-[26px] px-1.5 rounded-md border text-[10px] font-bold cursor-pointer ${
+              {...instantPointerButton(onToggleAuto)}
+              className={`touch-none min-h-[26px] px-1.5 rounded-md border text-[10px] font-bold cursor-pointer ${
                 state.acAutoMode && isPowered ? themeStyles.btnActive : themeStyles.btnIdle
               }`}
             >
@@ -532,8 +533,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
           )}
           <button
             type="button"
-            onClick={() => setMobileExpanded(true)}
-            className="min-h-[26px] px-1.5 rounded-md border border-white/[0.1] tex-abs-switch text-[10px] font-semibold text-slate-200 cursor-pointer"
+            {...instantPointerButton(() => setMobileExpanded(true))}
+            className="touch-none min-h-[26px] px-1.5 rounded-md border border-white/[0.1] tex-abs-switch text-[10px] font-semibold text-slate-200 cursor-pointer"
           >
             HVAC ▾
           </button>
@@ -570,8 +571,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
             {compactMobile && (
               <button
                 type="button"
-                onClick={() => setMobileExpanded(false)}
-                className="px-1.5 py-[1px] rounded border border-white/15 text-[9px] text-slate-300 cursor-pointer"
+                {...instantPointerButton(() => setMobileExpanded(false))}
+                className="touch-none px-1.5 py-[1px] rounded border border-white/15 text-[9px] text-slate-300 cursor-pointer"
               >
                 ▴
               </button>
@@ -588,8 +589,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
               <div className="col-span-2 flex flex-col gap-[2px]">
                 <button
                   type="button"
-                  onClick={onSetFrontDefrost || onCycleVentMode}
-                  className={`flex-1 min-h-[30px] rounded-tl-md flex flex-col items-center justify-center px-0.5 cursor-pointer ${btnSurface} ${
+                  {...instantPointerButton(onSetFrontDefrost || onCycleVentMode)}
+                  className={`touch-none flex-1 min-h-[30px] rounded-tl-md flex flex-col items-center justify-center px-0.5 cursor-pointer ${btnSurface} ${
                     state.acVentMode === 'DEFROST' && isPowered
                       ? 'ring-1 ring-amber-400/60'
                       : ''
@@ -633,8 +634,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
 
                 <button
                   type="button"
-                  onClick={onToggleRearDefrost}
-                  className={`flex-1 min-h-[30px] flex flex-col items-center justify-center px-0.5 cursor-pointer relative ${btnSurface}`}
+                  {...instantPointerButton(() => onToggleRearDefrost?.())}
+                  className={`touch-none flex-1 min-h-[30px] flex flex-col items-center justify-center px-0.5 cursor-pointer relative ${btnSurface}`}
                   title="Rear Window Defogger"
                 >
                   {isPowered && state.rearDefrost && (
@@ -752,8 +753,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setClockOffsetMin((m) => m + 60)}
-                      className="flex flex-col items-center cursor-pointer group"
+                      {...instantPointerButton(() => setClockOffsetMin((m) => m + 60))}
+                      className="touch-none flex flex-col items-center cursor-pointer group"
                       title="Adjust Clock Hour (+1h)"
                     >
                       <span className={`text-[7px] font-bold leading-none ${btnTextClass}`}>H</span>
@@ -761,8 +762,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setClockOffsetMin((m) => m + 1)}
-                      className="flex flex-col items-center cursor-pointer group"
+                      {...instantPointerButton(() => setClockOffsetMin((m) => m + 1))}
+                      className="touch-none flex flex-col items-center cursor-pointer group"
                       title="Adjust Clock Minute (+1m)"
                     >
                       <span className={`text-[7px] font-bold leading-none ${btnTextClass}`}>M</span>
@@ -770,10 +771,10 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
+                      {...instantPointerButton(() =>
                         setClockOffsetMin((m) => m - new Date(clockNow.getTime() + m * 60000).getMinutes())
-                      }
-                      className="flex flex-col items-center cursor-pointer group"
+                      )}
+                      className="touch-none flex flex-col items-center cursor-pointer group"
                       title="Reset Minutes to :00"
                     >
                       <span className={`text-[7px] font-bold leading-none ${btnTextClass}`}>:00</span>
@@ -783,8 +784,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
 
                   <button
                     type="button"
-                    onClick={onToggleOutsideTemp}
-                    className="flex items-center gap-1 cursor-pointer group"
+                    {...instantPointerButton(onToggleOutsideTemp)}
+                    className="touch-none flex items-center gap-1 cursor-pointer group"
                     title="Display Outside Ambient Temperature on Green LCD"
                   >
                     <span
@@ -807,8 +808,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
               <div className="col-span-2 flex flex-col gap-[2px]">
                 <button
                   type="button"
-                  onClick={onToggleAuto}
-                  className={`flex-1 min-h-[30px] rounded-tr-md flex items-center justify-center px-0.5 cursor-pointer ${btnSurface} ${
+                  {...instantPointerButton(onToggleAuto)}
+                  className={`touch-none flex-1 min-h-[30px] rounded-tr-md flex items-center justify-center px-0.5 cursor-pointer ${btnSurface} ${
                     state.acAutoMode && isPowered ? 'ring-1 ring-emerald-400/60' : ''
                   }`}
                   title="AUTO Climate Control"
@@ -820,8 +821,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
 
                 <button
                   type="button"
-                  onClick={onTurnOff}
-                  className={`flex-1 min-h-[30px] flex items-center justify-center gap-0.5 px-0.5 cursor-pointer ${btnSurface}`}
+                  {...instantPointerButton(onTurnOff)}
+                  className={`touch-none flex-1 min-h-[30px] flex items-center justify-center gap-0.5 px-0.5 cursor-pointer ${btnSurface}`}
                   title="Turn Climate Control OFF"
                 >
                   <Fan className={`w-2.5 h-2.5 shrink-0 ${btnTextClass}`} />
@@ -835,8 +836,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
               {/* 1. A/C with left green LED indicator bar */}
               <button
                 type="button"
-                onClick={onToggleAc}
-                className={`col-span-2 min-h-[26px] rounded-bl-md flex items-center justify-center gap-1 px-1 cursor-pointer ${btnSurface}`}
+                {...instantPointerButton(onToggleAc)}
+                className={`touch-none col-span-2 min-h-[26px] rounded-bl-md flex items-center justify-center gap-1 px-1 cursor-pointer ${btnSurface}`}
                 title="Toggle A/C Compressor"
               >
                 <span
@@ -853,8 +854,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
               <div className={`col-span-3 min-h-[26px] grid grid-cols-3 items-center ${btnSurface}`}>
                 <button
                   type="button"
-                  onClick={() => onStepFan(-1)}
-                  className={`h-full flex items-center justify-center cursor-pointer hover:bg-white/5 active:scale-90 transition-transform duration-100 ${btnTextClass}`}
+                  {...instantPointerButton(() => onStepFan(-1))}
+                  className={`touch-none h-full flex items-center justify-center cursor-pointer hover:bg-white/5 active:scale-90 transition-transform duration-100 ${btnTextClass}`}
                   title="Fan Speed Down"
                 >
                   ∨
@@ -867,8 +868,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => onStepFan(1)}
-                  className={`h-full flex items-center justify-center cursor-pointer hover:bg-white/5 active:scale-90 transition-transform duration-100 ${btnTextClass}`}
+                  {...instantPointerButton(() => onStepFan(1))}
+                  className={`touch-none h-full flex items-center justify-center cursor-pointer hover:bg-white/5 active:scale-90 transition-transform duration-100 ${btnTextClass}`}
                   title="Fan Speed Up"
                 >
                   ∧
@@ -878,8 +879,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
               {/* 3. MODE */}
               <button
                 type="button"
-                onClick={onCycleVentMode}
-                className={`col-span-2 min-h-[26px] flex items-center justify-center cursor-pointer active:scale-95 transition-transform duration-100 ${btnSurface}`}
+                {...instantPointerButton(onCycleVentMode)}
+                className={`touch-none col-span-2 min-h-[26px] flex items-center justify-center cursor-pointer active:scale-95 transition-transform duration-100 ${btnSurface}`}
                 title="Cycle Vent Airflow Direction"
               >
                 <span className={`text-[8px] ${btnTextClass}`}>MODE</span>
@@ -889,8 +890,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
               <div className={`col-span-3 min-h-[26px] grid grid-cols-3 items-center ${btnSurface}`}>
                 <button
                   type="button"
-                  onClick={() => onStepTemp(-0.5)}
-                  className={`h-full flex items-center justify-center cursor-pointer hover:bg-white/5 active:scale-90 transition-transform duration-100 ${btnTextClass}`}
+                  {...instantPointerButton(() => onStepTemp(-0.5))}
+                  className={`touch-none h-full flex items-center justify-center cursor-pointer hover:bg-white/5 active:scale-90 transition-transform duration-100 ${btnTextClass}`}
                   title="Temperature Down"
                 >
                   ∨
@@ -905,8 +906,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => onStepTemp(0.5)}
-                  className={`h-full flex items-center justify-center cursor-pointer hover:bg-white/5 active:scale-90 transition-transform duration-100 ${btnTextClass}`}
+                  {...instantPointerButton(() => onStepTemp(0.5))}
+                  className={`touch-none h-full flex items-center justify-center cursor-pointer hover:bg-white/5 active:scale-90 transition-transform duration-100 ${btnTextClass}`}
                   title="Temperature Up"
                 >
                   ∧
@@ -917,8 +918,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
               <div className={`col-span-2 min-h-[26px] rounded-br-md grid grid-cols-2 items-center ${btnSurface}`}>
                 <button
                   type="button"
-                  onClick={() => (onSetRecircExact ? onSetRecircExact(true) : onToggleRecirc())}
-                  className={`h-full flex items-center justify-center cursor-pointer hover:bg-white/5 ${
+                  {...instantPointerButton(() => (onSetRecircExact ? onSetRecircExact(true) : onToggleRecirc()))}
+                  className={`touch-none h-full flex items-center justify-center cursor-pointer hover:bg-white/5 ${
                     state.acRecirculate && hvacOn ? 'text-emerald-300' : btnTextClass
                   }`}
                   title="Recirculate Cabin Air"
@@ -927,8 +928,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => (onSetRecircExact ? onSetRecircExact(false) : onToggleRecirc())}
-                  className={`h-full flex items-center justify-center cursor-pointer border-l border-black/50 hover:bg-white/5 ${
+                  {...instantPointerButton(() => (onSetRecircExact ? onSetRecircExact(false) : onToggleRecirc()))}
+                  className={`touch-none h-full flex items-center justify-center cursor-pointer border-l border-black/50 hover:bg-white/5 ${
                     !state.acRecirculate && hvacOn ? 'text-emerald-300' : btnTextClass
                   }`}
                   title="Fresh Outside Air"
@@ -973,8 +974,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
           {compactMobile && (
             <button
               type="button"
-              onClick={() => setMobileExpanded(false)}
-              className="px-1.5 py-[1px] rounded border border-white/15 text-[9px] text-slate-300 cursor-pointer"
+              {...instantPointerButton(() => setMobileExpanded(false))}
+              className="touch-none px-1.5 py-[1px] rounded border border-white/15 text-[9px] text-slate-300 cursor-pointer"
             >
               ▴
             </button>
@@ -1015,9 +1016,10 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
               max={32}
               step={1}
               value={Math.round(state.acSetTempC)}
+              {...pointerRangeProps(16, 32, 1, (val) => onSetTempExact?.(val))}
               onChange={(e) => onSetTempExact?.(Number(e.target.value))}
               aria-label="Mechanical temperature lever"
-              className="flex-1 h-2 rounded-lg appearance-none cursor-pointer bg-gradient-to-r from-sky-500 via-slate-400 to-red-500 accent-amber-300"
+              className="touch-none flex-1 h-2 rounded-lg appearance-none cursor-pointer bg-gradient-to-r from-sky-500 via-slate-400 to-red-500 accent-amber-300"
             />
             <div className="flex items-center gap-1">
               {climate.theme !== 'ek9-lever' && (
@@ -1033,8 +1035,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
                   <button
                     key={step}
                     type="button"
-                    onClick={() => onSetFanExact?.(step)}
-                    className={`min-w-[18px] h-[20px] rounded text-[9px] font-bold border cursor-pointer transition-all duration-150 active:scale-90 ${
+                    {...instantPointerButton(() => onSetFanExact?.(step))}
+                    className={`touch-none min-w-[18px] h-[20px] rounded text-[9px] font-bold border cursor-pointer transition-all duration-150 active:scale-90 ${
                       state.acFanSpeed === step && (step === 0 || isPowered)
                         ? 'bg-amber-500/35 border-amber-300 text-amber-100 scale-[1.03]'
                         : 'border-white/15 bg-black/40 text-slate-400'
@@ -1169,8 +1171,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
           <div className="col-span-4 grid grid-cols-2 gap-0.5">
             <button
               type="button"
-              onClick={() => onStepTemp(-1)}
-              className={`min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer active:scale-95 transition-transform duration-100 ${themeStyles.btnIdle}`}
+              {...instantPointerButton(() => onStepTemp(-1))}
+              className={`touch-none min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer active:scale-95 transition-transform duration-100 ${themeStyles.btnIdle}`}
               title="Cooler temperature"
             >
               <Thermometer className="w-2.5 h-2.5 text-sky-400" />
@@ -1178,8 +1180,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onStepTemp(1)}
-              className={`min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer active:scale-95 transition-transform duration-100 ${themeStyles.btnIdle}`}
+              {...instantPointerButton(() => onStepTemp(1))}
+              className={`touch-none min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer active:scale-95 transition-transform duration-100 ${themeStyles.btnIdle}`}
               title="Warmer temperature"
             >
               <Flame className="w-2.5 h-2.5 text-orange-400" />
@@ -1189,8 +1191,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
         ) : (
           <button
             type="button"
-            onClick={onCycleVentMode}
-            className={`col-span-4 min-h-[24px] rounded border flex items-center justify-center gap-1 cursor-pointer active:scale-95 transition-transform duration-100 ${themeStyles.btnIdle}`}
+            {...instantPointerButton(onCycleVentMode)}
+            className={`touch-none col-span-4 min-h-[24px] rounded border flex items-center justify-center gap-1 cursor-pointer active:scale-95 transition-transform duration-100 ${themeStyles.btnIdle}`}
           >
             <Wind className="w-2.5 h-2.5" />
             <span>{formatVentShort(state.acVentMode)}</span>
@@ -1201,8 +1203,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
           <div className="col-span-4 grid grid-cols-2 gap-0.5">
             <button
               type="button"
-              onClick={() => onStepFan(-1)}
-              className={`min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer active:scale-95 transition-transform duration-100 ${themeStyles.btnIdle}`}
+              {...instantPointerButton(() => onStepFan(-1))}
+              className={`touch-none min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer active:scale-95 transition-transform duration-100 ${themeStyles.btnIdle}`}
               title="Decrease blower fan speed"
             >
               <Fan
@@ -1213,8 +1215,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onStepFan(1)}
-              className={`min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer active:scale-95 transition-transform duration-100 ${themeStyles.btnIdle}`}
+              {...instantPointerButton(() => onStepFan(1))}
+              className={`touch-none min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer active:scale-95 transition-transform duration-100 ${themeStyles.btnIdle}`}
               title="Increase blower fan speed"
             >
               <Fan
@@ -1227,8 +1229,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
         ) : (
           <button
             type="button"
-            onClick={onToggleRecirc}
-            className={`col-span-4 min-h-[24px] rounded border flex items-center justify-center gap-1 cursor-pointer ${
+            {...instantPointerButton(onToggleRecirc)}
+            className={`touch-none col-span-4 min-h-[24px] rounded border flex items-center justify-center gap-1 cursor-pointer ${
               state.acRecirculate && isPowered ? themeStyles.btnActive : themeStyles.btnIdle
             }`}
           >
@@ -1239,8 +1241,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
 
         <button
           type="button"
-          onClick={onToggleAc}
-          className={`col-span-2 min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer ${
+          {...instantPointerButton(onToggleAc)}
+          className={`touch-none col-span-2 min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer ${
             climate.hasEcoButton
               ? !state.acEnabled && hvacOn
                 ? themeStyles.btnActive
@@ -1258,8 +1260,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
         {climate.hasAuto ? (
           <button
             type="button"
-            onClick={onToggleAuto}
-            className={`col-span-2 min-h-[24px] rounded border flex items-center justify-center cursor-pointer ${
+            {...instantPointerButton(onToggleAuto)}
+            className={`touch-none col-span-2 min-h-[24px] rounded border flex items-center justify-center cursor-pointer ${
               state.acAutoMode && isPowered ? themeStyles.btnActive : themeStyles.btnIdle
             }`}
           >
@@ -1268,8 +1270,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
         ) : (
           <button
             type="button"
-            onClick={onTurnOff}
-            className={`col-span-2 min-h-[24px] rounded border flex items-center justify-center cursor-pointer ${themeStyles.btnIdle}`}
+            {...instantPointerButton(onTurnOff)}
+            className={`touch-none col-span-2 min-h-[24px] rounded border flex items-center justify-center cursor-pointer ${themeStyles.btnIdle}`}
           >
             OFF
           </button>
@@ -1281,8 +1283,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
         {climate.hasOutsideTempButton ? (
           <button
             type="button"
-            onClick={onToggleOutsideTemp}
-            className={`col-span-4 min-h-[24px] rounded border flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+            {...instantPointerButton(onToggleOutsideTemp)}
+            className={`touch-none col-span-4 min-h-[24px] rounded border flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
               state.acShowOutsideTemp && isPowered ? themeStyles.btnActive : themeStyles.btnIdle
             }`}
             title="Show Outside Ambient Temperature on Climate Dash"
@@ -1297,8 +1299,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
 
         <button
           type="button"
-          onClick={onCycleVentMode}
-          className={`col-span-3 min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer ${
+          {...instantPointerButton(onCycleVentMode)}
+          className={`touch-none col-span-3 min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer ${
             state.acVentMode === 'DEFROST' && isPowered
               ? 'bg-amber-500/25 border-amber-400/65 text-amber-200'
               : themeStyles.btnIdle
@@ -1312,8 +1314,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
 
         <button
           type="button"
-          onClick={onToggleRecirc}
-          className={`col-span-3 min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer ${
+          {...instantPointerButton(onToggleRecirc)}
+          className={`touch-none col-span-3 min-h-[24px] rounded border flex items-center justify-center gap-0.5 cursor-pointer ${
             state.acRecirculate && isPowered ? themeStyles.btnActive : themeStyles.btnIdle
           }`}
           title="Recirculate Cabin Air vs Fresh Outside Air"
@@ -1324,8 +1326,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
         {climate.hasMaxAc && onMaxAc ? (
           <button
             type="button"
-            onClick={onMaxAc}
-            className={`col-span-2 min-h-[24px] rounded border flex items-center justify-center cursor-pointer ${
+            {...instantPointerButton(onMaxAc)}
+            className={`touch-none col-span-2 min-h-[24px] rounded border flex items-center justify-center cursor-pointer ${
               hvacOn && state.acEnabled && state.acFanSpeed === maxFan && state.acSetTempC <= 17
                 ? themeStyles.btnActive
                 : themeStyles.btnIdle
@@ -1337,8 +1339,8 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
         ) : (
           <button
             type="button"
-            onClick={onTurnOff}
-            className={`col-span-2 min-h-[24px] rounded border flex items-center justify-center cursor-pointer ${
+            {...instantPointerButton(onTurnOff)}
+            className={`touch-none col-span-2 min-h-[24px] rounded border flex items-center justify-center cursor-pointer ${
               !hvacOn ? 'bg-slate-700/40 border-white/15 text-slate-300' : themeStyles.btnIdle
             }`}
           >

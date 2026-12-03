@@ -10,6 +10,7 @@ import {
 import { EngineVariant, SimulatorState } from '../types/simulator';
 import { getEngineSpec } from '../engine/engineCatalog';
 import { ClimateControlPanel } from './ClimateControlPanel';
+import { instantPointerButton } from '../utils/pointerControls';
 
 interface ClimateSidebarProps {
   isOpen: boolean;
@@ -91,10 +92,10 @@ export const ClimateSidebar: React.FC<ClimateSidebarProps> = ({
       {!isOpen && (
         <button
           type="button"
-          onClick={onOpen}
+          {...instantPointerButton(onOpen)}
           aria-label="Open A/C & Climate Sidebar"
           title="Open A/C & Climate Menu"
-          className={`hidden md:flex fixed right-0 top-1/2 -translate-y-1/2 z-40 touch-manipulation select-none cursor-pointer group flex-col items-center gap-1 py-2.5 pl-2 pr-1.5 rounded-l-2xl border border-r-0 backdrop-blur-md transition-all duration-200 active:scale-95 shadow-[-6px_0_24px_rgba(0,0,0,0.7)] ${
+          className={`touch-none hidden md:flex fixed right-0 top-1/2 -translate-y-1/2 z-40 select-none cursor-pointer group flex-col items-center gap-1 py-2.5 pl-2 pr-1.5 rounded-l-2xl border border-r-0 backdrop-blur-md transition-all duration-200 active:scale-95 shadow-[-6px_0_24px_rgba(0,0,0,0.7)] ${
             isCooling
               ? 'bg-[#0b1915]/95 border-emerald-400/55 text-emerald-200'
               : isHeating
@@ -143,8 +144,12 @@ export const ClimateSidebar: React.FC<ClimateSidebarProps> = ({
       {/* BACKDROP OVERLAY */}
       {isOpen && (
         <div
-          onClick={onClose}
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] transition-opacity duration-200"
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            onClose();
+          }}
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] transition-opacity duration-200 touch-none"
           aria-hidden="true"
         />
       )}
@@ -196,16 +201,16 @@ export const ClimateSidebar: React.FC<ClimateSidebarProps> = ({
 
           <button
             type="button"
-            onClick={onClose}
+            {...instantPointerButton(onClose)}
             aria-label="Close Climate Sidebar"
-            className="min-h-[34px] min-w-[34px] rounded-xl tex-abs-switch border border-white/[0.1] text-slate-300 hover:text-white flex items-center justify-center cursor-pointer shrink-0"
+            className="touch-none min-h-[34px] min-w-[34px] rounded-xl tex-abs-switch border border-white/[0.1] text-slate-300 hover:text-white flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Scrollable Full-Size OEM Climate Control Deck + Live Thermal Telemetry */}
-        <div className="flex-1 overflow-y-auto p-3.5 flex flex-col gap-3">
+        <div className="flex-1 overflow-y-auto touch-pan-y p-3.5 flex flex-col gap-3">
           {!isPowered && (
             <div className="px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-400/35 text-xs text-amber-200 font-medium">
               Turn ignition key to ON or start engine to power the A/C blower and compressor.

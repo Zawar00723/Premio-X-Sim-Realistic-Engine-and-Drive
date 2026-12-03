@@ -144,13 +144,21 @@ export const BrandClusters: React.FC<BrandClusterProps> = (props) => {
       lit: boolean,
       glowColor: string,
       icon: React.ReactNode,
-      onClick?: () => void,
+      onAction?: () => void,
       tooltip?: string
     ) => (
       <g
         transform={`translate(${cx}, ${cy})`}
-        onClick={onClick}
-        className={onClick ? 'cursor-pointer' : undefined}
+        onPointerDown={
+          onAction
+            ? (e) => {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                e.preventDefault();
+                onAction();
+              }
+            : undefined
+        }
+        className={onAction ? 'cursor-pointer touch-none' : undefined}
       >
         {tooltip && <title>{tooltip}</title>}
         <circle
@@ -793,7 +801,15 @@ export const BrandClusters: React.FC<BrandClusterProps> = (props) => {
               </g>
 
               {/* Lower Mechanical 4-Digit Trip Meter Rolling Drums (Tap to switch Trip A / B) */}
-              <g transform="translate(425, 200)" className="cursor-pointer" onClick={onToggleOdoMode}>
+              <g
+                transform="translate(425, 200)"
+                className="cursor-pointer touch-none"
+                onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
+                  e.preventDefault();
+                  onToggleOdoMode();
+                }}
+              >
                 <title>Tap to switch Trip A / Trip B · Hold stalk pin to reset</title>
                 <rect
                   x="0"

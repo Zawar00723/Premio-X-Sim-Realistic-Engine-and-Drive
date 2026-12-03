@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { instantPointerButton } from '../utils/pointerControls';
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -14,8 +15,8 @@ export const PWAInstallButton: React.FC = () => {
     return (
       <button
         type="button"
-        onClick={install}
-        className="flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-lg bg-sky-600/20 border border-sky-500/40 text-sky-300 text-xs font-medium hover:bg-sky-600/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        {...instantPointerButton(() => void install())}
+        className="touch-none flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-lg bg-sky-600/20 border border-sky-500/40 text-sky-300 text-xs font-medium hover:bg-sky-600/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         <Download className="w-3.5 h-3.5" />
         <span>Install App</span>
@@ -28,8 +29,8 @@ export const PWAInstallButton: React.FC = () => {
       <>
         <button
           type="button"
-          onClick={() => setShowIOSGuide(true)}
-          className="flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-lg tex-abs-switch border border-white/[0.1] text-slate-200 text-xs font-medium hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          {...instantPointerButton(() => setShowIOSGuide(true))}
+          className="touch-none flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-lg tex-abs-switch border border-white/[0.1] text-slate-200 text-xs font-medium hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Install</span>
@@ -45,9 +46,9 @@ export const PWAInstallButton: React.FC = () => {
                 </h3>
                 <button
                   type="button"
-                  onClick={() => setShowIOSGuide(false)}
+                  {...instantPointerButton(() => setShowIOSGuide(false))}
                   aria-label="Close install guide"
-                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white"
+                  className="touch-none min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -59,8 +60,8 @@ export const PWAInstallButton: React.FC = () => {
               </p>
               <button
                 type="button"
-                onClick={() => setShowIOSGuide(false)}
-                className="mt-5 w-full min-h-[44px] rounded-xl tex-abs-switch border border-white/[0.1] text-sm font-medium text-white hover:border-white/25 transition-colors cursor-pointer"
+                {...instantPointerButton(() => setShowIOSGuide(false))}
+                className="touch-none mt-5 w-full min-h-[44px] rounded-xl tex-abs-switch border border-white/[0.1] text-sm font-medium text-white hover:border-white/25 transition-colors cursor-pointer"
               >
                 Got it
               </button>

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { IgnitionState, SimulatorState } from '../types/simulator';
+import { instantPointerButton } from '../utils/pointerControls';
 
 interface IgnitionKeyModuleProps {
   state: SimulatorState;
@@ -217,6 +218,7 @@ export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
           onPointerMove={handleKeyBoxPointerMove}
           onPointerUp={finishKeyBoxDrag}
           onPointerCancel={finishKeyBoxDrag}
+          onLostPointerCapture={finishKeyBoxDrag}
           onContextMenu={(e) => e.preventDefault()}
           role="button"
           tabIndex={0}
@@ -299,6 +301,7 @@ export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
           onPointerMove={handleCylinderPointerMove}
           onPointerUp={handleCylinderPointerUp}
           onPointerCancel={handleCylinderPointerUp}
+          onLostPointerCapture={handleCylinderPointerUp}
           onContextMenu={(e) => e.preventDefault()}
           className={`col-span-7 relative rounded-xl tex-console-panel border transition-colors touch-none flex items-center justify-between ${
             compact
@@ -326,12 +329,10 @@ export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
                     key={pos}
                     type="button"
                     disabled={!state.keyInIgnition}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!state.keyInIgnition) return;
-                      onSetIgnition(pos);
-                    }}
+                    {...instantPointerButton(() => onSetIgnition(pos), {
+                      stopPropagation: true,
+                      disabled: !state.keyInIgnition,
+                    })}
                     className={`px-1.5 py-0.5 min-h-[20px] sm:min-h-[22px] rounded text-[9px] sm:text-[9.5px] font-mono-tabular font-semibold transition-colors ${
                       active
                         ? pos === 'OFF'

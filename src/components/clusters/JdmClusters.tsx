@@ -134,15 +134,23 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
           <polygon
             points="324,142 336,134 336,139 346,139 346,145 336,145 336,150"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('LEFT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('LEFT');
+            }}
             opacity={leftTurnOn ? 1 : isPowered ? 0.1 : 0.03}
           />
           <polygon
             points="596,142 584,134 584,139 574,139 574,145 584,145 584,150"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('RIGHT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('RIGHT');
+            }}
             opacity={rightTurnOn ? 1 : isPowered ? 0.1 : 0.03}
           />
           <g transform="translate(451, 128)" opacity={highBeamOn ? 1 : isPowered ? 0.08 : 0.025}>
@@ -267,7 +275,14 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
             {isMph ? `${Math.round(displaySpeedKmh)} km/h` : `${mphVal} mph`}
           </text>
 
-          <g className="cursor-pointer" onClick={onToggleOdoMode}>
+          <g
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleOdoMode();
+            }}
+          >
             <rect
               x="362"
               y="216"
@@ -377,7 +392,16 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
         </g>
 
         <g transform="translate(754, 252)">
-          <g transform="translate(-44, 2)" className="cursor-pointer" onClick={onToggleSeatbelt} opacity={seatbeltWarnOn ? 1 : 0.14}>
+          <g
+            transform="translate(-44, 2)"
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleSeatbelt();
+            }}
+            opacity={seatbeltWarnOn ? 1 : 0.14}
+          >
             <circle cx="9" cy="3.5" r="2.8" fill="#ef4444" />
             <path d="M3 16 L5.5 8.5 L12.5 8.5 L15 16 Z" fill="#ef4444" />
             <line x1="2" y1="6.5" x2="15" y2="17" stroke="#ef4444" strokeWidth="1.4" />
@@ -457,15 +481,23 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
           <polygon
             points="318,46 330,39 330,43 340,43 340,49 330,49 330,53"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('LEFT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('LEFT');
+            }}
             opacity={leftTurnOn ? 1 : isPowered ? 0.1 : 0.03}
           />
           <polygon
             points="578,46 566,39 566,43 556,43 556,49 566,49 566,53"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('RIGHT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('RIGHT');
+            }}
             opacity={rightTurnOn ? 1 : isPowered ? 0.1 : 0.03}
           />
           <g transform="translate(350, 39)" opacity={highBeamOn ? 1 : isPowered ? 0.08 : 0.025}>
@@ -506,7 +538,16 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
           </text>
 
           {/* Stepped GT-R Blue Pie-Cut MFD Wedge */}
-          <g clipPath="url(#gtrTachWedgeClip)" className="cursor-pointer" onClick={onToggleOdoMode} opacity={mfdRelOpacity}>
+          <g
+            clipPath="url(#gtrTachWedgeClip)"
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleOdoMode();
+            }}
+            opacity={mfdRelOpacity}
+          >
             <polygon
               points="444,166 575,166 575,295 386,295"
               fill={isPowered ? 'url(#gtrBlueLcd)' : '#0f172a'}
@@ -643,15 +684,23 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
           <polygon
             points="286,76 298,68 298,73 308,73 308,79 298,79 298,84"
             fill="#22c55e"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('LEFT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('LEFT');
+            }}
             opacity={leftTurnOn ? 1 : 0.25}
           />
           <polygon
             points="606,76 594,68 594,73 584,73 584,79 594,79 594,84"
             fill="#22c55e"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('RIGHT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('RIGHT');
+            }}
             opacity={rightTurnOn ? 1 : 0.25}
           />
         </g>
@@ -664,7 +713,14 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
             {renderArcTicks(168, 180, 94, maxSupraSpd, 5, 4, maxSupraSpd + 10, spdStart, spdSweep, supInk, '#ef4444', 11, 5.5, 'supSpd')}
             {renderArcNumbers(168, 180, 69, maxSupraSpd, 20, 1, maxSupraSpd + 10, spdStart, spdSweep, supNum, '#f87171', 13, 'supSpdN')}
           </g>
-          <g className="cursor-pointer" onClick={onToggleOdoMode}>
+          <g
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleOdoMode();
+            }}
+          >
             <rect x="132" y="140" width="72" height="15" rx="2" fill="#090a0d" stroke="#3f3f46" strokeWidth="0.9" />
             <text x="168" y="151" fill={dashLightsOn ? '#fbbf24' : '#f8fafc'} fontSize="10.5" fontWeight="700" fontFamily="JetBrains Mono, monospace" textAnchor="middle" letterSpacing="0.08em">
               {Math.floor(state.odometerKm).toString().padStart(6, '0')}
@@ -769,15 +825,23 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
           <polygon
             points="324,52 336,45 336,49 345,49 345,55 336,55 336,59"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('LEFT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('LEFT');
+            }}
             opacity={leftTurnOn ? 1 : isPowered ? 0.1 : 0.03}
           />
           <polygon
             points="596,52 584,45 584,49 575,49 575,55 584,55 584,59"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('RIGHT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('RIGHT');
+            }}
             opacity={rightTurnOn ? 1 : isPowered ? 0.1 : 0.03}
           />
           <g transform="translate(451, 32)" opacity={highBeamOn ? 1 : isPowered ? 0.08 : 0.025}>
@@ -856,7 +920,14 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
           <text x="498" y="216" fill="#94a3b8" fontSize="8.5" fontWeight="700">{isMph ? 'km/h' : 'mph'}</text>
           <text x="528" y="240" fill="#e2e8f0" fontSize="9.5" fontWeight="700">{isMph ? 'MPH' : 'KM/H'}</text>
 
-          <g className="cursor-pointer" onClick={onToggleOdoMode}>
+          <g
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleOdoMode();
+            }}
+          >
             <rect x="424" y="226" width="72" height="22" rx="2.5" fill={stiLcdBg} stroke="#1e2420" strokeWidth="1.2" />
             <text x="460" y="241" fill="#111812" fontSize="11.5" fontWeight="800" fontFamily="JetBrains Mono, monospace" textAnchor="middle">
               {isPowered ? odoValueText.trim() : ''}
@@ -955,8 +1026,12 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
           fill="#22c55e"
           stroke="#14532d"
           strokeWidth="1"
-          className="cursor-pointer"
-          onClick={() => onToggleTurn?.('LEFT')}
+          className="cursor-pointer touch-none"
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            onToggleTurn?.('LEFT');
+          }}
           opacity={leftTurnOn ? 1 : 0.35}
         />
         <polygon
@@ -964,8 +1039,12 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
           fill="#22c55e"
           stroke="#14532d"
           strokeWidth="1"
-          className="cursor-pointer"
-          onClick={() => onToggleTurn?.('RIGHT')}
+          className="cursor-pointer touch-none"
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            onToggleTurn?.('RIGHT');
+          }}
           opacity={rightTurnOn ? 1 : 0.35}
         />
         <g transform="translate(461, 28)" opacity={highBeamOn ? 1 : 0.14}>
@@ -1029,7 +1108,14 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
         {renderArcNumbers(728, 168, 66, maxRxSpd, 20, 1, maxRxSpd + 10, 135, 270, '#0f172a', '#dc2626', 12.5, 'rxSpdN')}
         <text x="728" y="134" fill="#1e293b" fontSize="9" fontWeight="800" textAnchor="middle">{isMph ? 'mph' : 'km/h'}</text>
 
-        <g className="cursor-pointer" onClick={onToggleOdoMode}>
+        <g
+          className="cursor-pointer touch-none"
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            onToggleOdoMode();
+          }}
+        >
           <rect x="684" y="208" width="88" height="22" rx="2.5" fill={dashLightsOn ? '#2d1910' : '#1f1410'} stroke={dashLightsOn ? '#f97316' : '#475569'} strokeWidth="1.2" />
           <text x="728" y="218" fill="#fb923c" fontSize="9" fontWeight="800" fontFamily="JetBrains Mono, monospace" textAnchor="middle">
             {isPowered ? Math.floor(state.odometerKm).toString().padStart(6, '0') : ''}

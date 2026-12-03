@@ -242,15 +242,23 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
           <polygon
             points="336,54 347,47 347,51 356,51 356,57 347,57 347,61"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('LEFT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('LEFT');
+            }}
             opacity={leftTurnOn ? 1 : isPowered ? 0.14 : 0.03}
           />
           <polygon
             points="584,54 573,47 573,51 564,51 564,57 573,57 573,61"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('RIGHT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('RIGHT');
+            }}
             opacity={rightTurnOn ? 1 : isPowered ? 0.14 : 0.03}
           />
           <g transform="translate(451, 47)" opacity={highBeamOn ? 1 : isPowered ? 0.1 : 0.03}>
@@ -298,7 +306,20 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
             </text>
 
             <line x1="336" y1="234" x2="584" y2="234" stroke="#334155" strokeWidth="0.9" />
-            <text x="348" y="250" fill="#f1f5f9" fontSize="10.5" fontWeight="700" fontFamily="JetBrains Mono, monospace" className="cursor-pointer" onClick={onToggleOdoMode}>
+            <text
+              x="348"
+              y="250"
+              fill="#f1f5f9"
+              fontSize="10.5"
+              fontWeight="700"
+              fontFamily="JetBrains Mono, monospace"
+              className="cursor-pointer touch-none"
+              onPointerDown={(e) => {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                e.preventDefault();
+                onToggleOdoMode();
+              }}
+            >
               {state.odometerKm.toFixed(1)} km
             </text>
             <g transform="translate(460, 251)" textAnchor="middle" fontSize="12" fontWeight="800" fontFamily="Outfit, sans-serif">
@@ -450,15 +471,23 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
           <polygon
             points="266,58 276,52 276,56 284,56 284,60 276,60 276,64"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('LEFT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('LEFT');
+            }}
             opacity={leftTurnOn ? 1 : isPowered ? 0.14 : 0.03}
           />
           <polygon
             points="654,58 644,52 644,56 636,56 636,60 644,60 644,64"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('RIGHT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('RIGHT');
+            }}
             opacity={rightTurnOn ? 1 : isPowered ? 0.14 : 0.03}
           />
           <g transform="translate(670, 50)" opacity={highBeamOn ? 1 : isPowered ? 0.1 : 0.03}>
@@ -593,7 +622,20 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
           </text>
           <text x="514" y="208" fill="#94a3b8" fontSize="11" fontWeight="700">{isMph ? 'MPH' : 'km/h'}</text>
 
-          <text x="314" y="252" fill="#e2e8f0" fontSize="9.8" fontWeight="700" fontFamily="JetBrains Mono, monospace" className="cursor-pointer" onClick={onToggleOdoMode}>
+          <text
+            x="314"
+            y="252"
+            fill="#e2e8f0"
+            fontSize="9.8"
+            fontWeight="700"
+            fontFamily="JetBrains Mono, monospace"
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleOdoMode();
+            }}
+          >
             {Math.floor(state.odometerKm)} km
           </text>
           <g transform="translate(460, 252)" textAnchor="middle" fontSize="12" fontWeight="800" fontFamily="Outfit, sans-serif">
@@ -750,7 +792,14 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
           <g clipPath="url(#amgCenterMfdClip)">
             <rect x="370" y="76" width="180" height="180" fill="#0d0f14" />
             <rect x="370" y="182" width="180" height="74" fill={isPowered ? 'url(#amgGoldMfd)' : '#141311'} />
-            <g className="cursor-pointer" onClick={onToggleOdoMode}>
+            <g
+              className="cursor-pointer touch-none"
+              onPointerDown={(e) => {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                e.preventDefault();
+                onToggleOdoMode();
+              }}
+            >
               <rect x="424" y="128" width="72" height="44" rx="4" fill="#090b0f" stroke="#cbd5e1" strokeWidth="1.4" />
               <text x="460" y="143" fill="#f8fafc" fontSize="11.5" fontWeight="700" fontFamily="JetBrains Mono, monospace" textAnchor="middle">
                 {state.odoMode === 'TRIP B' ? state.tripBKm.toFixed(1) : state.tripAKm.toFixed(1)}
@@ -798,15 +847,23 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
           <polygon
             points="278,62 290,55 290,59 299,59 299,65 290,65 290,69"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('LEFT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('LEFT');
+            }}
             opacity={leftTurnOn ? 1 : isPowered ? 0.14 : 0.03}
           />
           <polygon
             points="642,62 630,55 630,59 621,59 621,65 630,65 630,69"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('RIGHT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('RIGHT');
+            }}
             opacity={rightTurnOn ? 1 : isPowered ? 0.14 : 0.03}
           />
           <g transform="translate(451, 102)" opacity={highBeamOn ? 1 : isPowered ? 0.12 : 0.03}>
@@ -867,15 +924,23 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
           <polygon
             points="344,76 355,69 355,73 364,73 364,79 355,79 355,83"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('LEFT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('LEFT');
+            }}
             opacity={leftTurnOn ? 1 : isPowered ? 0.14 : 0.03}
           />
           <polygon
             points="576,76 565,69 565,73 556,73 556,79 565,79 565,83"
             fill="#4ade80"
-            className="cursor-pointer"
-            onClick={() => onToggleTurn?.('RIGHT')}
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleTurn?.('RIGHT');
+            }}
             opacity={rightTurnOn ? 1 : isPowered ? 0.14 : 0.03}
           />
         </g>
@@ -913,7 +978,15 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
             GLOW PREHEAT
           </text>
 
-          <g className="cursor-pointer" onClick={onToggleOdoMode} opacity={state.isCranking ? Math.min(2.6, effMfdOpacity / Math.max(0.08, effDialOpacity)) : 1}>
+          <g
+            className="cursor-pointer touch-none"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              onToggleOdoMode();
+            }}
+            opacity={state.isCranking ? Math.min(2.6, effMfdOpacity / Math.max(0.08, effDialOpacity)) : 1}
+          >
             <rect x="394" y="106" width="132" height="66" rx="3" fill={isPowered || dashLightsOn ? 'url(#vwRedMfd)' : '#1a0808'} stroke={dashLightsOn ? '#ef4444' : '#7f1d1d'} strokeWidth="1" />
             <text x="402" y="122" fill="#fecaca" fontSize="9" fontWeight="700" fontFamily="JetBrains Mono, monospace">
               {isPowered ? `${ambientTempC.toFixed(1)}°C` : ''}
@@ -1068,15 +1141,23 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
         <polygon
           points="150,118 164,109 164,114 176,114 176,122 164,122 164,127"
           fill="#22c55e"
-          className="cursor-pointer"
-          onClick={() => onToggleTurn?.('LEFT')}
+          className="cursor-pointer touch-none"
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            onToggleTurn?.('LEFT');
+          }}
           opacity={leftTurnOn ? 1 : 0.2}
         />
         <polygon
           points="770,118 756,109 756,114 744,114 744,122 756,122 756,127"
           fill="#22c55e"
-          className="cursor-pointer"
-          onClick={() => onToggleTurn?.('RIGHT')}
+          className="cursor-pointer touch-none"
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            onToggleTurn?.('RIGHT');
+          }}
           opacity={rightTurnOn ? 1 : 0.2}
         />
         <rect x="420" y="72" width="72" height="20" rx="4" fill="#13161b" stroke="#374151" strokeWidth="1" />
@@ -1187,7 +1268,16 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
         <rect x="843" y="184" width="7.5" height="7.5" fill="#ef4444" />
 
         {/* Classic BMW Amber-Orange Bottom Center LCD */}
-        <g transform="translate(384, 272)" className="cursor-pointer" onClick={onToggleOdoMode} opacity={state.isCranking ? Math.min(2.0, effMfdOpacity / Math.max(0.08, effDialOpacity)) : 1}>
+        <g
+          transform="translate(384, 272)"
+          className="cursor-pointer touch-none"
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            onToggleOdoMode();
+          }}
+          opacity={state.isCranking ? Math.min(2.0, effMfdOpacity / Math.max(0.08, effDialOpacity)) : 1}
+        >
           <rect x="0" y="0" width="144" height="24" rx="3" fill={dashLightsOn ? '#2a1204' : '#180d04'} stroke={dashLightsOn ? '#ea580c' : '#9a3412'} strokeWidth="1" />
           <text x="10" y="16" fill="#ff8400" fontSize="12" fontWeight="800" fontFamily="JetBrains Mono, monospace">
             {isPowered ? gearLabel : ''}

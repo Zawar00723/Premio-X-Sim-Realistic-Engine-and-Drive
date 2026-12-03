@@ -12,6 +12,7 @@ import {
   SimulatorState,
 } from '../types/simulator';
 import { getEngineSpec } from '../engine/engineCatalog';
+import { instantPointerButton } from '../utils/pointerControls';
 
 interface PremioGatedShifterProps {
   state: SimulatorState;
@@ -696,172 +697,157 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
     };
   }, []);
 
-  // Global window pointermove/pointerup listeners while dragging so sliding never drops
-  useEffect(() => {
-    const updateFromClient = (clientX: number, clientY: number) => {
-      const el = containerRef.current;
-      if (!el) return;
-      const g = geomRef.current;
-      const pt = clientToSvgPoint(el, clientX, clientY, g.svgW, g.svgH);
-      const d = dragRef.current;
+  const updateFromClient = (clientX: number, clientY: number) => {
+    const el = containerRef.current;
+    if (!el) return;
+    const g = geomRef.current;
+    const pt = clientToSvgPoint(el, clientX, clientY, g.svgW, g.svgH);
+    const d = dragRef.current;
 
-      const clientDist = Math.hypot(clientX - d.startClientX, clientY - d.startClientY);
-      if (clientDist > 6) {
-        d.hasDragged = true;
-      }
-      if (!d.hasDragged) return;
+    const clientDist = Math.hypot(clientX - d.startClientX, clientY - d.startClientY);
+    if (clientDist > 6) {
+      d.hasDragged = true;
+    }
+    if (!d.hasDragged) return;
 
-      const now = performance.now();
-      const dtMove = Math.max(0.004, (now - d.lastPtrTime) / 1000);
-      const instVx = (pt.x - d.lastPtrSvgX) / dtMove;
-      const instVy = (pt.y - d.lastPtrSvgY) / dtMove;
-      d.ptrVelX = d.ptrVelX * 0.55 + Math.max(-600, Math.min(600, instVx)) * 0.45;
-      d.ptrVelY = d.ptrVelY * 0.55 + Math.max(-600, Math.min(600, instVy)) * 0.45;
-      d.lastPtrSvgX = pt.x;
-      d.lastPtrSvgY = pt.y;
-      d.lastPtrTime = now;
+    const now = performance.now();
+    const dtMove = Math.max(0.004, (now - d.lastPtrTime) / 1000);
+    const instVx = (pt.x - d.lastPtrSvgX) / dtMove;
+    const instVy = (pt.y - d.lastPtrSvgY) / dtMove;
+    d.ptrVelX = d.ptrVelX * 0.55 + Math.max(-600, Math.min(600, instVx)) * 0.45;
+    d.ptrVelY = d.ptrVelY * 0.55 + Math.max(-600, Math.min(600, instVy)) * 0.45;
+    d.lastPtrSvgX = pt.x;
+    d.lastPtrSvgY = pt.y;
+    d.lastPtrTime = now;
 
-      if (isManualRef.current) {
-        // Ease out initial offset smoothly if user started dragging from near a slot
-        d.grabOffsetSvgX *= 0.92;
-        d.grabOffsetSvgY *= 0.92;
-        const svgX = pt.x - d.grabOffsetSvgX;
-        const svgY = pt.y - d.grabOffsetSvgY;
-
-        const adaptive = predictAdaptiveMtGear(
-          svgX,
-          svgY,
-          mtStickPosRef.current.x,
-          mtStickPosRef.current.y,
-          d.startPtrSvgX,
-          d.startPtrSvgY,
-          d.startStickSvgX,
-          d.startStickSvgY,
-          d.startGear,
-          d.ptrVelX,
-          d.ptrVelY,
-          is5MtRef.current,
-          g
-        );
-
-        mtDragTargetRef.current = { x: adaptive.guidedX, y: adaptive.guidedY };
-        d.predictedGear = adaptive.predictedGear;
-        setPredictedGear(adaptive.predictedGear);
-
-        // Engage gear live once stick physically enters the target pocket
-        const predCoords = getMtStopCoords(adaptive.predictedGear, g);
-        const enteredPocket =
-          adaptive.predictedGear === 'N'
-            ? Math.abs(mtStickPosRef.current.y - g.mtMidY) < 9
-            : Math.abs(mtStickPosRef.current.x - predCoords.x) < 8 &&
-              Math.abs(mtStickPosRef.current.y - predCoords.y) < 12;
-
-        if (enteredPocket && adaptive.predictedGear !== d.lastTriggeredMtGear) {
-          d.lastTriggeredMtGear = adaptive.predictedGear;
-          onSelectGearRef.current(adaptive.predictedGear);
-        }
-        return;
-      }
-
-      const order = gearOrderRef.current;
+    if (isManualRef.current) {
+      d.grabOffsetSvgX *= 0.92;
+      d.grabOffsetSvgY *= 0.92;
+      const svgX = pt.x - d.grabOffsetSvgX;
       const svgY = pt.y - d.grabOffsetSvgY;
-      let rawFloatIdx = svgYToFloatIdx(svgY, g, order.length);
 
-      if (
-        stateRef.current.gearSelector === 'P' &&
-        !canShiftFromParkRef.current &&
-        rawFloatIdx > 0.08
-      ) {
-        rawFloatIdx = Math.min(0.16, rawFloatIdx * 0.22);
-        if (!d.lockNotified && rawFloatIdx > 0.06) {
-          d.lockNotified = true;
-          onSelectGearRef.current('R');
-        }
-        autoDragTargetRef.current = rawFloatIdx;
-        return;
+      const adaptive = predictAdaptiveMtGear(
+        svgX,
+        svgY,
+        mtStickPosRef.current.x,
+        mtStickPosRef.current.y,
+        d.startPtrSvgX,
+        d.startPtrSvgY,
+        d.startStickSvgX,
+        d.startStickSvgY,
+        d.startGear,
+        d.ptrVelX,
+        d.ptrVelY,
+        is5MtRef.current,
+        g
+      );
+
+      mtDragTargetRef.current = { x: adaptive.guidedX, y: adaptive.guidedY };
+      d.predictedGear = adaptive.predictedGear;
+      setPredictedGear(adaptive.predictedGear);
+
+      const predCoords = getMtStopCoords(adaptive.predictedGear, g);
+      const enteredPocket =
+        adaptive.predictedGear === 'N'
+          ? Math.abs(mtStickPosRef.current.y - g.mtMidY) < 9
+          : Math.abs(mtStickPosRef.current.x - predCoords.x) < 8 &&
+            Math.abs(mtStickPosRef.current.y - predCoords.y) < 12;
+
+      if (enteredPocket && adaptive.predictedGear !== d.lastTriggeredMtGear) {
+        d.lastTriggeredMtGear = adaptive.predictedGear;
+        onSelectGearRef.current(adaptive.predictedGear);
       }
+      return;
+    }
 
+    const order = gearOrderRef.current;
+    const svgY = pt.y - d.grabOffsetSvgY;
+    let rawFloatIdx = svgYToFloatIdx(svgY, g, order.length);
+
+    if (
+      stateRef.current.gearSelector === 'P' &&
+      !canShiftFromParkRef.current &&
+      rawFloatIdx > 0.08
+    ) {
+      rawFloatIdx = Math.min(0.16, rawFloatIdx * 0.22);
+      if (!d.lockNotified && rawFloatIdx > 0.06) {
+        d.lockNotified = true;
+        onSelectGearRef.current('R');
+      }
       autoDragTargetRef.current = rawFloatIdx;
+      return;
+    }
 
-      const snappedIdx = Math.round(rawFloatIdx);
-      if (snappedIdx !== d.lastTriggeredIdx) {
-        d.lastTriggeredIdx = snappedIdx;
-        onSelectGearRef.current(order[snappedIdx]);
-      }
-    };
+    autoDragTargetRef.current = rawFloatIdx;
 
-    const onWindowPointerMove = (e: PointerEvent) => {
-      if (!isDraggingRef.current || dragRef.current.pointerId !== e.pointerId) return;
-      updateFromClient(e.clientX, e.clientY);
-    };
+    const snappedIdx = Math.round(rawFloatIdx);
+    if (snappedIdx !== d.lastTriggeredIdx) {
+      d.lastTriggeredIdx = snappedIdx;
+      onSelectGearRef.current(order[snappedIdx]);
+    }
+  };
 
-    const onWindowPointerUp = (e: PointerEvent) => {
-      if (!isDraggingRef.current || dragRef.current.pointerId !== e.pointerId) return;
-      const d = dragRef.current;
+  const finishPointerDrag = (clientX: number, clientY: number, pointerId?: number) => {
+    if (!isDraggingRef.current) return;
+    if (pointerId !== undefined && dragRef.current.pointerId !== pointerId) return;
+    const d = dragRef.current;
 
-      if (isManualRef.current) {
-        if (!d.hasDragged) {
-          if (d.directTapGear && d.directTapGear !== stateRef.current.gearSelector) {
-            onSelectGearRef.current(d.directTapGear);
-          }
-        } else {
-          // Smart Adaptive Latch: commit predicted intended gear cleanly on release
-          const finalGear = d.predictedGear;
-          if (finalGear && finalGear !== stateRef.current.gearSelector) {
-            onSelectGearRef.current(finalGear);
-          }
+    if (isManualRef.current) {
+      if (!d.hasDragged) {
+        if (d.directTapGear && d.directTapGear !== stateRef.current.gearSelector) {
+          onSelectGearRef.current(d.directTapGear);
         }
-        setPredictedGear(null);
       } else {
-        const order = gearOrderRef.current;
-        if (!d.hasDragged) {
-          const el = containerRef.current;
-          if (el) {
-            const g = geomRef.current;
-            const pt = clientToSvgPoint(el, e.clientX, e.clientY, g.svgW, g.svgH);
-            const targetFloat = svgYToFloatIdx(pt.y, g, order.length);
-            if (stateRef.current.gearSelector === 'P' && !canShiftFromParkRef.current && targetFloat > 0.08) {
-              onSelectGearRef.current('R');
-            } else {
-              const tappedIdx = Math.max(0, Math.min(order.length - 1, Math.round(targetFloat)));
-              if (order[tappedIdx] !== stateRef.current.gearSelector) {
-                onSelectGearRef.current(order[tappedIdx]);
-              }
+        const finalGear = d.predictedGear;
+        if (finalGear && finalGear !== stateRef.current.gearSelector) {
+          onSelectGearRef.current(finalGear);
+        }
+      }
+      setPredictedGear(null);
+    } else {
+      const order = gearOrderRef.current;
+      if (!d.hasDragged) {
+        const el = containerRef.current;
+        if (el) {
+          const g = geomRef.current;
+          const pt = clientToSvgPoint(el, clientX, clientY, g.svgW, g.svgH);
+          const targetFloat = svgYToFloatIdx(pt.y, g, order.length);
+          if (stateRef.current.gearSelector === 'P' && !canShiftFromParkRef.current && targetFloat > 0.08) {
+            onSelectGearRef.current('R');
+          } else {
+            const tappedIdx = Math.max(0, Math.min(order.length - 1, Math.round(targetFloat)));
+            if (order[tappedIdx] !== stateRef.current.gearSelector) {
+              onSelectGearRef.current(order[tappedIdx]);
             }
           }
-        } else {
-          const finalIdx = Math.max(
-            0,
-            Math.min(order.length - 1, Math.round(autoDragTargetRef.current))
-          );
-          if (
-            !(stateRef.current.gearSelector === 'P' && !canShiftFromParkRef.current && finalIdx > 0) &&
-            order[finalIdx] !== stateRef.current.gearSelector
-          ) {
-            onSelectGearRef.current(order[finalIdx]);
-          }
+        }
+      } else {
+        const finalIdx = Math.max(
+          0,
+          Math.min(order.length - 1, Math.round(autoDragTargetRef.current))
+        );
+        if (
+          !(stateRef.current.gearSelector === 'P' && !canShiftFromParkRef.current && finalIdx > 0) &&
+          order[finalIdx] !== stateRef.current.gearSelector
+        ) {
+          onSelectGearRef.current(order[finalIdx]);
         }
       }
-      isDraggingRef.current = false;
-      setIsDragging(false);
-      dragRef.current.pointerId = -1;
-    };
-
-    window.addEventListener('pointermove', onWindowPointerMove, { passive: true });
-    window.addEventListener('pointerup', onWindowPointerUp);
-    window.addEventListener('pointercancel', onWindowPointerUp);
-
-    return () => {
-      window.removeEventListener('pointermove', onWindowPointerMove);
-      window.removeEventListener('pointerup', onWindowPointerUp);
-      window.removeEventListener('pointercancel', onWindowPointerUp);
-    };
-  }, []);
+    }
+    isDraggingRef.current = false;
+    setIsDragging(false);
+    dragRef.current.pointerId = -1;
+  };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     const el = containerRef.current;
     if (!el) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture is unsupported
+    }
 
     const g = geomRef.current;
     const pt = clientToSvgPoint(el, e.clientX, e.clientY, g.svgW, g.svgH);
@@ -1040,8 +1026,8 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
                 <button
                   key={g}
                   type="button"
-                  onClick={() => onSelectGear(g)}
-                  className={`min-h-[22px] sm:min-h-[28px] rounded text-[9.5px] sm:text-xs font-bold font-mono-tabular border transition-colors cursor-pointer ${
+                  {...instantPointerButton(() => onSelectGear(g))}
+                  className={`min-h-[22px] sm:min-h-[28px] rounded text-[9.5px] sm:text-xs font-bold font-mono-tabular border transition-colors cursor-pointer touch-none ${
                     active
                       ? g === 'R'
                         ? 'bg-orange-500/25 border-orange-400/70 text-orange-200'
@@ -1066,8 +1052,8 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
                 <button
                   key={g}
                   type="button"
-                  onClick={() => onSelectGear(g)}
-                  className={`min-h-[22px] sm:min-h-[28px] rounded text-[10px] sm:text-xs font-bold font-mono-tabular border transition-colors cursor-pointer ${
+                  {...instantPointerButton(() => onSelectGear(g))}
+                  className={`min-h-[22px] sm:min-h-[28px] rounded text-[10px] sm:text-xs font-bold font-mono-tabular border transition-colors cursor-pointer touch-none ${
                     active
                       ? g === 'R'
                         ? 'bg-orange-500/25 border-orange-400/70 text-orange-200'
@@ -1135,11 +1121,11 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
         <div className="grid grid-cols-2 gap-1 shrink-0">
           <button
             type="button"
-            onClick={() => onPaddleShift?.(-1)}
+            {...instantPointerButton(() => onPaddleShift?.(-1))}
             aria-label="Paddle downshift"
             className={`${
               compact ? 'min-h-[34px] sm:min-h-[44px]' : 'min-h-[60px]'
-            } rounded-lg sm:rounded-xl tex-brushed-alloy border border-white/[0.14] hover:border-amber-400/60 active:scale-[0.97] active:bg-amber-500/20 flex flex-col items-center justify-center transition-all cursor-pointer touch-manipulation`}
+            } rounded-lg sm:rounded-xl tex-brushed-alloy border border-white/[0.14] hover:border-amber-400/60 active:scale-[0.97] active:bg-amber-500/20 flex flex-col items-center justify-center transition-all cursor-pointer touch-none`}
           >
             <span className="font-display text-base sm:text-2xl font-extrabold leading-none text-amber-200">
               −
@@ -1153,11 +1139,11 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
 
           <button
             type="button"
-            onClick={() => onPaddleShift?.(1)}
+            {...instantPointerButton(() => onPaddleShift?.(1))}
             aria-label="Paddle upshift"
             className={`${
               compact ? 'min-h-[34px] sm:min-h-[44px]' : 'min-h-[60px]'
-            } rounded-lg sm:rounded-xl tex-brushed-alloy border border-white/[0.14] hover:border-sky-400/60 active:scale-[0.97] active:bg-sky-500/20 flex flex-col items-center justify-center transition-all cursor-pointer touch-manipulation`}
+            } rounded-lg sm:rounded-xl tex-brushed-alloy border border-white/[0.14] hover:border-sky-400/60 active:scale-[0.97] active:bg-sky-500/20 flex flex-col items-center justify-center transition-all cursor-pointer touch-none`}
           >
             <span className="font-display text-base sm:text-2xl font-extrabold leading-none text-sky-200">
               +
@@ -1369,6 +1355,28 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
     <div
       ref={containerRef}
       onPointerDown={handlePointerDown}
+      onPointerMove={(e) => {
+        if (!isDraggingRef.current || dragRef.current.pointerId !== e.pointerId) return;
+        e.preventDefault();
+        updateFromClient(e.clientX, e.clientY);
+      }}
+      onPointerUp={(e) => {
+        if (dragRef.current.pointerId !== e.pointerId) return;
+        try {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+        } catch {
+          // Ignore
+        }
+        finishPointerDrag(e.clientX, e.clientY, e.pointerId);
+      }}
+      onPointerCancel={(e) => {
+        finishPointerDrag(e.clientX, e.clientY, e.pointerId);
+      }}
+      onLostPointerCapture={(e) => {
+        finishPointerDrag(e.clientX, e.clientY, e.pointerId);
+      }}
       onContextMenu={(e) => e.preventDefault()}
       role="slider"
       aria-label={

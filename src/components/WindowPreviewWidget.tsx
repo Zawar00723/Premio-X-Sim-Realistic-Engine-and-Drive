@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { EngineVariant, RoadSurface, SimulatorState } from '../types/simulator';
+import { instantPointerButton } from '../utils/pointerControls';
 
 interface WindowPreviewWidgetProps {
   state: SimulatorState;
@@ -354,9 +355,19 @@ export const WindowPreviewWidget: React.FC<WindowPreviewWidgetProps> = ({
           onPointerUp={(e) => {
             if (draggingRef.current === e.pointerId) {
               draggingRef.current = null;
+              try {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+              } catch {
+                // Ignore
+              }
             }
           }}
           onPointerCancel={() => {
+            draggingRef.current = null;
+          }}
+          onLostPointerCapture={() => {
             draggingRef.current = null;
           }}
           className="w-full h-full block touch-none select-none cursor-ns-resize"
@@ -368,7 +379,7 @@ export const WindowPreviewWidget: React.FC<WindowPreviewWidgetProps> = ({
       <div className="px-1.5 sm:px-2.5 py-0.5 sm:py-1.5 bg-[#0e121a] border-t border-white/[0.07] flex items-center justify-between gap-1 sm:gap-2 min-h-[24px] sm:min-h-[36px]">
         <button
           type="button"
-          onClick={() => onSetWindowTarget(targetPct > 5 ? 0 : 1)}
+          {...instantPointerButton(() => onSetWindowTarget(targetPct > 5 ? 0 : 1))}
           className="flex items-center gap-1 min-w-0 font-mono-tabular cursor-pointer sm:cursor-default text-left"
           title={targetPct > 5 ? 'Tap to close window' : 'Tap to open window'}
         >
@@ -393,7 +404,7 @@ export const WindowPreviewWidget: React.FC<WindowPreviewWidgetProps> = ({
         <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
           <button
             type="button"
-            onClick={() => onStepWindow(-0.25)}
+            {...instantPointerButton(() => onStepWindow(-0.25), { disabled: targetPct <= 0 })}
             disabled={targetPct <= 0}
             className="min-h-[20px] sm:min-h-[26px] px-1 sm:px-2 rounded tex-abs-switch hover:bg-white/10 disabled:opacity-35 border border-white/15 text-slate-200 flex items-center cursor-pointer disabled:cursor-default"
             title="Roll Window Up (-25%)"
@@ -403,7 +414,7 @@ export const WindowPreviewWidget: React.FC<WindowPreviewWidgetProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onStepWindow(0.25)}
+            {...instantPointerButton(() => onStepWindow(0.25), { disabled: targetPct >= 100 })}
             disabled={targetPct >= 100}
             className="min-h-[20px] sm:min-h-[26px] px-1 sm:px-2 rounded tex-abs-switch hover:bg-white/10 disabled:opacity-35 border border-white/15 text-slate-200 flex items-center cursor-pointer disabled:cursor-default"
             title="Roll Window Down (+25%)"
@@ -413,7 +424,7 @@ export const WindowPreviewWidget: React.FC<WindowPreviewWidgetProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onSetWindowTarget(targetPct > 5 ? 0 : 1)}
+            {...instantPointerButton(() => onSetWindowTarget(targetPct > 5 ? 0 : 1))}
             className={`hidden sm:inline-flex min-h-[26px] px-2.5 rounded-md border text-[10px] font-mono-tabular font-semibold items-center cursor-pointer whitespace-nowrap ${
               targetPct > 5
                 ? 'bg-sky-500/25 border-sky-400/55 text-sky-100 hover:bg-sky-500/35'

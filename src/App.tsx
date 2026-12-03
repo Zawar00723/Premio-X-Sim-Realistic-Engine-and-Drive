@@ -74,6 +74,7 @@ import {
   saveActiveProfile,
   saveCustomDefaultProfile,
 } from './utils/settingsStorage';
+import { instantPointerButton } from './utils/pointerControls';
 
 export default function App() {
   const [bootResult] = useState(() => loadInitialProfile());
@@ -2427,11 +2428,11 @@ export default function App() {
         appMode === 'DRIVE_3D' || isPhoneLandscape
           ? 'h-dvh overflow-hidden'
           : 'min-h-dvh pb-safe sm:pb-3'
-      } text-slate-100 flex flex-col justify-between`}
+      } app-safe-area text-slate-100 flex flex-col justify-between`}
     >
       <ToastPopupStack toasts={toasts} onDismiss={dismissToast} />
       {/* COMPACT TOP HEADER BAR */}
-      <header className="sticky top-0 z-30 tex-dash-vinyl border-b border-white/[0.08] shrink-0">
+      <header className="sticky sticky-safe-top z-30 tex-dash-vinyl border-b border-white/[0.08] shrink-0">
         <div
           className={`h-[2px] w-full opacity-85 ${
             isPremio ? 'tex-walnut-trim' : 'tex-brushed-alloy'
@@ -2444,10 +2445,10 @@ export default function App() {
         >
           <button
             type="button"
-            onClick={() => {
+            {...instantPointerButton(() => {
               ensureAudio();
               setSettingsOpen(true);
-            }}
+            })}
             className="flex items-baseline gap-2.5 min-w-0 text-left cursor-pointer group"
             title="Change engine & transmission trim"
           >
@@ -2469,7 +2470,7 @@ export default function App() {
             >
               <button
                 type="button"
-                onClick={() => handleSwitchAppMode('COCKPIT')}
+                {...instantPointerButton(() => handleSwitchAppMode('COCKPIT'))}
                 className={`min-h-[22px] sm:min-h-[32px] px-2 sm:px-2.5 rounded sm:rounded-lg text-[10px] sm:text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                   appMode === 'COCKPIT'
                     ? 'bg-sky-500/25 text-sky-100 border border-sky-400/50'
@@ -2481,7 +2482,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => handleSwitchAppMode('DRIVE_3D')}
+                {...instantPointerButton(() => handleSwitchAppMode('DRIVE_3D'))}
                 className={`min-h-[22px] sm:min-h-[32px] px-2 sm:px-2.5 rounded sm:rounded-lg text-[10px] sm:text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                   appMode === 'DRIVE_3D'
                     ? 'bg-emerald-500/25 text-emerald-100 border border-emerald-400/55'
@@ -2497,7 +2498,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => {
+              {...instantPointerButton(() => {
                 ensureAudio();
                 audioRef.current?.playStalkClick();
                 triggerHaptic(12);
@@ -2507,7 +2508,7 @@ export default function App() {
                   `Speedometer switched to ${nextUnit === 'MPH' ? 'MPH' : 'KM/H'}`,
                   'info'
                 );
-              }}
+              })}
               aria-label="Toggle speed unit between KM/H and MPH"
               title="Switch cluster & HUD units between KM/H and MPH"
               className="min-h-[26px] sm:min-h-[38px] px-2 sm:px-3 rounded-md sm:rounded-xl tex-abs-switch border border-white/[0.12] text-[10px] sm:text-xs font-mono-tabular font-bold text-sky-300 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
@@ -2517,10 +2518,10 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => {
+              {...instantPointerButton(() => {
                 ensureAudio();
                 handleUpdateSettings({ muted: !settings.muted });
-              }}
+              })}
               aria-label={settings.muted ? 'Unmute audio' : 'Mute audio'}
               className="min-h-[26px] min-w-[26px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center rounded-md sm:rounded-xl tex-abs-switch border border-white/[0.1] text-slate-300 hover:text-white transition-colors cursor-pointer"
             >
@@ -2533,10 +2534,10 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => {
+              {...instantPointerButton(() => {
                 ensureAudio();
                 setSettingsOpen(true);
-              }}
+              })}
               className="min-h-[26px] sm:min-h-[38px] px-2 sm:px-3.5 rounded-md sm:rounded-xl tex-abs-switch border border-white/[0.1] text-slate-200 hover:text-white text-[10.5px] sm:text-xs font-medium flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
             >
               <SlidersHorizontal className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-sky-400" />
@@ -2656,7 +2657,7 @@ export default function App() {
         <div
           className={
             isPhoneLandscape
-              ? 'col-span-6 h-full min-h-0 flex flex-col gap-1 overflow-y-auto no-scrollbar'
+              ? 'col-span-6 h-full min-h-0 flex flex-col gap-1 overflow-y-auto touch-pan-y no-scrollbar'
               : 'flex flex-col gap-1 sm:gap-3 shrink-0'
           }
         >
@@ -2737,7 +2738,7 @@ export default function App() {
                 <span aria-hidden="true" className="text-slate-600">·</span>
                 <button
                   type="button"
-                  onClick={() => setSettingsOpen(true)}
+                  {...instantPointerButton(() => setSettingsOpen(true))}
                   title="Outside Ambient, Cabin Interior & Engine Coolant Temperatures"
                   className="hover:text-sky-300 transition-colors cursor-pointer whitespace-nowrap"
                 >
@@ -2823,7 +2824,7 @@ export default function App() {
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={handleToggleOdoMode}
+                  {...instantPointerButton(handleToggleOdoMode)}
                   className="min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border border-white/[0.08] tex-abs-switch text-[10px] sm:text-xs font-mono-tabular text-slate-200 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                   title="Tap to cycle ODO / Trip A / Trip B"
                 >
@@ -2836,7 +2837,7 @@ export default function App() {
                 {simState.odoMode !== 'ODO' && (
                   <button
                     type="button"
-                    onClick={() => handleResetTrip()}
+                    {...instantPointerButton(() => handleResetTrip())}
                     aria-label={`Reset ${simState.odoMode}`}
                     title={`Reset ${simState.odoMode} to 0.0 km`}
                     className="min-h-[24px] min-w-[24px] sm:min-h-[30px] sm:min-w-[30px] flex items-center justify-center rounded-md sm:rounded-lg border border-amber-400/35 tex-abs-switch text-amber-300 hover:text-amber-200 transition-colors cursor-pointer"
@@ -2848,9 +2849,9 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={() =>
+                {...instantPointerButton(() =>
                   applyStateUpdate((s) => ({ ...s, seatbeltFastened: !s.seatbeltFastened }))
-                }
+                )}
                 className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[10px] sm:text-xs font-mono-tabular transition-colors cursor-pointer whitespace-nowrap ${
                   simState.seatbeltAlarmActive
                     ? 'bg-red-500/20 border-red-400/50 text-red-300 font-semibold'
@@ -2864,7 +2865,7 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={handleToggleZeroToHundred}
+                {...instantPointerButton(handleToggleZeroToHundred)}
                 className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[10px] sm:text-xs font-mono-tabular font-semibold flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
                   simState.zeroToHundredMode === 'RUNNING'
                     ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
@@ -2900,7 +2901,7 @@ export default function App() {
               {simState.batteryTooLow && simState.jumpStartTimer <= 0 && (
                 <button
                   type="button"
-                  onClick={handleJumpStart}
+                  {...instantPointerButton(handleJumpStart)}
                   className="min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg bg-amber-500/25 border border-amber-400/60 text-amber-200 text-[10px] sm:text-xs font-semibold hover:bg-amber-500/35 transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 >
                   <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-300" />
@@ -2912,7 +2913,7 @@ export default function App() {
                 simState.engineHealth === 'MONEY_SHIFTED') && (
                 <button
                   type="button"
-                  onClick={handleRebuildEngine}
+                  {...instantPointerButton(handleRebuildEngine)}
                   className="min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg bg-red-500/20 border border-red-400/50 text-red-200 text-[10px] sm:text-[11px] font-medium hover:bg-red-500/30 transition-colors flex items-center gap-1 cursor-pointer"
                 >
                   <Wrench className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -2925,10 +2926,10 @@ export default function App() {
           {/* Dedicated Right-Side A/C Sidebar Button on Mobile / Phone Landscape: zero overlap */}
           <button
             type="button"
-            onClick={() => {
+            {...instantPointerButton(() => {
               ensureAudio();
               setAcSidebarOpen(true);
-            }}
+            })}
             aria-label="Open A/C & Climate Sidebar"
             className={`${
               isPhoneLandscape ? '' : 'md:hidden'
@@ -2987,7 +2988,7 @@ export default function App() {
                   <button
                     key={surf}
                     type="button"
-                    onClick={() => handleRoadSurfaceChange(surf)}
+                    {...instantPointerButton(() => handleRoadSurfaceChange(surf))}
                     className={`min-h-[22px] sm:min-h-[28px] px-1.5 sm:px-2.5 rounded text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer ${
                       active
                         ? surf === 'SNOW'
@@ -3033,7 +3034,9 @@ export default function App() {
                     <button
                       key={mode.id}
                       type="button"
-                      onClick={() => handleUpdateSettings({ manualControlMode: mode.id })}
+                      {...instantPointerButton(() =>
+                        handleUpdateSettings({ manualControlMode: mode.id })
+                      )}
                       className={`min-h-[22px] sm:min-h-[28px] px-1.5 sm:px-2.5 rounded text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                         active
                           ? mode.id === 'CLUTCH'
@@ -3062,7 +3065,7 @@ export default function App() {
                     <button
                       key={mode}
                       type="button"
-                      onClick={() => handleSetTransferCaseMode(mode)}
+                      {...instantPointerButton(() => handleSetTransferCaseMode(mode))}
                       className={`min-h-[22px] sm:min-h-[28px] px-1.5 sm:px-2 rounded text-[9.5px] sm:text-[10.5px] font-bold transition-colors cursor-pointer ${
                         active
                           ? mode === '4L'
@@ -3083,7 +3086,7 @@ export default function App() {
             {fullSpec.hasDiffLock && (
               <button
                 type="button"
-                onClick={handleToggleDiffLock}
+                {...instantPointerButton(handleToggleDiffLock)}
                 title={fullSpec.diffLockDesc}
                 className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   simState.diffLocked
@@ -3098,7 +3101,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={handleToggleBrandMode}
+              {...instantPointerButton(handleToggleBrandMode)}
               title={fullSpec.brandFeatureDesc}
               className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 simState.brandModeActive
@@ -3116,7 +3119,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => {
+              {...instantPointerButton(() => {
                 const nextVal = !settings.removeSpeedLimiter;
                 handleUpdateSettings({ removeSpeedLimiter: nextVal });
                 pushToast(
@@ -3125,7 +3128,7 @@ export default function App() {
                     : `Factory ${specs.topSpeedKmh} km/h Limiter Restored`,
                   nextVal ? 'warn' : 'info'
                 );
-              }}
+              })}
               title="Toggle ECU Speed Limiter Removal (lets car & needle surpass dial digits)"
               className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 settings.removeSpeedLimiter
@@ -3142,7 +3145,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setTripSheetOpen(true)}
+              {...instantPointerButton(() => setTripSheetOpen(true))}
               title="Open Odometer & Trip A/B Computer"
               className="min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border tex-abs-switch border-white/[0.1] text-slate-200 hover:text-white text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1"
             >
@@ -3153,7 +3156,7 @@ export default function App() {
             {fullSpec.hasTcs && (
               <button
                 type="button"
-                onClick={handleToggleTcs}
+                {...instantPointerButton(handleToggleTcs)}
                 className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   simState.tcsActive
                     ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
@@ -3170,7 +3173,7 @@ export default function App() {
             {fullSpec.hasEsp && (
               <button
                 type="button"
-                onClick={handleToggleEsp}
+                {...instantPointerButton(handleToggleEsp)}
                 className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   simState.espActive
                     ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'

@@ -7,6 +7,15 @@
     color-scheme: dark;
   }
 
+  html,
+  body,
+  #root {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    overscroll-behavior: none;
+  }
+
   body {
     background-color: #080a0e;
     background-image:
@@ -19,7 +28,6 @@
       );
     background-size: 100% 100%, 6px 6px;
     color: #f1f5f9;
-    overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
   }
 }
@@ -236,6 +244,15 @@
 
 .animate-hvac-pop {
   animation: hvacDetentPop 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.app-safe-area {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.sticky-safe-top {
+  top: env(safe-area-inset-top);
 }
 
 .pb-safe {

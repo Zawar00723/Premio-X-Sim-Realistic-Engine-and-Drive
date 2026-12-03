@@ -57,6 +57,7 @@ import { usePhoneLandscape } from '../../hooks/usePhoneLandscape';
 import { AuthenticSteeringWheel } from './AuthenticSteeringWheel';
 import { BrandEmblem } from './BrandEmblem';
 import { Drive3DScene } from './Drive3DScene';
+import { instantPointerButton, pointerRangeProps } from '../../utils/pointerControls';
 
 export type Drive3DRenderCallback = (
   drive3d: Drive3DState,
@@ -595,8 +596,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
           <p className="text-sm font-semibold">3D Graphics Context Paused</p>
           <button
             type="button"
-            onClick={() => window.location.reload()}
-            className="px-4 py-2 rounded-lg bg-sky-500/25 border border-sky-400/50 text-sky-200 text-xs font-semibold cursor-pointer"
+            {...instantPointerButton(() => window.location.reload())}
+            className="touch-none px-4 py-2 rounded-lg bg-sky-500/25 border border-sky-400/50 text-sky-200 text-xs font-semibold cursor-pointer"
           >
             Reload View
           </button>
@@ -690,12 +691,12 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
         )}
 
         {/* RIGHT SINGLE-ROW COMPACT TOOLBAR + DIRECT CAMERA SEGMENTED BAR */}
-        <div className="pointer-events-auto min-w-0 flex items-center gap-1 rounded-lg bg-[#090d14]/90 border border-white/12 p-1 font-mono-tabular overflow-x-auto no-scrollbar max-w-full">
+        <div className="pointer-events-auto min-w-0 flex items-center gap-1 rounded-lg bg-[#090d14]/90 border border-white/12 p-1 font-mono-tabular overflow-x-auto touch-pan-x no-scrollbar max-w-full">
           {!simState.keyInIgnition ? (
             <button
               type="button"
-              onClick={onInsertKey}
-              className="min-h-[28px] px-2 rounded bg-amber-500/25 border border-amber-400/55 text-amber-200 text-[10px] font-bold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer"
+              {...instantPointerButton(onInsertKey)}
+              className="touch-none min-h-[28px] px-2 rounded bg-amber-500/25 border border-amber-400/55 text-amber-200 text-[10px] font-bold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer"
             >
               <KeyRound className="w-3 h-3" />
               <span>Insert Key</span>
@@ -704,9 +705,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
             <>
               <button
                 type="button"
-                onClick={() => onSetIgnition(simState.ignition === 'OFF' ? 'ON' : 'OFF')}
+                {...instantPointerButton(() => onSetIgnition(simState.ignition === 'OFF' ? 'ON' : 'OFF'))}
                 title="Toggle Ignition Power"
-                className={`min-h-[28px] px-2 rounded border text-[10px] font-bold shrink-0 whitespace-nowrap cursor-pointer ${
+                className={`touch-none min-h-[28px] px-2 rounded border text-[10px] font-bold shrink-0 whitespace-nowrap cursor-pointer ${
                   isPowered
                     ? 'bg-sky-500/25 border-sky-400/55 text-sky-200'
                     : 'bg-white/[0.06] border-white/12 text-slate-300'
@@ -739,9 +740,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               {simState.batteryTooLow && simState.jumpStartTimer <= 0 && (
                 <button
                   type="button"
-                  onClick={onJumpStart}
+                  {...instantPointerButton(onJumpStart)}
                   title="Jump Start Battery"
-                  className="min-h-[28px] px-2 rounded bg-amber-500/25 border border-amber-400/55 text-amber-200 text-[10px] font-bold flex items-center gap-0.5 shrink-0 whitespace-nowrap cursor-pointer"
+                  className="touch-none min-h-[28px] px-2 rounded bg-amber-500/25 border border-amber-400/55 text-amber-200 text-[10px] font-bold flex items-center gap-0.5 shrink-0 whitespace-nowrap cursor-pointer"
                 >
                   <Zap className="w-3 h-3" />
                   <span>Jump</span>
@@ -767,8 +768,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 <button
                   key={cam.id}
                   type="button"
-                  onClick={() => onCameraModeChange(cam.id)}
-                  className={`min-h-[24px] px-1.5 rounded text-[9.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  {...instantPointerButton(() => onCameraModeChange(cam.id))}
+                  className={`touch-none min-h-[24px] px-1.5 rounded text-[9.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     active
                       ? cam.id === 'ENGINE_BAY'
                         ? 'bg-amber-500/30 border border-amber-400/60 text-amber-100'
@@ -784,9 +785,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
           <button
             type="button"
-            onClick={() => setHoodOpen((h) => !h)}
+            {...instantPointerButton(() => setHoodOpen((h) => !h))}
             title={hoodOpen ? 'Close Engine Hood' : 'Open Engine Hood'}
-            className={`min-h-[28px] px-2 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
+            className={`touch-none min-h-[28px] px-2 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
               hoodOpen
                 ? 'bg-amber-500/30 hover:bg-amber-500/40 border-amber-400/70 text-amber-100'
                 : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-slate-300'
@@ -798,9 +799,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
           <button
             type="button"
-            onClick={() => setCamTuneOpen((o) => !o)}
+            {...instantPointerButton(() => setCamTuneOpen((o) => !o))}
             title="Adjust Camera FOV, Seat Distance, Height & Tilt"
-            className={`min-h-[28px] px-1.5 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
+            className={`touch-none min-h-[28px] px-1.5 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
               camTuneOpen
                 ? 'bg-sky-500/30 border-sky-400/60 text-sky-100'
                 : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-slate-200'
@@ -814,9 +815,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
             <>
               <button
                 type="button"
-                onClick={cycleTime}
+                {...instantPointerButton(cycleTime)}
                 title="Cycle Time of Day (T): Day / Dusk / Night"
-                className="min-h-[28px] px-1.5 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] text-slate-200 font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer"
+                className="touch-none min-h-[28px] px-1.5 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] text-slate-200 font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer"
               >
                 {timeOfDay === 'DAY' ? (
                   <Sun className="w-3 h-3 text-amber-300" />
@@ -832,9 +833,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
               <button
                 type="button"
-                onClick={cycleSurface}
+                {...instantPointerButton(cycleSurface)}
                 title="Cycle Road Surface: Dry / Wet / Snow"
-                className={`min-h-[28px] px-1.5 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
+                className={`touch-none min-h-[28px] px-1.5 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
                   roadSurface === 'SNOW'
                     ? 'bg-sky-500/25 border-sky-400/50 text-sky-100'
                     : roadSurface === 'WET'
@@ -854,9 +855,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
               <button
                 type="button"
-                onClick={onToggleTraffic}
+                {...instantPointerButton(onToggleTraffic)}
                 title="Toggle AI Circuit Traffic"
-                className={`min-h-[28px] px-1.5 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
+                className={`touch-none min-h-[28px] px-1.5 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
                   trafficEnabled
                     ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
                     : 'bg-white/[0.05] border-white/10 text-slate-400'
@@ -868,17 +869,17 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
               <button
                 type="button"
-                onClick={onResetTrack}
+                {...instantPointerButton(onResetTrack)}
                 title="Reset Car & Traffic to Start Grid"
-                className="min-h-[28px] px-1.5 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] text-slate-200 font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
+                className="touch-none min-h-[28px] px-1.5 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] text-slate-200 font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3 text-slate-300" />
               </button>
 
               <button
                 type="button"
-                onClick={onOpenAc}
-                className="min-h-[28px] px-2 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] font-semibold text-emerald-300 shrink-0 whitespace-nowrap cursor-pointer"
+                {...instantPointerButton(onOpenAc)}
+                className="touch-none min-h-[28px] px-2 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] font-semibold text-emerald-300 shrink-0 whitespace-nowrap cursor-pointer"
               >
                 A/C
               </button>
@@ -887,9 +888,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
           <button
             type="button"
-            onClick={() => setCleanHud((c) => !c)}
+            {...instantPointerButton(() => setCleanHud((c) => !c))}
             title={cleanHud ? 'Show Full HUD Controls' : 'Clean Cockpit View'}
-            className="min-h-[28px] px-1.5 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-300 flex items-center shrink-0 cursor-pointer"
+            className="touch-none min-h-[28px] px-1.5 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-300 flex items-center shrink-0 cursor-pointer"
           >
             {cleanHud ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
           </button>
@@ -914,31 +915,31 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
           <div className="h-3.5 w-px bg-white/12" />
           <button
             type="button"
-            onClick={() => sceneRef.current?.adjustEngineBayOrbit(0, 0, -0.22)}
+            {...instantPointerButton(() => sceneRef.current?.adjustEngineBayOrbit(0, 0, -0.22))}
             aria-label="Zoom in engine bay"
-            className="p-1 rounded bg-white/[0.07] hover:bg-white/[0.14] text-slate-200 cursor-pointer"
+            className="touch-none p-1 rounded bg-white/[0.07] hover:bg-white/[0.14] text-slate-200 cursor-pointer"
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
-            onClick={() => sceneRef.current?.adjustEngineBayOrbit(0, 0, 0.22)}
+            {...instantPointerButton(() => sceneRef.current?.adjustEngineBayOrbit(0, 0, 0.22))}
             aria-label="Zoom out engine bay"
-            className="p-1 rounded bg-white/[0.07] hover:bg-white/[0.14] text-slate-200 cursor-pointer"
+            className="touch-none p-1 rounded bg-white/[0.07] hover:bg-white/[0.14] text-slate-200 cursor-pointer"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
-            onClick={() => sceneRef.current?.resetEngineBayOrbit()}
-            className="px-1.5 py-0.5 rounded bg-white/[0.07] hover:bg-white/[0.14] text-[9.5px] text-slate-300 cursor-pointer whitespace-nowrap"
+            {...instantPointerButton(() => sceneRef.current?.resetEngineBayOrbit())}
+            className="touch-none px-1.5 py-0.5 rounded bg-white/[0.07] hover:bg-white/[0.14] text-[9.5px] text-slate-300 cursor-pointer whitespace-nowrap"
           >
             Reset Angle
           </button>
           <button
             type="button"
-            onClick={() => setHoodOpen((h) => !h)}
-            className={`px-2 py-0.5 rounded border text-[9.5px] font-semibold cursor-pointer whitespace-nowrap ${
+            {...instantPointerButton(() => setHoodOpen((h) => !h))}
+            className={`touch-none px-2 py-0.5 rounded border text-[9.5px] font-semibold cursor-pointer whitespace-nowrap ${
               hoodOpen
                 ? 'bg-amber-500/25 hover:bg-amber-500/35 border-amber-400/60 text-amber-100'
                 : 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/55 text-emerald-100'
@@ -948,11 +949,11 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => {
+            {...instantPointerButton(() => {
               setHoodOpen(false);
               onCameraModeChange(lastDriveCamRef.current);
-            }}
-            className="px-2 py-0.5 rounded bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/60 text-[9.5px] font-semibold text-sky-100 cursor-pointer whitespace-nowrap"
+            })}
+            className="touch-none px-2 py-0.5 rounded bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/60 text-[9.5px] font-semibold text-sky-100 cursor-pointer whitespace-nowrap"
           >
             Close &amp; Drive
           </button>
@@ -963,8 +964,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       {hoodOpen && cameraMode !== 'ENGINE_BAY' && (
         <button
           type="button"
-          onClick={() => setHoodOpen(false)}
-          className={`pointer-events-auto absolute left-2 z-10 flex items-center gap-1.5 rounded-lg bg-amber-500/90 hover:bg-amber-400 border border-amber-200/70 px-2.5 py-1 text-[10.5px] font-bold text-slate-950 font-mono-tabular shadow-lg cursor-pointer ${
+          {...instantPointerButton(() => setHoodOpen(false))}
+          className={`touch-none pointer-events-auto absolute left-2 z-10 flex items-center gap-1.5 rounded-lg bg-amber-500/90 hover:bg-amber-400 border border-amber-200/70 px-2.5 py-1 text-[10.5px] font-bold text-slate-950 font-mono-tabular shadow-lg cursor-pointer ${
             isPhoneLandscape ? 'top-9' : 'top-11'
           }`}
         >
@@ -977,7 +978,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       {camTuneOpen && (
         <div
           className={`pointer-events-auto absolute right-2 z-20 w-[238px] rounded-xl bg-[#090d14]/95 border border-white/15 p-3 text-[11px] text-slate-200 font-mono-tabular shadow-xl ${
-            isPhoneLandscape ? 'top-9 max-h-[76vh] overflow-y-auto' : 'top-11'
+            isPhoneLandscape ? 'top-9 max-h-[76vh] overflow-y-auto touch-pan-y' : 'top-11'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
@@ -985,16 +986,16 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={resetCamSettings}
-                className="px-1.5 py-0.5 rounded bg-white/[0.08] hover:bg-white/[0.14] text-[9.5px] text-slate-300 cursor-pointer"
+                {...instantPointerButton(resetCamSettings)}
+                className="touch-none px-1.5 py-0.5 rounded bg-white/[0.08] hover:bg-white/[0.14] text-[9.5px] text-slate-300 cursor-pointer"
               >
                 Reset
               </button>
               <button
                 type="button"
-                onClick={() => setCamTuneOpen(false)}
+                {...instantPointerButton(() => setCamTuneOpen(false))}
                 aria-label="Close camera settings"
-                className="p-0.5 rounded text-slate-400 hover:text-white cursor-pointer"
+                className="touch-none p-0.5 rounded text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -1016,8 +1017,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 max={22}
                 step={1}
                 value={cameraSettings.fovOffset}
+                {...pointerRangeProps(-16, 22, 1, (val) => updateCamSetting({ fovOffset: val }))}
                 onChange={(e) => updateCamSetting({ fovOffset: Number(e.target.value) })}
-                className="w-full accent-sky-400 cursor-pointer"
+                className="touch-none w-full accent-sky-400 cursor-pointer"
               />
             </label>
 
@@ -1035,8 +1037,11 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 max={0.28}
                 step={0.01}
                 value={cameraSettings.seatZOffset}
+                {...pointerRangeProps(-0.18, 0.28, 0.01, (val) =>
+                  updateCamSetting({ seatZOffset: val })
+                )}
                 onChange={(e) => updateCamSetting({ seatZOffset: Number(e.target.value) })}
-                className="w-full accent-sky-400 cursor-pointer"
+                className="touch-none w-full accent-sky-400 cursor-pointer"
               />
             </label>
 
@@ -1054,8 +1059,11 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 max={0.12}
                 step={0.005}
                 value={cameraSettings.seatYOffset}
+                {...pointerRangeProps(-0.08, 0.12, 0.005, (val) =>
+                  updateCamSetting({ seatYOffset: val })
+                )}
                 onChange={(e) => updateCamSetting({ seatYOffset: Number(e.target.value) })}
-                className="w-full accent-sky-400 cursor-pointer"
+                className="touch-none w-full accent-sky-400 cursor-pointer"
               />
             </label>
 
@@ -1073,8 +1081,11 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 max={10}
                 step={0.5}
                 value={cameraSettings.lookPitchDeg}
+                {...pointerRangeProps(-12, 10, 0.5, (val) =>
+                  updateCamSetting({ lookPitchDeg: val })
+                )}
                 onChange={(e) => updateCamSetting({ lookPitchDeg: Number(e.target.value) })}
-                className="w-full accent-sky-400 cursor-pointer"
+                className="touch-none w-full accent-sky-400 cursor-pointer"
               />
             </label>
 
@@ -1090,8 +1101,11 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                   max={1.45}
                   step={0.05}
                   value={cameraSettings.chaseDistScale}
+                  {...pointerRangeProps(0.75, 1.45, 0.05, (val) =>
+                    updateCamSetting({ chaseDistScale: val })
+                  )}
                   onChange={(e) => updateCamSetting({ chaseDistScale: Number(e.target.value) })}
-                  className="w-full accent-sky-400 cursor-pointer"
+                  className="touch-none w-full accent-sky-400 cursor-pointer"
                 />
               </label>
             )}
@@ -1275,9 +1289,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
             <div className={isPhoneLandscape ? 'contents' : 'flex items-center gap-0.5'}>
               <button
                 type="button"
-                onClick={() => onToggleTurn('LEFT')}
+                {...instantPointerButton(() => onToggleTurn('LEFT'))}
                 aria-label="Left turn signal"
-                className={`${
+                className={`touch-none ${
                   isPhoneLandscape ? 'min-h-[24px]' : 'min-h-[26px] min-w-[26px]'
                 } px-1 rounded border flex items-center justify-center cursor-pointer ${
                   simState.turnSignal === 'LEFT'
@@ -1289,9 +1303,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onToggleTurn('RIGHT')}
+                {...instantPointerButton(() => onToggleTurn('RIGHT'))}
                 aria-label="Right turn signal"
-                className={`${
+                className={`touch-none ${
                   isPhoneLandscape ? 'min-h-[24px]' : 'min-h-[26px] min-w-[26px]'
                 } px-1 rounded border flex items-center justify-center cursor-pointer ${
                   simState.turnSignal === 'RIGHT'
@@ -1303,9 +1317,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={cycleHeadlights}
+                {...instantPointerButton(cycleHeadlights)}
                 title="Cycle Headlights (F)"
-                className={`${
+                className={`touch-none ${
                   isPhoneLandscape ? 'min-h-[24px] px-1' : 'min-h-[26px] px-1.5'
                 } rounded border text-[9px] font-bold flex items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap ${
                   simState.headlightMode !== 'OFF'
@@ -1318,9 +1332,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onSteerStyleChange(steerStyle === 'WHEEL' ? 'BUTTONS' : 'WHEEL')}
+                {...instantPointerButton(() => onSteerStyleChange(steerStyle === 'WHEEL' ? 'BUTTONS' : 'WHEEL'))}
                 title="Switch Steering Wheel / Arrow Pads"
-                className={`${
+                className={`touch-none ${
                   isPhoneLandscape ? 'min-h-[24px] px-1' : 'min-h-[26px] px-1.5'
                 } rounded bg-[#090d14] border border-white/12 text-[9px] font-semibold text-slate-300 cursor-pointer whitespace-nowrap`}
               >
@@ -1334,9 +1348,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 <>
                   <button
                     type="button"
-                    onClick={() => onPaddleShift(-1)}
+                    {...instantPointerButton(() => onPaddleShift(-1))}
                     title="Shift Down (-)"
-                    className={`${
+                    className={`touch-none ${
                       isPhoneLandscape ? 'min-h-[24px] px-1.5' : 'min-h-[26px] min-w-[26px]'
                     } rounded bg-[#090d14] border border-white/15 hover:border-amber-400/50 text-amber-300 text-xs font-bold cursor-pointer active:scale-95`}
                   >
@@ -1344,9 +1358,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onPaddleShift(1)}
+                    {...instantPointerButton(() => onPaddleShift(1))}
                     title="Shift Up (+)"
-                    className={`${
+                    className={`touch-none ${
                       isPhoneLandscape ? 'min-h-[24px] px-1.5' : 'min-h-[26px] min-w-[26px]'
                     } rounded bg-[#090d14] border border-white/15 hover:border-sky-400/50 text-sky-300 text-xs font-bold cursor-pointer active:scale-95`}
                   >
@@ -1356,9 +1370,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               )}
               <button
                 type="button"
-                onClick={onToggleParkingBrake}
+                {...instantPointerButton(onToggleParkingBrake)}
                 title="Handbrake / Parking Brake (P)"
-                className={`${
+                className={`touch-none ${
                   isPhoneLandscape ? 'min-h-[24px] px-1' : 'min-h-[26px] px-1.5'
                 } rounded border text-[9px] font-bold cursor-pointer whitespace-nowrap ${
                   simState.parkingBrake
@@ -1370,9 +1384,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={onToggleBrakeHold}
+                {...instantPointerButton(onToggleBrakeHold)}
                 title="Brake Hold"
-                className={`${
+                className={`touch-none ${
                   isPhoneLandscape ? 'min-h-[24px] px-1' : 'min-h-[26px] px-1.5'
                 } rounded border text-[9px] font-bold cursor-pointer whitespace-nowrap ${
                   simState.brakeHold
@@ -1501,15 +1515,15 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                   className="w-full h-full"
                 />
               </div>
-              {/* Clean tabular 900° steering readout (double-click to manually straighten while parked) */}
+              {/* Clean tabular 900° steering readout (tap to manually straighten while parked) */}
               <button
                 type="button"
-                onDoubleClick={() => {
+                {...instantPointerButton(() => {
                   wheelRotStateRef.current.accumRad = 0;
                   onSteerChange(0);
-                }}
-                title="900° steering angle · Returns automatically when rolling (double-tap to straighten)"
-                className="text-[9px] font-mono-tabular text-slate-400 hover:text-slate-200 leading-none mt-0.5 cursor-pointer"
+                })}
+                title="900° steering angle · Returns automatically when rolling (tap to straighten)"
+                className="touch-none text-[9px] font-mono-tabular text-slate-400 hover:text-slate-200 leading-none mt-0.5 cursor-pointer"
               >
                 {roundedWheelDeg === 0
                   ? '900° · 0°'
@@ -1590,9 +1604,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => onSteerChange(0)}
+                {...instantPointerButton(() => onSteerChange(0))}
                 title="Tap to straighten wheel when parked"
-                className="text-[9px] font-mono-tabular text-slate-400 hover:text-slate-200 leading-none cursor-pointer"
+                className="touch-none text-[9px] font-mono-tabular text-slate-400 hover:text-slate-200 leading-none cursor-pointer"
               >
                 {roundedWheelDeg === 0
                   ? '900° · 0°'
@@ -1608,7 +1622,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
             {/* COLLAPSIBLE FULL MAIN-GAME COCKPIT DRAWER (True Compact Scale + 100% of Main Controls) */}
             {drawerOpen && (
               <div
-                className={`mx-auto w-full max-w-[1160px] rounded-t-2xl bg-[#0a0f17]/97 border-t border-x border-white/15 shadow-[0_-14px_42px_rgba(0,0,0,0.9)] overflow-y-auto ${
+                className={`mx-auto w-full max-w-[1160px] rounded-t-2xl bg-[#0a0f17]/97 border-t border-x border-white/15 shadow-[0_-14px_42px_rgba(0,0,0,0.9)] overflow-y-auto touch-pan-y ${
                   isPhoneLandscape ? 'p-2 max-h-[78vh]' : 'p-2.5 sm:p-3 max-h-[60vh]'
                 }`}
               >
@@ -1664,8 +1678,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                     {(simState.batteryTooLow || simState.batteryVoltage < 11.4 || simState.jumpStartTimer > 0) && (
                       <button
                         type="button"
-                        onClick={onJumpStart}
-                        className="min-h-[30px] px-2 rounded-lg bg-amber-500/25 border border-amber-400/60 text-amber-200 text-[10.5px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                        {...instantPointerButton(onJumpStart)}
+                        className="touch-none min-h-[30px] px-2 rounded-lg bg-amber-500/25 border border-amber-400/60 text-amber-200 text-[10.5px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
                       >
                         <Zap className="w-3 h-3 text-amber-300" />
                         <span>Jump Start</span>
@@ -1675,8 +1689,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                       simState.engineHealth === 'MONEY_SHIFTED') && (
                       <button
                         type="button"
-                        onClick={onRebuildEngine}
-                        className="min-h-[30px] px-2 rounded-lg bg-red-500/25 border border-red-400/60 text-red-200 text-[10.5px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                        {...instantPointerButton(onRebuildEngine)}
+                        className="touch-none min-h-[30px] px-2 rounded-lg bg-red-500/25 border border-red-400/60 text-red-200 text-[10.5px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
                       >
                         <Wrench className="w-3 h-3" />
                         <span>Rebuild</span>
@@ -1684,8 +1698,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                     )}
                     <button
                       type="button"
-                      onClick={() => setDrawerOpen(false)}
-                      className="min-h-[30px] px-2.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-[11px] font-semibold text-slate-200 flex items-center gap-1 shrink-0 cursor-pointer"
+                      {...instantPointerButton(() => setDrawerOpen(false))}
+                      className="touch-none min-h-[30px] px-2.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-[11px] font-semibold text-slate-200 flex items-center gap-1 shrink-0 cursor-pointer"
                     >
                       <ChevronDown className="w-3.5 h-3.5" />
                       <span>Hide</span>
@@ -1716,8 +1730,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                             <button
                               key={m}
                               type="button"
-                              onClick={() => onSetHeadlightMode(m)}
-                              className={`min-h-[28px] rounded text-[10px] font-semibold cursor-pointer ${
+                              {...instantPointerButton(() => onSetHeadlightMode(m))}
+                              className={`touch-none min-h-[28px] rounded text-[10px] font-semibold cursor-pointer ${
                                 simState.headlightMode === m
                                   ? m === 'OFF'
                                     ? 'bg-slate-600/50 text-white border border-white/20'
@@ -1731,8 +1745,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         </div>
                         <button
                           type="button"
-                          onClick={onToggleFogLights}
-                          className={`min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                          {...instantPointerButton(onToggleFogLights)}
+                          className={`touch-none min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
                             simState.fogLights
                               ? 'bg-amber-500/25 border-amber-400/60 text-amber-100'
                               : 'bg-black/40 border-white/12 text-slate-300'
@@ -1742,8 +1756,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={onToggleHighBeam}
-                          className={`min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                          {...instantPointerButton(onToggleHighBeam)}
+                          className={`touch-none min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
                             simState.highBeam
                               ? 'bg-sky-500/30 border-sky-400 text-sky-100'
                               : 'bg-black/40 border-white/12 text-slate-300'
@@ -1757,8 +1771,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                       <div className="grid grid-cols-5 gap-1">
                         <button
                           type="button"
-                          onClick={() => onToggleTurn('LEFT')}
-                          className={`min-h-[30px] rounded-lg border text-[10px] font-semibold flex items-center justify-center gap-0.5 cursor-pointer ${
+                          {...instantPointerButton(() => onToggleTurn('LEFT'))}
+                          className={`touch-none min-h-[30px] rounded-lg border text-[10px] font-semibold flex items-center justify-center gap-0.5 cursor-pointer ${
                             simState.turnSignal === 'LEFT'
                               ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                               : 'bg-black/40 border-white/12 text-slate-300'
@@ -1769,8 +1783,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={onToggleHazard}
-                          className={`min-h-[30px] rounded-lg border text-[10px] font-semibold flex items-center justify-center gap-0.5 cursor-pointer ${
+                          {...instantPointerButton(onToggleHazard)}
+                          className={`touch-none min-h-[30px] rounded-lg border text-[10px] font-semibold flex items-center justify-center gap-0.5 cursor-pointer ${
                             simState.hazardOn
                               ? 'bg-red-500/35 border-red-400 text-red-100'
                               : 'bg-black/40 border-white/12 text-slate-300'
@@ -1781,8 +1795,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => onToggleTurn('RIGHT')}
-                          className={`min-h-[30px] rounded-lg border text-[10px] font-semibold flex items-center justify-center gap-0.5 cursor-pointer ${
+                          {...instantPointerButton(() => onToggleTurn('RIGHT'))}
+                          className={`touch-none min-h-[30px] rounded-lg border text-[10px] font-semibold flex items-center justify-center gap-0.5 cursor-pointer ${
                             simState.turnSignal === 'RIGHT'
                               ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                               : 'bg-black/40 border-white/12 text-slate-300'
@@ -1793,8 +1807,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={onToggleParkingBrake}
-                          className={`min-h-[30px] rounded-lg border text-[10px] font-bold cursor-pointer whitespace-nowrap ${
+                          {...instantPointerButton(onToggleParkingBrake)}
+                          className={`touch-none min-h-[30px] rounded-lg border text-[10px] font-bold cursor-pointer whitespace-nowrap ${
                             simState.parkingBrake
                               ? 'bg-red-500/30 border-red-400 text-red-100'
                               : 'bg-black/40 border-white/12 text-slate-300'
@@ -1804,8 +1818,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={onToggleBrakeHold}
-                          className={`min-h-[30px] rounded-lg border text-[10px] font-bold cursor-pointer whitespace-nowrap ${
+                          {...instantPointerButton(onToggleBrakeHold)}
+                          className={`touch-none min-h-[30px] rounded-lg border text-[10px] font-bold cursor-pointer whitespace-nowrap ${
                             simState.brakeHold
                               ? 'bg-emerald-500/25 border-emerald-400 text-emerald-100'
                               : 'bg-black/40 border-white/12 text-slate-300'
@@ -1819,8 +1833,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                       <div className="flex flex-wrap gap-1">
                         <button
                           type="button"
-                          onClick={() => setHoodOpen((h) => !h)}
-                          className={`min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                          {...instantPointerButton(() => setHoodOpen((h) => !h))}
+                          className={`touch-none min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                             hoodOpen
                               ? 'bg-amber-500/25 border-amber-400/60 text-amber-100'
                               : 'bg-black/40 border-white/12 text-slate-300'
@@ -1831,8 +1845,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={onToggleDoor}
-                          className={`min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                          {...instantPointerButton(onToggleDoor)}
+                          className={`touch-none min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                             simState.doorOpen
                               ? 'bg-red-500/25 border-red-400/60 text-red-100'
                               : 'bg-black/40 border-white/12 text-slate-300'
@@ -1843,8 +1857,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={onToggleSeatbelt}
-                          className={`min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                          {...instantPointerButton(onToggleSeatbelt)}
+                          className={`touch-none min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                             simState.seatbeltFastened
                               ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
                               : 'bg-red-500/20 border-red-400/50 text-red-200'
@@ -1856,8 +1870,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         <div className="flex items-center rounded-lg bg-black/40 border border-white/12 overflow-hidden">
                           <button
                             type="button"
-                            onClick={() => onStepWindow(-25)}
-                            className="min-h-[30px] px-1.5 text-[10px] text-slate-300 hover:bg-white/10 cursor-pointer"
+                            {...instantPointerButton(() => onStepWindow(-25))}
+                            className="touch-none min-h-[30px] px-1.5 text-[10px] text-slate-300 hover:bg-white/10 cursor-pointer"
                             title="Roll Window Up"
                           >
                             −
@@ -1867,8 +1881,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                           </span>
                           <button
                             type="button"
-                            onClick={() => onStepWindow(25)}
-                            className="min-h-[30px] px-1.5 text-[10px] text-slate-300 hover:bg-white/10 cursor-pointer"
+                            {...instantPointerButton(() => onStepWindow(25))}
+                            className="touch-none min-h-[30px] px-1.5 text-[10px] text-slate-300 hover:bg-white/10 cursor-pointer"
                             title="Roll Window Down"
                           >
                             +
@@ -1876,8 +1890,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         </div>
                         <button
                           type="button"
-                          onClick={onOpenAc}
-                          className={`min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                          {...instantPointerButton(onOpenAc)}
+                          className={`touch-none min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
                             simState.acCompressorEngaged
                               ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
                               : 'bg-black/40 border-white/12 text-slate-200'
@@ -1902,8 +1916,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                             <button
                               key={surf}
                               type="button"
-                              onClick={() => onRoadSurfaceChange(surf)}
-                              className={`min-h-[28px] px-2 rounded text-[10px] font-semibold cursor-pointer ${
+                              {...instantPointerButton(() => onRoadSurfaceChange(surf))}
+                              className={`touch-none min-h-[28px] px-2 rounded text-[10px] font-semibold cursor-pointer ${
                                 roadSurface === surf
                                   ? surf === 'SNOW'
                                     ? 'bg-sky-500/30 border border-sky-400/60 text-sky-100'
@@ -1943,8 +1957,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                                 <button
                                   key={mode.id}
                                   type="button"
-                                  onClick={() => onUpdateSettings({ manualControlMode: mode.id })}
-                                  className={`min-h-[28px] px-2 rounded text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                                  {...instantPointerButton(() => onUpdateSettings({ manualControlMode: mode.id }))}
+                                  className={`touch-none min-h-[28px] px-2 rounded text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
                                     active
                                       ? 'bg-sky-500/30 border border-sky-400/60 text-sky-100'
                                       : 'text-slate-400 hover:text-slate-200 border border-transparent'
@@ -1963,8 +1977,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                               <button
                                 key={mode}
                                 type="button"
-                                onClick={() => onSetTransferCaseMode(mode)}
-                                className={`min-h-[28px] px-2 rounded text-[10px] font-bold cursor-pointer ${
+                                {...instantPointerButton(() => onSetTransferCaseMode(mode))}
+                                className={`touch-none min-h-[28px] px-2 rounded text-[10px] font-bold cursor-pointer ${
                                   simState.transferCaseMode === mode
                                     ? 'bg-amber-500/30 border border-amber-400/60 text-amber-100'
                                     : 'text-slate-400 hover:text-slate-200 border border-transparent'
@@ -1981,8 +1995,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         {spec.hasDiffLock && (
                           <button
                             type="button"
-                            onClick={onToggleDiffLock}
-                            className={`min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                            {...instantPointerButton(onToggleDiffLock)}
+                            className={`touch-none min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
                               simState.diffLocked
                                 ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
                                 : 'bg-black/40 border-white/12 text-slate-300'
@@ -1995,9 +2009,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
                         <button
                           type="button"
-                          onClick={onToggleBrandMode}
+                          {...instantPointerButton(onToggleBrandMode)}
                           title={spec.brandFeatureDesc}
-                          className={`min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                          className={`touch-none min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
                             simState.brandModeActive
                               ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
                               : 'bg-black/40 border-white/12 text-slate-300'
@@ -2010,8 +2024,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         {spec.hasTcs && (
                           <button
                             type="button"
-                            onClick={onToggleTcs}
-                            className={`min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                            {...instantPointerButton(onToggleTcs)}
+                            className={`touch-none min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
                               simState.tcsEnabled
                                 ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
                                 : 'bg-red-500/20 border-red-400/50 text-red-200'
@@ -2024,8 +2038,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         {spec.hasEsp && (
                           <button
                             type="button"
-                            onClick={onToggleEsp}
-                            className={`min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                            {...instantPointerButton(onToggleEsp)}
+                            className={`touch-none min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
                               simState.espEnabled
                                 ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
                                 : 'bg-red-500/20 border-red-400/50 text-red-200'
@@ -2037,10 +2051,10 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
                         <button
                           type="button"
-                          onClick={() =>
+                          {...instantPointerButton(() =>
                             onUpdateSettings({ removeSpeedLimiter: !removeSpeedLimiter })
-                          }
-                          className={`min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                          )}
+                          className={`touch-none min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
                             removeSpeedLimiter
                               ? 'bg-red-500/25 border-red-400/60 text-red-200'
                               : 'bg-black/40 border-white/12 text-slate-300'
@@ -2051,8 +2065,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
                         <button
                           type="button"
-                          onClick={onToggleZeroToHundred}
-                          className={`min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                          {...instantPointerButton(onToggleZeroToHundred)}
+                          className={`touch-none min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                             simState.zeroToHundredMode !== 'IDLE'
                               ? 'bg-sky-500/25 border-sky-400/60 text-sky-200'
                               : 'bg-black/40 border-white/12 text-slate-300'
@@ -2075,8 +2089,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                     <div className="rounded-xl bg-[#0d121b] border border-white/10 p-2 flex flex-wrap gap-1 items-center">
                       <button
                         type="button"
-                        onClick={onToggleOdoMode}
-                        className="min-h-[30px] px-2 rounded-lg bg-black/40 border border-white/12 text-[10px] font-semibold text-slate-200 cursor-pointer whitespace-nowrap"
+                        {...instantPointerButton(onToggleOdoMode)}
+                        className="touch-none min-h-[30px] px-2 rounded-lg bg-black/40 border border-white/12 text-[10px] font-semibold text-slate-200 cursor-pointer whitespace-nowrap"
                       >
                         {simState.odoMode === 'ODO'
                           ? `ODO ${Math.floor(simState.odometerKm).toLocaleString()}`
@@ -2087,39 +2101,39 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                       {simState.odoMode !== 'ODO' && (
                         <button
                           type="button"
-                          onClick={onResetTrip}
-                          className="min-h-[30px] px-2 rounded-lg bg-amber-500/15 border border-amber-400/40 text-[10px] font-semibold text-amber-200 cursor-pointer whitespace-nowrap"
+                          {...instantPointerButton(onResetTrip)}
+                          className="touch-none min-h-[30px] px-2 rounded-lg bg-amber-500/15 border border-amber-400/40 text-[10px] font-semibold text-amber-200 cursor-pointer whitespace-nowrap"
                         >
                           Reset Trip
                         </button>
                       )}
                       <button
                         type="button"
-                        onClick={onOpenTripComputer}
-                        className="min-h-[30px] px-2 rounded-lg bg-black/40 border border-white/12 text-[10px] font-semibold text-sky-300 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                        {...instantPointerButton(onOpenTripComputer)}
+                        className="touch-none min-h-[30px] px-2 rounded-lg bg-black/40 border border-white/12 text-[10px] font-semibold text-sky-300 flex items-center gap-1 cursor-pointer whitespace-nowrap"
                       >
                         <Gauge className="w-3 h-3" />
                         <span>Trip Info</span>
                       </button>
                       <button
                         type="button"
-                        onClick={onResetFuelAvg}
-                        className="min-h-[30px] px-2 rounded-lg bg-black/40 border border-white/12 text-[10px] font-semibold text-slate-300 cursor-pointer whitespace-nowrap"
+                        {...instantPointerButton(onResetFuelAvg)}
+                        className="touch-none min-h-[30px] px-2 rounded-lg bg-black/40 border border-white/12 text-[10px] font-semibold text-slate-300 cursor-pointer whitespace-nowrap"
                       >
                         Rst Avg
                       </button>
                       <button
                         type="button"
-                        onClick={onRefuel}
-                        className="min-h-[30px] px-2 rounded-lg bg-black/40 border border-white/12 text-[10px] font-semibold text-emerald-300 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                        {...instantPointerButton(onRefuel)}
+                        className="touch-none min-h-[30px] px-2 rounded-lg bg-black/40 border border-white/12 text-[10px] font-semibold text-emerald-300 flex items-center gap-1 cursor-pointer whitespace-nowrap"
                       >
                         <Fuel className="w-3 h-3" />
                         <span>Refuel</span>
                       </button>
                       <button
                         type="button"
-                        onClick={onColdSoak}
-                        className="min-h-[30px] px-2 rounded-lg bg-black/40 border border-white/12 text-[10px] font-semibold text-cyan-300 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                        {...instantPointerButton(onColdSoak)}
+                        className="touch-none min-h-[30px] px-2 rounded-lg bg-black/40 border border-white/12 text-[10px] font-semibold text-cyan-300 flex items-center gap-1 cursor-pointer whitespace-nowrap"
                       >
                         <ThermometerSnowflake className="w-3 h-3" />
                         <span>Cold Soak</span>
@@ -2142,8 +2156,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               <div className={`flex justify-center ${isPhoneLandscape ? '-mt-3.5 mb-0.5' : '-mt-4 mb-1'}`}>
                 <button
                   type="button"
-                  onClick={() => setDrawerOpen((o) => !o)}
-                  className={`px-3.5 rounded-t-xl border-t border-x text-[10px] font-mono-tabular font-bold flex items-center gap-1.5 cursor-pointer shadow-md whitespace-nowrap transition-colors ${
+                  {...instantPointerButton(() => setDrawerOpen((o) => !o))}
+                  className={`touch-none px-3.5 rounded-t-xl border-t border-x text-[10px] font-mono-tabular font-bold flex items-center gap-1.5 cursor-pointer shadow-md whitespace-nowrap transition-colors ${
                     isPhoneLandscape ? 'min-h-[22px]' : 'min-h-[26px]'
                   } ${
                     drawerOpen

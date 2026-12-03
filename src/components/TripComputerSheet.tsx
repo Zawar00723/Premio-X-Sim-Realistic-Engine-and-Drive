@@ -2,6 +2,7 @@ import React from 'react';
 import { Gauge, RotateCcw, Wrench, X } from 'lucide-react';
 import { getDefaultOdometerKm, getEngineSpec } from '../engine/engineCatalog';
 import { EngineVariant, OdoMode, SimulatorState } from '../types/simulator';
+import { instantPointerButton } from '../utils/pointerControls';
 
 interface TripComputerSheetProps {
   isOpen: boolean;
@@ -64,12 +65,16 @@ export const TripComputerSheet: React.FC<TripComputerSheetProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm touch-none"
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) {
+          e.preventDefault();
+          onClose();
+        }
+      }}
     >
       <div
-        className="w-full sm:max-w-lg max-h-[88vh] overflow-y-auto no-scrollbar rounded-t-3xl sm:rounded-2xl tex-console-panel border border-white/10 p-5 sm:p-6 shadow-2xl relative overflow-x-hidden"
-        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-lg max-h-[88vh] overflow-y-auto touch-pan-y no-scrollbar rounded-t-3xl sm:rounded-2xl tex-console-panel border border-white/10 p-5 sm:p-6 shadow-2xl relative overflow-x-hidden"
       >
         <div
           className={`h-1.5 -mx-5 sm:-mx-6 -mt-5 sm:-mt-6 mb-4 opacity-85 ${
@@ -89,9 +94,9 @@ export const TripComputerSheet: React.FC<TripComputerSheetProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            {...instantPointerButton(onClose)}
             aria-label="Close trip computer"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl tex-abs-switch border border-white/[0.1] text-slate-300 hover:text-white cursor-pointer"
+            className="touch-none min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl tex-abs-switch border border-white/[0.1] text-slate-300 hover:text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -119,8 +124,8 @@ export const TripComputerSheet: React.FC<TripComputerSheetProps> = ({
                   <button
                     key={mode}
                     type="button"
-                    onClick={() => onSetOdoMode(mode)}
-                    className={`min-h-[40px] rounded-lg border text-xs font-mono-tabular font-semibold transition-colors cursor-pointer ${
+                    {...instantPointerButton(() => onSetOdoMode(mode))}
+                    className={`touch-none min-h-[40px] rounded-lg border text-xs font-mono-tabular font-semibold transition-colors cursor-pointer ${
                       active
                         ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
                         : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
@@ -149,8 +154,8 @@ export const TripComputerSheet: React.FC<TripComputerSheetProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => onResetTrip('TRIP A')}
-                  className="min-h-[32px] px-2.5 rounded-lg tex-abs-switch border border-white/[0.1] text-[11px] font-medium text-slate-200 hover:text-white flex items-center gap-1 cursor-pointer"
+                  {...instantPointerButton(() => onResetTrip('TRIP A'))}
+                  className="touch-none min-h-[32px] px-2.5 rounded-lg tex-abs-switch border border-white/[0.1] text-[11px] font-medium text-slate-200 hover:text-white flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3 text-amber-400" />
                   <span>Reset</span>
@@ -186,8 +191,8 @@ export const TripComputerSheet: React.FC<TripComputerSheetProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => onResetTrip('TRIP B')}
-                  className="min-h-[32px] px-2.5 rounded-lg tex-abs-switch border border-white/[0.1] text-[11px] font-medium text-slate-200 hover:text-white flex items-center gap-1 cursor-pointer"
+                  {...instantPointerButton(() => onResetTrip('TRIP B'))}
+                  className="touch-none min-h-[32px] px-2.5 rounded-lg tex-abs-switch border border-white/[0.1] text-[11px] font-medium text-slate-200 hover:text-white flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3 text-amber-400" />
                   <span>Reset</span>
@@ -256,16 +261,16 @@ export const TripComputerSheet: React.FC<TripComputerSheetProps> = ({
             <div className="flex items-center justify-between gap-2 pt-1">
               <button
                 type="button"
-                onClick={onResetFactoryOdo}
-                className="min-h-[38px] px-3 rounded-lg tex-abs-switch border border-white/[0.08] text-[11px] font-medium text-slate-300 hover:text-white cursor-pointer"
+                {...instantPointerButton(onResetFactoryOdo)}
+                className="touch-none min-h-[38px] px-3 rounded-lg tex-abs-switch border border-white/[0.08] text-[11px] font-medium text-slate-300 hover:text-white cursor-pointer"
                 title={`Reset odometer & trips back to ${factoryKm.toLocaleString()} km baseline`}
               >
                 Restore {factoryKm.toLocaleString()} km
               </button>
               <button
                 type="button"
-                onClick={onResetService}
-                className="min-h-[38px] px-3 rounded-lg tex-abs-switch border border-emerald-500/35 text-[11px] font-semibold text-emerald-300 hover:text-emerald-200 cursor-pointer"
+                {...instantPointerButton(onResetService)}
+                className="touch-none min-h-[38px] px-3 rounded-lg tex-abs-switch border border-emerald-500/35 text-[11px] font-semibold text-emerald-300 hover:text-emerald-200 cursor-pointer"
               >
                 Reset Service (5,000 km)
               </button>

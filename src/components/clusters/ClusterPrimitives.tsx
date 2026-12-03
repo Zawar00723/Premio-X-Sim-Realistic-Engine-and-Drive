@@ -376,12 +376,32 @@ export const ClusterOemTelltales: React.FC<{
       {brakeWarnOn && <text x="16" y="0" fill="#ef4444">BRAKE</text>}
       {absWarnOn && <text x="64" y="0" fill="#f59e0b">ABS</text>}
       {seatbeltWarnOn && (
-        <text x="108" y="0" fill="#ef4444" className="cursor-pointer" onClick={onToggleSeatbelt}>
+        <text
+          x="108"
+          y="0"
+          fill="#ef4444"
+          className="cursor-pointer touch-none"
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            onToggleSeatbelt();
+          }}
+        >
           BELT
         </text>
       )}
       {doorWarnOn && (
-        <text x="148" y="0" fill="#ef4444" className="cursor-pointer" onClick={onToggleDoor}>
+        <text
+          x="148"
+          y="0"
+          fill="#ef4444"
+          className="cursor-pointer touch-none"
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            onToggleDoor();
+          }}
+        >
           DOOR
         </text>
       )}

@@ -744,7 +744,14 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
                   </g>
 
                   {/* BOTTOM-LEFT DIGITAL LCD ODOMETER (ODO 92111) */}
-                  <g transform="translate(184, 266)" className="cursor-pointer" onClick={onToggleOdoMode}>
+                  <g
+                    transform="translate(184, 266)"
+                    className="cursor-pointer touch-none"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      onToggleOdoMode?.();
+                    }}
+                  >
                     <rect x="0" y="0" width="124" height="25" rx="3" fill="#192136" stroke="#293552" strokeWidth="1" />
                     <text x="8" y="16.5" fill="#94a3b8" fontSize="9.5" fontWeight="600" fontFamily="JetBrains Mono, monospace">
                       {state.odoMode}
@@ -757,8 +764,12 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
                   {/* BOTTOM-RIGHT BLUE BACKLIT MULTI-INFO LCD (CAR SILHOUETTE + FUEL AVERAGE km/L) */}
                   <g
                     transform="translate(587, 247)"
-                    className={onResetFuelAvg ? 'cursor-pointer' : undefined}
-                    onClick={onResetFuelAvg}
+                    className={onResetFuelAvg ? 'cursor-pointer touch-none' : undefined}
+                    onPointerDown={(e) => {
+                      if (!onResetFuelAvg) return;
+                      e.preventDefault();
+                      onResetFuelAvg();
+                    }}
                   >
                     <title>Fuel Average (tap to reset)</title>
                     <rect x="0" y="0" width="90" height="42" rx="3.5" fill="#294870" stroke="#4b75ab" strokeWidth="1" />
@@ -836,8 +847,11 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
                   )}
                   <g
                     transform="translate(226, 162)"
-                    className="cursor-pointer"
-                    onClick={onToggleSeatbelt}
+                    className="cursor-pointer touch-none"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      onToggleSeatbelt?.();
+                    }}
                     style={{
                       opacity: seatbeltWarnOn
                         ? isCranking
@@ -982,7 +996,15 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
                     <line x1="13.75" y1="6.8" x2="13.75" y2="10.2" stroke="#ef4444" strokeWidth="1.4" />
                   </g>
 
-                  <g transform="translate(402, 54)" className="cursor-pointer" onClick={() => onToggleTurn?.('LEFT')} style={{ opacity: leftTurnOn ? 1 : isPowered ? 0.08 * Math.max(0.25, dialOpacity) : 0.025 }}>
+                  <g
+                    transform="translate(402, 54)"
+                    className="cursor-pointer touch-none"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      onToggleTurn?.('LEFT');
+                    }}
+                    style={{ opacity: leftTurnOn ? 1 : isPowered ? 0.08 * Math.max(0.25, dialOpacity) : 0.025 }}
+                  >
                     <title>Left Turn Signal (Q)</title>
                     <rect x="-8" y="-8" width="38" height="32" fill="transparent" />
                     <polygon points="0,8 12,-2 12,4 22,4 22,12 12,12 12,18" fill="#4ade80" filter={leftTurnOn ? 'url(#greenGearGlow)' : undefined} />
@@ -997,7 +1019,15 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
                     <line x1="2" y1="13.6" x2="9" y2="13.6" stroke="#38bdf8" strokeWidth="1.5" strokeLinecap="round" />
                   </g>
 
-                  <g transform="translate(496, 54)" className="cursor-pointer" onClick={() => onToggleTurn?.('RIGHT')} style={{ opacity: rightTurnOn ? 1 : isPowered ? 0.08 : 0.025 }}>
+                  <g
+                    transform="translate(496, 54)"
+                    className="cursor-pointer touch-none"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      onToggleTurn?.('RIGHT');
+                    }}
+                    style={{ opacity: rightTurnOn ? 1 : isPowered ? 0.08 : 0.025 }}
+                  >
                     <title>Right Turn Signal (E)</title>
                     <rect x="-8" y="-8" width="38" height="32" fill="transparent" />
                     <polygon points="22,8 10,-2 10,4 0,4 0,12 10,12 10,18" fill="#4ade80" filter={rightTurnOn ? 'url(#greenGearGlow)' : undefined} />
@@ -1015,7 +1045,16 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
                     <line x1="18" y1="13.5" x2="20" y2="12.5" stroke="#4ade80" strokeWidth="1.4" strokeLinecap="round" />
                   </g>
 
-                  <g transform="translate(684, 158)" className="cursor-pointer" onClick={onToggleDoor} style={{ opacity: doorWarnOn ? 1 : isPowered ? 0.08 : 0.025 }} filter={doorWarnOn ? 'url(#telltaleGlow)' : undefined}>
+                  <g
+                    transform="translate(684, 158)"
+                    className="cursor-pointer touch-none"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      onToggleDoor?.();
+                    }}
+                    style={{ opacity: doorWarnOn ? 1 : isPowered ? 0.08 : 0.025 }}
+                    filter={doorWarnOn ? 'url(#telltaleGlow)' : undefined}
+                  >
                     <title>Tap to open / close door</title>
                     <rect x="-4" y="-4" width="28" height="28" fill="transparent" />
                     <rect x="5" y="2" width="10" height="17" rx="2.5" fill="#ef4444" />
@@ -1080,7 +1119,13 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
                   />
                   <circle cx="152" cy="285" r="3" fill={stalkPressed ? '#38bdf8' : '#0f1318'} />
                 </g>
-                <g className="cursor-pointer" onClick={onResetFuelAvg || onToggleOdoMode}>
+                <g
+                  className="cursor-pointer touch-none"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    (onResetFuelAvg || onToggleOdoMode)?.();
+                  }}
+                >
                   <title>Tap to reset Fuel Average</title>
                   <circle cx="768" cy="285" r="7" fill="#181c24" stroke="#334155" strokeWidth="1.5" />
                   <circle cx="768" cy="285" r="3" fill="#0f1318" />

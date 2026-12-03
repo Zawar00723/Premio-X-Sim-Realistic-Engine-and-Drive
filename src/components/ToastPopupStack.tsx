@@ -93,8 +93,11 @@ export const ToastPopupStack: React.FC<ToastPopupStackProps> = ({ toasts, onDism
         return (
           <div
             key={toast.id}
-            onClick={() => onDismiss(toast.id)}
-            className={`pointer-events-auto animate-toast-in w-full max-w-[320px] sm:max-w-[380px] rounded-xl border backdrop-blur-md px-2.5 py-1.5 sm:px-3 sm:py-2 flex items-center justify-between gap-2 cursor-pointer ${st.card}`}
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              onDismiss(toast.id);
+            }}
+            className={`pointer-events-auto touch-none animate-toast-in w-full max-w-[320px] sm:max-w-[380px] rounded-xl border backdrop-blur-md px-2.5 py-1.5 sm:px-3 sm:py-2 flex items-center justify-between gap-2 cursor-pointer ${st.card}`}
           >
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               {renderToastIcon(toast.tone, toast.text, st.iconColor)}
@@ -107,24 +110,28 @@ export const ToastPopupStack: React.FC<ToastPopupStackProps> = ({ toasts, onDism
               {toast.actionLabel && toast.onAction && (
                 <button
                   type="button"
-                  onClick={(e) => {
+                  onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
+                    e.preventDefault();
                     e.stopPropagation();
                     toast.onAction?.();
                     onDismiss(toast.id);
                   }}
-                  className={`min-h-[26px] px-2.5 rounded-lg border text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${st.btn}`}
+                  className={`touch-none min-h-[26px] px-2.5 rounded-lg border text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${st.btn}`}
                 >
                   {toast.actionLabel}
                 </button>
               )}
               <button
                 type="button"
-                onClick={(e) => {
+                onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
+                  e.preventDefault();
                   e.stopPropagation();
                   onDismiss(toast.id);
                 }}
                 aria-label="Dismiss notification"
-                className="w-6 h-6 rounded-full flex items-center justify-center text-white/55 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="touch-none w-6 h-6 rounded-full flex items-center justify-center text-white/55 hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>

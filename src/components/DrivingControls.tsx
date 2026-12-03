@@ -20,6 +20,7 @@ import {
 import { getEngineSpec } from '../engine/engineCatalog';
 import { IgnitionKeyModule } from './IgnitionKeyModule';
 import { PremioGatedShifter } from './PremioGatedShifter';
+import { instantPointerButton } from '../utils/pointerControls';
 
 interface DrivingControlsProps {
   state: SimulatorState;
@@ -357,8 +358,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
             </span>
             <button
               type="button"
-              onClick={onJumpStart}
-              className="min-h-[24px] px-2 rounded-md bg-amber-500/25 border border-amber-400/65 text-amber-100 font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              {...instantPointerButton(onJumpStart)}
+              className="touch-none min-h-[24px] px-2 rounded-md bg-amber-500/25 border border-amber-400/65 text-amber-100 font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
               <Zap className="w-3 h-3 text-amber-300" />
               <span>{state.jumpStartTimer > 0 ? 'Re-Boost' : 'Jump Start'}</span>
@@ -370,9 +371,9 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
         <div className="grid grid-cols-12 gap-1 items-stretch shrink-0">
           <button
             type="button"
-            onClick={() => onToggleTurn('LEFT')}
+            {...instantPointerButton(() => onToggleTurn('LEFT'))}
             aria-label="Left turn signal"
-            className={`col-span-2 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${
+            className={`touch-none col-span-2 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${
               state.turnSignal === 'LEFT'
                 ? leftLit
                   ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
@@ -385,9 +386,9 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
 
           <button
             type="button"
-            onClick={onToggleHazard}
+            {...instantPointerButton(onToggleHazard)}
             aria-label="Hazard lights"
-            className={`col-span-2 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${
+            className={`touch-none col-span-2 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${
               state.hazardOn
                 ? state.flasherPhaseOn
                   ? 'bg-red-600/35 border-red-400/80 text-red-100'
@@ -400,9 +401,9 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
 
           <button
             type="button"
-            onClick={() => onToggleTurn('RIGHT')}
+            {...instantPointerButton(() => onToggleTurn('RIGHT'))}
             aria-label="Right turn signal"
-            className={`col-span-2 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${
+            className={`touch-none col-span-2 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${
               state.turnSignal === 'RIGHT'
                 ? rightLit
                   ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
@@ -415,8 +416,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
 
           <button
             type="button"
-            onClick={onToggleDoor}
-            className={`col-span-3 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+            {...instantPointerButton(onToggleDoor)}
+            className={`touch-none col-span-3 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
               state.doorOpen
                 ? 'bg-red-500/20 border-red-400/60 text-red-200'
                 : 'tex-abs-switch border-white/[0.08] text-slate-300'
@@ -428,8 +429,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
 
           <button
             type="button"
-            onClick={onToggleParkingBrake}
-            className={`col-span-3 min-h-[28px] rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+            {...instantPointerButton(onToggleParkingBrake)}
+            className={`touch-none col-span-3 min-h-[28px] rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
               state.parkingBrake
                 ? 'bg-red-500/20 border-red-400/55 text-red-200'
                 : 'tex-abs-switch border-white/[0.08] text-slate-400'
@@ -448,8 +449,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => onSetHeadlightMode(m.id)}
-                  className={`min-h-[25px] rounded-md text-[9.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  {...instantPointerButton(() => onSetHeadlightMode(m.id))}
+                  className={`touch-none min-h-[25px] rounded-md text-[9.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     active
                       ? m.id === 'OFF'
                         ? 'tex-brushed-alloy text-white border border-white/20'
@@ -464,8 +465,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
           </div>
           <button
             type="button"
-            onClick={onToggleFogLights}
-            className={`min-h-[28px] px-2 rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            {...instantPointerButton(onToggleFogLights)}
+            className={`touch-none min-h-[28px] px-2 rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               fogCanLit
                 ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
                 : state.fogLights
@@ -484,8 +485,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
           </button>
           <button
             type="button"
-            onClick={onToggleHighBeam}
-            className={`min-h-[28px] px-2 rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            {...instantPointerButton(onToggleHighBeam)}
+            className={`touch-none min-h-[28px] px-2 rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               highBeamCanLit
                 ? 'bg-sky-500/25 border-sky-400/70 text-sky-200'
                 : state.highBeam
@@ -514,8 +515,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
             <div className="flex flex-col gap-1 h-full min-h-0 min-w-0 overflow-hidden">
               <button
                 type="button"
-                onClick={toggleClutchHold}
-                className={`min-h-[22px] shrink-0 px-1 rounded-md text-[9px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                {...instantPointerButton(toggleClutchHold)}
+                className={`touch-none min-h-[22px] shrink-0 px-1 rounded-md text-[9px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                   clutchHold
                     ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
                     : 'tex-abs-switch border-white/[0.08] text-slate-400'
@@ -585,8 +586,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
             <div className="flex flex-col gap-1 h-full min-h-0 min-w-0 overflow-hidden">
               <button
                 type="button"
-                onClick={onToggleBrakeHold}
-                className={`min-h-[22px] shrink-0 rounded-md text-[9px] font-semibold border transition-colors cursor-pointer whitespace-nowrap px-1 ${
+                {...instantPointerButton(onToggleBrakeHold)}
+                className={`touch-none min-h-[22px] shrink-0 rounded-md text-[9px] font-semibold border transition-colors cursor-pointer whitespace-nowrap px-1 ${
                   state.brakeHold
                     ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
                     : 'tex-abs-switch border-white/[0.08] text-slate-300'
@@ -733,8 +734,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                   {(state.batteryTooLow || state.batteryVoltage < 11.4) && (
                     <button
                       type="button"
-                      onClick={onJumpStart}
-                      className="px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/60 text-amber-200 hover:bg-amber-500/35 text-[10px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                      {...instantPointerButton(onJumpStart)}
+                      className="touch-none px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/60 text-amber-200 hover:bg-amber-500/35 text-[10px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                     >
                       <Zap className="w-3 h-3 text-amber-300" />
                       <span>Jump Start</span>
@@ -775,8 +776,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                       <button
                         key={m.id}
                         type="button"
-                        onClick={() => onSetHeadlightMode(m.id)}
-                        className={`min-h-[30px] rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        {...instantPointerButton(() => onSetHeadlightMode(m.id))}
+                        className={`touch-none min-h-[30px] rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           active
                             ? m.id === 'OFF'
                               ? 'tex-brushed-alloy text-white border border-white/20'
@@ -791,8 +792,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={onToggleFogLights}
-                  className={`col-span-3 min-h-[32px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                  {...instantPointerButton(onToggleFogLights)}
+                  className={`touch-none col-span-3 min-h-[32px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
                     fogCanLit
                       ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
                       : state.fogLights
@@ -811,8 +812,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={onToggleHighBeam}
-                  className={`col-span-3 min-h-[32px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                  {...instantPointerButton(onToggleHighBeam)}
+                  className={`touch-none col-span-3 min-h-[32px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
                     highBeamCanLit
                       ? 'bg-sky-500/25 border-sky-400/70 text-sky-200'
                       : state.highBeam
@@ -828,8 +829,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
               <div className="grid grid-cols-12 gap-1.5 items-stretch">
                 <button
                   type="button"
-                  onClick={() => onToggleTurn('LEFT')}
-                  className={`col-span-2 min-h-[34px] rounded-xl text-xs font-medium border flex items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  {...instantPointerButton(() => onToggleTurn('LEFT'))}
+                  className={`touch-none col-span-2 min-h-[34px] rounded-xl text-xs font-medium border flex items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                     state.turnSignal === 'LEFT'
                       ? leftLit
                         ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
@@ -842,8 +843,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={onToggleHazard}
-                  className={`col-span-2 min-h-[34px] rounded-xl text-xs font-medium border flex items-center justify-center transition-colors cursor-pointer ${
+                  {...instantPointerButton(onToggleHazard)}
+                  className={`touch-none col-span-2 min-h-[34px] rounded-xl text-xs font-medium border flex items-center justify-center transition-colors cursor-pointer ${
                     state.hazardOn
                       ? state.flasherPhaseOn
                         ? 'bg-red-600/35 border-red-400/80 text-red-100'
@@ -856,8 +857,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onToggleTurn('RIGHT')}
-                  className={`col-span-2 min-h-[34px] rounded-xl text-xs font-medium border flex items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  {...instantPointerButton(() => onToggleTurn('RIGHT'))}
+                  className={`touch-none col-span-2 min-h-[34px] rounded-xl text-xs font-medium border flex items-center justify-center gap-0.5 transition-colors cursor-pointer ${
                     state.turnSignal === 'RIGHT'
                       ? rightLit
                         ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
@@ -870,8 +871,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={onToggleDoor}
-                  className={`col-span-3 min-h-[34px] px-2 rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                  {...instantPointerButton(onToggleDoor)}
+                  className={`touch-none col-span-3 min-h-[34px] px-2 rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                     state.doorOpen
                       ? 'bg-red-500/20 border-red-400/55 text-red-200'
                       : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
@@ -882,8 +883,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={onToggleParkingBrake}
-                  className={`col-span-3 min-h-[34px] px-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                  {...instantPointerButton(onToggleParkingBrake)}
+                  className={`touch-none col-span-3 min-h-[34px] px-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                     state.parkingBrake
                       ? 'bg-red-500/20 border-red-400/55 text-red-200'
                       : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
@@ -908,8 +909,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                 <span className="text-xs font-semibold text-slate-200">Clutch Pedal</span>
                 <button
                   type="button"
-                  onClick={toggleClutchHold}
-                  className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                  {...instantPointerButton(toggleClutchHold)}
+                  className={`touch-none min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                     clutchHold
                       ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
                       : 'tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white'
@@ -1012,8 +1013,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={onToggleBrakeHold}
-                  className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                  {...instantPointerButton(onToggleBrakeHold)}
+                  className={`touch-none min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                     state.brakeHold
                       ? 'bg-amber-500/20 border-amber-400/55 text-amber-200'
                       : 'tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white'
@@ -1161,8 +1162,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                   {(state.batteryTooLow || state.batteryVoltage < 11.4) && (
                     <button
                       type="button"
-                      onClick={onJumpStart}
-                      className="px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/60 text-amber-200 hover:bg-amber-500/35 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                      {...instantPointerButton(onJumpStart)}
+                      className="touch-none px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/60 text-amber-200 hover:bg-amber-500/35 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                       title="Connect 12V jumper cables to boost dead battery"
                     >
                       <Zap className="w-3 h-3 text-amber-300" />
@@ -1206,8 +1207,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={onToggleFogLights}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer flex items-center gap-1 ${
+                      {...instantPointerButton(onToggleFogLights)}
+                      className={`touch-none px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer flex items-center gap-1 ${
                         fogCanLit
                           ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
                           : state.fogLights
@@ -1226,8 +1227,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={onToggleHighBeam}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer flex items-center gap-1 ${
+                      {...instantPointerButton(onToggleHighBeam)}
+                      className={`touch-none px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer flex items-center gap-1 ${
                         highBeamCanLit
                           ? 'bg-sky-500/25 border-sky-400/70 text-sky-200'
                           : state.highBeam
@@ -1247,8 +1248,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                       <button
                         key={m.id}
                         type="button"
-                        onClick={() => onSetHeadlightMode(m.id)}
-                        className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        {...instantPointerButton(() => onSetHeadlightMode(m.id))}
+                        className={`touch-none min-h-[36px] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           active
                             ? m.id === 'OFF'
                               ? 'tex-brushed-alloy text-white border border-white/20'
@@ -1267,8 +1268,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
               <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
-                  onClick={() => onToggleTurn('LEFT')}
-                  className={`min-h-[40px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                  {...instantPointerButton(() => onToggleTurn('LEFT'))}
+                  className={`touch-none min-h-[40px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                     state.turnSignal === 'LEFT'
                       ? leftLit
                         ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
@@ -1282,8 +1283,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
 
                 <button
                   type="button"
-                  onClick={onToggleHazard}
-                  className={`min-h-[40px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                  {...instantPointerButton(onToggleHazard)}
+                  className={`touch-none min-h-[40px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                     state.hazardOn
                       ? state.flasherPhaseOn
                         ? 'bg-red-600/35 border-red-400/80 text-red-100'
@@ -1297,8 +1298,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => onToggleTurn('RIGHT')}
-                  className={`min-h-[40px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                  {...instantPointerButton(() => onToggleTurn('RIGHT'))}
+                  className={`touch-none min-h-[40px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                     state.turnSignal === 'RIGHT'
                       ? rightLit
                         ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
@@ -1315,8 +1316,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
-                  onClick={onToggleDoor}
-                  className={`min-h-[42px] px-2.5 rounded-xl text-xs font-medium border flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                  {...instantPointerButton(onToggleDoor)}
+                  className={`touch-none min-h-[42px] px-2.5 rounded-xl text-xs font-medium border flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                     state.doorOpen
                       ? 'bg-red-500/20 border-red-400/55 text-red-200'
                       : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
@@ -1327,8 +1328,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={onToggleParkingBrake}
-                  className={`min-h-[42px] px-2.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                  {...instantPointerButton(onToggleParkingBrake)}
+                  className={`touch-none min-h-[42px] px-2.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                     state.parkingBrake
                       ? 'bg-red-500/20 border-red-400/55 text-red-200'
                       : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
@@ -1387,8 +1388,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
               </span>
               <button
                 type="button"
-                onClick={onToggleBrakeHold}
-                className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                {...instantPointerButton(onToggleBrakeHold)}
+                className={`touch-none min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                   state.brakeHold
                     ? 'bg-amber-500/20 border-amber-400/55 text-amber-200'
                     : 'tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white'
