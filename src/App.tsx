@@ -1,0 +1,3320 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Car, Gauge, RotateCcw, SlidersHorizontal, Timer, Volume2, VolumeX, Wrench, Zap } from 'lucide-react';
+import { PremioAudioEngine } from './audio/PremioAudioEngine';
+import { ClimateSidebar } from './components/ClimateSidebar';
+import { Drive3DRenderCallback, Drive3DView } from './components/drive3d/Drive3DView';
+import { DrivingControls } from './components/DrivingControls';
+import { ExhaustSmokeWidget } from './components/ExhaustSmokeWidget';
+import { OptitronCluster } from './components/OptitronCluster';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { SettingsSheet } from './components/SettingsSheet';
+import { TirePreviewWidget } from './components/TirePreviewWidget';
+import { PopupToast, ToastPopupStack, ToastTone } from './components/ToastPopupStack';
+import { TripComputerSheet } from './components/TripComputerSheet';
+import { WindowPreviewWidget } from './components/WindowPreviewWidget';
+import { usePhoneLandscape } from './hooks/usePhoneLandscape';
+import { createInitialDrive3DState, stepDrive3DPhysics } from './engine/drive3dPhysics';
+import { createInitialTrafficVehicles, stepTrafficVehicles } from './engine/drive3dTraffic';
+import {
+  AppMode,
+  Drive3DCameraMode,
+  Drive3DCameraSettings,
+  Drive3DPreferences,
+  Drive3DState,
+  Drive3DSteerStyle,
+  Drive3DTimeOfDay,
+  TrafficVehicleState,
+} from './types/drive3d';
+import {
+  getDefaultOdoSnapshot,
+  getEngineSpec,
+  loadVehicleOdometer,
+  saveVehicleOdometer,
+} from './engine/engineCatalog';
+import {
+  createInitialSimulatorState,
+  getEngineSpecs,
+  getGlowPlugCycleInfo,
+  getRequiredCrankTime,
+  GLOW_READY_TEMP_C,
+  LOW_BATTERY_START_CHARGE,
+  stepSimulatorPhysics,
+} from './engine/premioPhysics';
+import {
+  AT6_GEAR_ORDER,
+  BuzzerMode,
+  CVT_GEAR_ORDER,
+  DSG_GEAR_ORDER,
+  GEAR_ORDER,
+  GearSelector,
+  HeadlightMode,
+  HvacVentMode,
+  IgnitionState,
+  ManualControlMode,
+  MT5_GEAR_ORDER,
+  MT_GEAR_ORDER,
+  OdoMode,
+  RoadSurface,
+  SimulatorInputs,
+  SimulatorSettings,
+  SimulatorState,
+  SpeedUnit,
+  TransferCaseMode,
+  TurnSignalMode,
+} from './types/simulator';
+import {
+  clearCustomDefaultProfile,
+  decodeSetupPayload,
+  FACTORY_CAMERA_SETTINGS,
+  getFactoryProfile,
+  hasCustomDefaultProfile,
+  loadCustomDefaultProfile,
+  loadInitialProfile,
+  PersistedAppProfile,
+  saveActiveProfile,
+  saveCustomDefaultProfile,
+} from './utils/settingsStorage';
+
+export default function App() {
+  const [bootResult] = useState(() => loadInitialProfile());
+  const [settings, setSettings] = useState<SimulatorSettings>(() => bootResult.profile.settings);
+  const [drive3dPrefs, setDrive3dPrefs] = useState<Drive3DPreferences>(
+    () => bootResult.profile.drive3d
+  );
+  const [hasCustomDefault, setHasCustomDefault] = useState<boolean>(() =>
+    hasCustomDefaultProfile()
+  );
+
+  const [simState, setSimState] = useState<SimulatorState>(() => {
+    const initSettings = bootResult.profile.settings;
+    const base = createInitialSimulatorState(initSettings.ambientTempC);
+    const initSpec = getEngineSpec(initSettings.engineVariant);
+    const initEffSpec = getEngineSpecs(
+      initSettings.engineVariant,
+      initSettings.transmissionOverride
+    );
+    const isManualInit =
+      initEffSpec.transmissionType === '5MT' || initEffSpec.transmissionType === '6MT';
+    const savedOdo = loadVehicleOdometer(initSettings.engineVariant);
+    return {
+      ...base,
+      ...savedOdo,
+      transmissionType: initEffSpec.transmissionType,
+      gearSelector: isManualInit ? 'N' : 'P',
+      requiredCrankTime: getRequiredCrankTime(
+        initSettings.ambientTempC,
+        initSettings.engineVariant
+      ),
+      tcsEnabled: initSpec.hasTcs,
+      espEnabled: initSpec.hasEsp,
+      windowPosition: initSettings.windowCrack,
+    };
+  });
+  const [drive3dState, setDrive3dState] = useState<Drive3DState>(() =>
+    createInitialDrive3DState(bootResult.profile.settings.engineVariant)
+  );
+  const [steerInputUi, setSteerInputUi] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tripSheetOpen, setTripSheetOpen] = useState(false);
+  const [acSidebarOpen, setAcSidebarOpen] = useState(false);
+  const [toasts, setToasts] = useState<PopupToast[]>([]);
+  const toastTimersRef = useRef<Record<string, number>>({});
+  const lastEventPopupRef = useRef<string | null>(null);
+  const prevPopupFlagsRef = useRef({
+    brakeToShiftFlash: false,
+    driverComfort: 'COMFORTABLE' as SimulatorState['driverComfort'],
+    heaterStatus: 'OFF' as SimulatorState['heaterStatus'],
+    overheatWarned: false,
+  });
+
+  const appMode = drive3dPrefs.appMode;
+  const drive3dCameraMode = drive3dPrefs.cameraMode;
+  const drive3dTimeOfDay = drive3dPrefs.timeOfDay;
+  const trafficEnabled = drive3dPrefs.trafficEnabled;
+
+  const appModeRef = useRef<AppMode>(appMode);
+  const drive3dPrefsRef = useRef<Drive3DPreferences>(drive3dPrefs);
+  const drive3dStateRef = useRef<Drive3DState>(drive3dState);
+  const trafficEnabledRef = useRef(trafficEnabled);
+  trafficEnabledRef.current = trafficEnabled;
+  const trafficVehiclesRef = useRef<TrafficVehicleState[]>(createInitialTrafficVehicles());
+  const steerInputRef = useRef(0);
+  const steerActiveRef = useRef(false);
+  const drive3dRenderCbRef = useRef<Drive3DRenderCallback | null>(null);
+  const lastWallShockAudioRef = useRef(0);
+
+  const stateRef = useRef<SimulatorState>(simState);
+  const settingsRef = useRef<SimulatorSettings>(settings);
+  const inputsRef = useRef<SimulatorInputs>({
+    throttle: 0,
+    brake: 0,
+    clutch: 0,
+    cranking: false,
+  });
+  const keyFlagsRef = useRef({
+    gas: false,
+    brake: false,
+    clutch: false,
+    steerLeft: false,
+    steerRight: false,
+  });
+  const audioRef = useRef<PremioAudioEngine | null>(null);
+  const lastHapticTimeRef = useRef(0);
+  const lastRedlineHapticRef = useRef(0);
+  const lastHighSpeedHapticRef = useRef(0);
+  const lastBovHapticRef = useRef(0);
+  const prevTurboFlutterRef = useRef(0);
+  const signalCancelRef = useRef<{ signal: TurnSignalMode; armedSameDir: boolean }>({
+    signal: 'OFF',
+    armedSameDir: false,
+  });
+
+  const isPhoneLandscape = usePhoneLandscape();
+  appModeRef.current = appMode;
+  drive3dPrefsRef.current = drive3dPrefs;
+  settingsRef.current = settings;
+
+  const applyStateUpdate = useCallback(
+    (updater: (prev: SimulatorState) => SimulatorState) => {
+      const next = updater(stateRef.current);
+      stateRef.current = next;
+      setSimState(next);
+    },
+    []
+  );
+
+  const dismissToast = useCallback((id: string) => {
+    const t = toastTimersRef.current[id];
+    if (t) {
+      window.clearTimeout(t);
+      delete toastTimersRef.current[id];
+    }
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (
+      text: string,
+      tone: ToastTone = 'info',
+      options?: {
+        durationMs?: number;
+        actionLabel?: string;
+        onAction?: () => void;
+      }
+    ) => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const duration = options?.durationMs ?? (tone === 'danger' ? 4200 : tone === 'warn' ? 3200 : 2200);
+      setToasts([{ id, text, tone, actionLabel: options?.actionLabel, onAction: options?.onAction }]);
+      toastTimersRef.current[id] = window.setTimeout(() => {
+        delete toastTimersRef.current[id];
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      }, duration);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      Object.values(toastTimersRef.current).forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
+
+  // Auto-save every simulator & 3D Drive preference so initial setup persists across reloads
+  useEffect(() => {
+    saveActiveProfile({
+      v: 1,
+      settings,
+      drive3d: drive3dPrefs,
+    });
+  }, [settings, drive3dPrefs]);
+
+  // Show confirmation toast once when booted via a cross-phone ?setup= link
+  const linkImportToastShownRef = useRef(false);
+  useEffect(() => {
+    if (bootResult.importedFromLink && !linkImportToastShownRef.current) {
+      linkImportToastShownRef.current = true;
+      pushToast('Setup profile applied & saved as default on this device', 'success', {
+        durationMs: 3600,
+      });
+    }
+  }, [bootResult.importedFromLink, pushToast]);
+
+  // Auto-clear internal event flag after transient duration
+  useEffect(() => {
+    const msg = simState.lastEventMessage;
+    if (!msg) return;
+    if (
+      /seized|valvetrain|out of fuel|battery dead|battery depleted|jump start|cycle off|wait for glow|too cold|0–100/i.test(
+        msg
+      )
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      applyStateUpdate((prev) =>
+        prev.lastEventMessage === msg ? { ...prev, lastEventMessage: null } : prev
+      );
+    }, 3400);
+    return () => window.clearTimeout(timer);
+  }, [simState.lastEventMessage, applyStateUpdate]);
+
+  const ensureAudio = useCallback(() => {
+    if (!audioRef.current) {
+      audioRef.current = new PremioAudioEngine();
+    }
+    audioRef.current.unlock();
+  }, []);
+
+  const triggerHaptic = useCallback((pattern: number | number[]) => {
+    if (!settingsRef.current.hapticsEnabled) return;
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(pattern);
+      } catch {
+        // Ignore on unsupported browsers
+      }
+    }
+  }, []);
+
+  // Main 60Hz simulation & audio loop
+  useEffect(() => {
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const loop = (now: number) => {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+
+      // Smooth keyboard gas ramp & steering ramp if held
+      if (keyFlagsRef.current.gas) {
+        inputsRef.current.throttle = Math.min(1, inputsRef.current.throttle + dt * 2.6);
+      }
+      if (keyFlagsRef.current.brake) {
+        inputsRef.current.brake = 1;
+      }
+      if (appModeRef.current === 'DRIVE_3D') {
+        if (keyFlagsRef.current.steerLeft && !keyFlagsRef.current.steerRight) {
+          steerInputRef.current = Math.max(-1, steerInputRef.current - dt * 1.75);
+        } else if (keyFlagsRef.current.steerRight && !keyFlagsRef.current.steerLeft) {
+          steerInputRef.current = Math.min(1, steerInputRef.current + dt * 1.75);
+        } else if (
+          !steerActiveRef.current &&
+          !keyFlagsRef.current.steerLeft &&
+          !keyFlagsRef.current.steerRight &&
+          Math.abs(steerInputRef.current) > 0.0005
+        ) {
+          // Adaptive caster self-centering ONLY when car is rolling (stays put when stationary!)
+          const absSpeedKmh = drive3dStateRef.current.worldSpeedKmh;
+          if (absSpeedKmh >= 0.65) {
+            const rollingSpeed = absSpeedKmh - 0.65;
+            const surfaceGrip =
+              settingsRef.current.roadSurface === 'SNOW'
+                ? 0.42
+                : settingsRef.current.roadSurface === 'WET'
+                ? 0.74
+                : 1.0;
+            const revMult = stateRef.current.actualGear === -1 ? 0.55 : 1.0;
+            const casterLambda = Math.min(
+              11.5,
+              0.23 * Math.pow(rollingSpeed, 0.78) * surfaceGrip * revMult
+            );
+            steerInputRef.current *= Math.exp(-casterLambda * dt);
+            if (Math.abs(steerInputRef.current) < 0.003) {
+              steerInputRef.current = 0;
+            }
+          }
+        }
+      }
+
+      const {
+        next,
+        shiftOccurred,
+        glowRelayEvent,
+        deadBatteryClick,
+        shiftAlertBeep,
+        acCompressorEvent,
+      } = stepSimulatorPhysics(
+        stateRef.current,
+        inputsRef.current,
+        settingsRef.current,
+        dt
+      );
+
+      if (appModeRef.current === 'DRIVE_3D') {
+        if (trafficEnabledRef.current) {
+          stepTrafficVehicles(
+            trafficVehiclesRef.current,
+            drive3dStateRef.current.x,
+            drive3dStateRef.current.z,
+            dt
+          );
+        }
+        const res3d = stepDrive3DPhysics(
+          drive3dStateRef.current,
+          next,
+          settingsRef.current,
+          steerInputRef.current,
+          dt,
+          trafficEnabledRef.current ? trafficVehiclesRef.current : undefined
+        );
+        next.speedKmh = res3d.speedKmhOverride;
+        next.drivenWheelSpeedKmh = res3d.drivenWheelSpeedOverride;
+        next.wheelSlipRatio = res3d.wheelSlipOverride;
+        next.absActive = res3d.absActive;
+        next.tcsActive = res3d.tcsActive;
+        next.espActive = res3d.espActive;
+        next.brakeLockRatio = res3d.brakeLockRatio;
+        next.tireSmokeAmount = res3d.tireSmokeAmount;
+
+        const impactShock = Math.max(res3d.wallCrashShock, res3d.trafficCrashShock);
+        if (impactShock > 0.22 && now - lastWallShockAudioRef.current > 280) {
+          lastWallShockAudioRef.current = now;
+          audioRef.current?.playShiftClunk(true, true);
+          triggerHaptic(Math.round(25 + impactShock * 45));
+        }
+
+        drive3dStateRef.current = res3d.drive3d;
+        setDrive3dState(res3d.drive3d);
+        setSteerInputUi(res3d.drive3d.steerInput);
+
+        // Mechanical steering-column self-canceling indicator cam:
+        // 1) Turning into the signal (>= ~32°) arms the pawl -> cancels when returning near straight (<= ~18°).
+        // 2) Turning noticeably in the opposite direction (>= ~43°) also cancels the opposite blinker.
+        if (next.turnSignal === 'OFF') {
+          signalCancelRef.current = { signal: 'OFF', armedSameDir: false };
+        } else {
+          const sigDir = next.turnSignal === 'RIGHT' ? 1 : -1;
+          const signedSteer = res3d.drive3d.steerInput * sigDir;
+          if (signalCancelRef.current.signal !== next.turnSignal) {
+            signalCancelRef.current = {
+              signal: next.turnSignal,
+              armedSameDir: signedSteer >= 0.072,
+            };
+          } else if (signedSteer >= 0.072) {
+            signalCancelRef.current.armedSameDir = true;
+          }
+
+          const completedTurnReturn =
+            signalCancelRef.current.armedSameDir && signedSteer <= 0.04;
+          const turnedOppositeWay = signedSteer <= -0.095;
+          if (completedTurnReturn || turnedOppositeWay) {
+            next.turnSignal = 'OFF';
+            signalCancelRef.current = { signal: 'OFF', armedSameDir: false };
+            audioRef.current?.playStalkClick();
+            triggerHaptic(12);
+          }
+        }
+
+        drive3dRenderCbRef.current?.(res3d.drive3d, next, dt);
+      }
+
+      if (acCompressorEvent) {
+        audioRef.current?.playAcCompressorClutch(acCompressorEvent === 'ENGAGE', next.rpm);
+        if (acCompressorEvent === 'ENGAGE') {
+          triggerHaptic(16);
+        }
+      }
+
+      if (shiftAlertBeep) {
+        audioRef.current?.playHondaShiftBeep();
+        triggerHaptic(14);
+      }
+
+      if (deadBatteryClick) {
+        audioRef.current?.playDeadBatteryClick();
+        triggerHaptic(18);
+      }
+
+      if (glowRelayEvent === 'START') {
+        audioRef.current?.playGlowRelayClick(true);
+        triggerHaptic(18);
+      } else if (glowRelayEvent === 'READY') {
+        audioRef.current?.playGlowRelayClick(false);
+        audioRef.current?.playGlowReadyChime(settingsRef.current.engineVariant);
+        triggerHaptic([12, 30, 12]);
+      } else if (glowRelayEvent === 'NEED_REGLOW') {
+        audioRef.current?.playGlowRelayClick(false);
+        audioRef.current?.playToyotaChime(settingsRef.current.engineVariant);
+        triggerHaptic([24, 40, 24]);
+      }
+
+      if (shiftOccurred) {
+        if (shiftOccurred.moneyShift || shiftOccurred.from === 0 || shiftOccurred.to === -1) {
+          audioRef.current?.playShiftClunk(
+            shiftOccurred.from === 0 || shiftOccurred.to === -1,
+            shiftOccurred.moneyShift
+          );
+        } else if (
+          next.transmissionType === 'DSG6' &&
+          shiftOccurred.from > 0 &&
+          shiftOccurred.to > shiftOccurred.from
+        ) {
+          audioRef.current?.playDsgShiftPop(true);
+        } else {
+          audioRef.current?.playAutoShiftSoftThud(shiftOccurred.to > shiftOccurred.from);
+        }
+        if (shiftOccurred.moneyShift) {
+          triggerHaptic([70, 30, 110]);
+        } else {
+          triggerHaptic(shiftOccurred.to > shiftOccurred.from ? 10 : 16);
+        }
+      }
+
+      const loopSpecs = getEngineSpecs(
+        settingsRef.current.engineVariant,
+        settingsRef.current.transmissionOverride
+      );
+      const loopSpecFull = getEngineSpec(settingsRef.current.engineVariant);
+
+      // Periodic subtle cranking haptic on Android
+      if (next.isCranking && now - lastHapticTimeRef.current > 240) {
+        lastHapticTimeRef.current = now;
+        triggerHaptic(14);
+      }
+
+      // Staccato redline / fuel-cut rev-limiter haptic pulse
+      const redlineTriggerRpm =
+        loopSpecFull.id === '13B-ROTARY' && next.brandModeActive
+          ? 5460
+          : loopSpecs.redlineRpm - 85;
+      if (
+        next.isRunning &&
+        next.rpm >= redlineTriggerRpm &&
+        now - lastRedlineHapticRef.current > 95
+      ) {
+        lastRedlineHapticRef.current = now;
+        triggerHaptic(18);
+      }
+
+      // Turbo blow-off / compressor surge rising-edge haptic flutter
+      const prevFlutter = prevTurboFlutterRef.current;
+      if (
+        loopSpecFull.hasTurbo &&
+        next.turboFlutterAmount >= 0.3 &&
+        prevFlutter < 0.24 &&
+        now - lastBovHapticRef.current > 340
+      ) {
+        lastBovHapticRef.current = now;
+        triggerHaptic([20, 26, 15, 22, 12]);
+      }
+      prevTurboFlutterRef.current = next.turboFlutterAmount;
+
+      // Active Brake Pedal haptic feedback (scales with brake force × speed & ABS pulsing)
+      if (next.brake > 0.12 && next.speedKmh > 6) {
+        const speedNorm = Math.min(1.5, next.speedKmh / 140);
+        const interval = next.absActive
+          ? 75
+          : Math.max(85, 250 - next.brake * speedNorm * 110);
+        if (now - lastHighSpeedHapticRef.current > interval) {
+          lastHighSpeedHapticRef.current = now;
+          const pulseMs = next.absActive
+            ? 20
+            : Math.min(18, Math.max(6, Math.round(6 + next.brake * speedNorm * 8)));
+          triggerHaptic(pulseMs);
+        }
+      } else if (next.throttle > 0.18 && next.isRunning) {
+        // Active Throttle Pedal haptic feedback (scales with acceleration load & speed)
+        const accelLoad =
+          next.throttle *
+          (0.45 +
+            Math.min(1, next.rpm / 6000) * 0.55 +
+            Math.min(0.6, next.wheelSlipRatio * 1.4));
+        const speedNorm = Math.min(1.3, next.speedKmh / 150);
+        const intensity = accelLoad * (0.4 + speedNorm * 0.85);
+        if (intensity > 0.28) {
+          const interval = Math.max(95, 270 - intensity * 95);
+          if (now - lastHighSpeedHapticRef.current > interval) {
+            lastHighSpeedHapticRef.current = now;
+            const pulseMs = Math.min(16, Math.max(5, Math.round(5 + intensity * 6)));
+            triggerHaptic(pulseMs);
+          }
+        }
+      }
+
+      stateRef.current = next;
+      setSimState(next);
+      audioRef.current?.update(next, settingsRef.current);
+
+      rafId = requestAnimationFrame(loop);
+    };
+
+    rafId = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(rafId);
+      audioRef.current?.dispose();
+    };
+  }, [triggerHaptic]);
+
+  const handleInsertKey = useCallback(() => {
+    ensureAudio();
+    if (stateRef.current.keyInIgnition) return;
+    audioRef.current?.playKeyInsert();
+    triggerHaptic(16);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      keyInIgnition: true,
+      lastEventMessage: 'Key inserted · drag right to start',
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleRemoveKey = useCallback(() => {
+    ensureAudio();
+    if (!stateRef.current.keyInIgnition) return;
+    if (stateRef.current.ignition !== 'OFF') {
+      triggerHaptic([14, 28, 14]);
+      applyStateUpdate((prev) => ({
+        ...prev,
+        lastEventMessage: 'Turn key to OFF first',
+      }));
+      return;
+    }
+    audioRef.current?.playKeyRemove();
+    triggerHaptic(14);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      keyInIgnition: false,
+      lastEventMessage: 'Key in Box',
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleSetIgnition = useCallback(
+    (mode: IgnitionState) => {
+      ensureAudio();
+      if (!stateRef.current.keyInIgnition) {
+        applyStateUpdate((prev) => ({
+          ...prev,
+          lastEventMessage: 'Insert key first',
+        }));
+        return;
+      }
+      audioRef.current?.playKeyClick();
+      triggerHaptic(16);
+
+      applyStateUpdate((prev) => {
+        const turningOn =
+          (prev.ignition === 'OFF' || prev.ignition === 'ACC') && mode === 'ON';
+        const variantSpec = getEngineSpec(settingsRef.current.engineVariant);
+        const hasGlowPlugs = variantSpec.hasGlowPlugs;
+        if (turningOn) {
+          audioRef.current?.playFuelPumpPrime();
+          audioRef.current?.playStarterChime(settingsRef.current.engineVariant);
+        }
+
+        let glowPatch: Partial<SimulatorState> = {};
+        if (turningOn && hasGlowPlugs && !prev.isRunning) {
+          const info = getGlowPlugCycleInfo(prev.glowPlugTempC);
+          audioRef.current?.playGlowRelayClick(true);
+          glowPatch = {
+            glowPlugActive: true,
+            glowPlugProgress: 0,
+            glowPlugCycleSec: info.cycleSec,
+            glowPlugWarnFlash: false,
+            glowPlugCyclesNeeded: Math.max(
+              prev.glowPlugCyclesDone + info.cyclesNeeded,
+              prev.glowPlugCyclesDone + 1
+            ),
+            lastEventMessage:
+              prev.glowPlugTempC < GLOW_READY_TEMP_C
+                ? `Glow cycle ${prev.glowPlugCyclesDone + 1}/${Math.max(
+                    prev.glowPlugCyclesDone + info.cyclesNeeded,
+                    prev.glowPlugCyclesDone + 1
+                  )} heating (${info.cycleSec.toFixed(0)}s)...`
+                : `Pre-glow check (${info.cycleSec.toFixed(1)}s)...`,
+          };
+        } else if (mode === 'OFF' || mode === 'ACC') {
+          glowPatch = {
+            glowPlugActive: false,
+            glowPlugProgress: 0,
+            glowPlugWarnFlash: false,
+          };
+        }
+
+        return {
+          ...prev,
+          ignition: mode,
+          isRunning: mode === 'OFF' || mode === 'ACC' ? false : prev.isRunning,
+          isCranking: false,
+          rearDefrost: mode === 'OFF' || mode === 'ACC' ? false : prev.rearDefrost,
+          bulbCheckTimer: turningOn ? 2.1 : prev.bulbCheckTimer,
+          lastEventMessage: mode === 'OFF' ? null : prev.lastEventMessage,
+          ...glowPatch,
+        };
+      });
+    },
+    [applyStateUpdate, ensureAudio, triggerHaptic]
+  );
+
+  const handleCrankStart = useCallback(() => {
+    ensureAudio();
+    const cur = stateRef.current;
+    if (!cur.keyInIgnition) {
+      applyStateUpdate((prev) => ({
+        ...prev,
+        lastEventMessage: 'Insert key first',
+      }));
+      return;
+    }
+    inputsRef.current.cranking = true;
+    const isManualCur = cur.transmissionType === '5MT' || cur.transmissionType === '6MT';
+    const clutchCrankOk =
+      isManualCur && settingsRef.current.manualControlMode === 'CLUTCH' && cur.clutch >= 0.55;
+    const batteryDead =
+      cur.batteryCharge < LOW_BATTERY_START_CHARGE && cur.jumpStartTimer <= 0;
+    const canEngageStarter =
+      !cur.isRunning &&
+      (cur.gearSelector === 'P' || cur.gearSelector === 'N' || clutchCrankOk) &&
+      cur.engineHealth !== 'SEIZED' &&
+      cur.fuelLevel > 0.005;
+    if (canEngageStarter && batteryDead) {
+      audioRef.current?.playDeadBatteryClick();
+    } else if (canEngageStarter) {
+      audioRef.current?.playStarterSolenoid();
+    } else {
+      audioRef.current?.playKeyClick();
+    }
+    triggerHaptic(28);
+
+    applyStateUpdate((prev) => {
+      const turningOnFromOff = prev.ignition === 'OFF' || prev.ignition === 'ACC';
+      if (turningOnFromOff) {
+        audioRef.current?.playStarterChime(settingsRef.current.engineVariant);
+      }
+      return {
+        ...prev,
+        ignition: 'START',
+        bulbCheckTimer: turningOnFromOff ? 2.1 : prev.bulbCheckTimer,
+      };
+    });
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleCrankEnd = useCallback(() => {
+    inputsRef.current.cranking = false;
+    applyStateUpdate((prev) => ({
+      ...prev,
+      ignition: prev.ignition === 'START' ? 'ON' : prev.ignition,
+      isCranking: false,
+    }));
+  }, [applyStateUpdate]);
+
+  const handleSelectGear = useCallback(
+    (gear: GearSelector) => {
+      ensureAudio();
+      const prev = stateRef.current;
+      if (gear === prev.gearSelector) {
+        if (prev.manualLockGear !== null && (gear === 'D' || gear === 'S')) {
+          audioRef.current?.playStalkClick();
+          triggerHaptic(14);
+          applyStateUpdate((s) => ({
+            ...s,
+            manualLockGear: null,
+            lastEventMessage: 'Automatic shifting resumed',
+          }));
+        }
+        return;
+      }
+
+      const brakeApplied = prev.brake > 0.1 || prev.brakeHold || inputsRef.current.brake > 0.1;
+      // Toyota Shift Lock: cannot leave P without brake
+      if (prev.gearSelector === 'P' && gear !== 'P' && !brakeApplied) {
+        triggerHaptic([18, 40, 18]);
+        applyStateUpdate((s) => ({
+          ...s,
+          brakeToShiftFlash: true,
+          lastEventMessage: 'Hold Brake to shift from Park',
+        }));
+        return;
+      }
+
+      const isManualTrans = prev.transmissionType === '5MT' || prev.transmissionType === '6MT';
+      const isClutchMode = isManualTrans && settingsRef.current.manualControlMode === 'CLUTCH';
+      if (isClutchMode && prev.isRunning && gear !== 'N' && prev.clutch < 0.42) {
+        audioRef.current?.playShiftClunk(true, true);
+        triggerHaptic([24, 30, 24]);
+        applyStateUpdate((s) => ({
+          ...s,
+          shiftInhibitFlash: true,
+          shiftShock: -0.32,
+          lastEventMessage: 'Press Clutch pedal to shift!',
+        }));
+        return;
+      }
+
+      const engagingDriveOrRev =
+        (prev.gearSelector === 'P' || prev.gearSelector === 'N') &&
+        (gear === 'D' ||
+          gear === 'R' ||
+          gear === '1' ||
+          gear === '3' ||
+          gear === '2' ||
+          gear === '4' ||
+          gear === '5' ||
+          gear === '6' ||
+          gear === 'L' ||
+          gear === 'S' ||
+          gear === 'B');
+      const parkWhileMoving = gear === 'P' && prev.speedKmh > 2;
+
+      audioRef.current?.playShiftClunk(engagingDriveOrRev || parkWhileMoving, false);
+      triggerHaptic(parkWhileMoving ? [45, 25, 45] : engagingDriveOrRev ? 36 : 20);
+
+      applyStateUpdate((s) => ({
+        ...s,
+        gearSelector: gear,
+        manualLockGear: null,
+        brakeToShiftFlash: false,
+        shiftInhibitFlash: false,
+        shiftShock: parkWhileMoving ? -0.9 : engagingDriveOrRev ? 0.55 : 0.25,
+        lastEventMessage: parkWhileMoving ? 'Parking pawl engaged — stopping' : null,
+      }));
+    },
+    [applyStateUpdate, ensureAudio, triggerHaptic]
+  );
+
+  const handlePaddleShift = useCallback(
+    (dir: -1 | 1) => {
+      ensureAudio();
+      const prev = stateRef.current;
+      const effSpec = getEngineSpecs(
+        settingsRef.current.engineVariant,
+        settingsRef.current.transmissionOverride
+      );
+      const isManualTrans = prev.transmissionType === '5MT' || prev.transmissionType === '6MT';
+
+      if (isManualTrans) {
+        const order: GearSelector[] =
+          prev.transmissionType === '5MT'
+            ? ['R', 'N', '1', '2', '3', '4', '5']
+            : ['R', 'N', '1', '2', '3', '4', '5', '6'];
+        const idx = order.indexOf(prev.gearSelector);
+        if (idx < 0) {
+          handleSelectGear('N');
+          return;
+        }
+        if (dir === 1) {
+          if (idx < order.length - 1) {
+            handleSelectGear(order[idx + 1]);
+          }
+          return;
+        }
+        // dir === -1 downshift
+        if (prev.gearSelector === '1') {
+          if (prev.speedKmh < 8) {
+            handleSelectGear('N');
+          }
+          return;
+        }
+        if (prev.gearSelector === 'N') {
+          if (prev.speedKmh < 8) {
+            handleSelectGear('R');
+          } else {
+            triggerHaptic([16, 28, 16]);
+            applyStateUpdate((s) => ({
+              ...s,
+              lastEventMessage: 'Slow down to engage Reverse',
+            }));
+          }
+          return;
+        }
+        if (idx > 2) {
+          handleSelectGear(order[idx - 1]);
+        }
+        return;
+      }
+
+      if (prev.transmissionType === 'CVT') return;
+
+      // Stepped Auto / DCT paddle shifting (P / R / N -> D; D / S -> M1..M4 or M1..M6)
+      if (prev.gearSelector === 'P' || prev.gearSelector === 'N' || prev.gearSelector === 'R') {
+        if (dir === 1) {
+          handleSelectGear(prev.gearSelector === 'R' ? 'N' : 'D');
+        } else if (prev.gearSelector === 'N' && prev.speedKmh < 8) {
+          handleSelectGear('R');
+        }
+        return;
+      }
+
+      const maxFwd = prev.transmissionType === '4AT' ? 4 : 6;
+      const curLock =
+        prev.manualLockGear ?? Math.max(1, Math.min(maxFwd, prev.actualGear || 1));
+      const nextLock = Math.max(1, Math.min(maxFwd, curLock + dir));
+      if (nextLock === curLock && prev.manualLockGear !== null) return;
+
+      if (dir === -1 && !settingsRef.current.allowMoneyShift) {
+        const wheelRpm = (prev.speedKmh * 1000) / (60 * effSpec.tireCircumferenceM);
+        const targetRatio = effSpec.gearRatios[nextLock] || 0;
+        const transferMult =
+          effSpec.hasTransferCase && prev.transferCaseMode === '4L' ? 2.72 : 1;
+        const predRpm = wheelRpm * targetRatio * effSpec.finalDrive * transferMult;
+        if (predRpm > effSpec.fuelCutRpm + 150) {
+          audioRef.current?.playShiftClunk(true, true);
+          triggerHaptic([24, 30, 24]);
+          applyStateUpdate((s) => ({
+            ...s,
+            shiftInhibitFlash: true,
+            lastEventMessage: 'Synchro lockout · speed too high',
+          }));
+          return;
+        }
+      }
+
+      if (prev.transmissionType === 'DSG6' && dir === 1) {
+        audioRef.current?.playDsgShiftPop(true);
+      } else {
+        audioRef.current?.playAutoShiftSoftThud(dir === 1);
+      }
+      triggerHaptic(dir === 1 ? 12 : 16);
+
+      applyStateUpdate((s) => ({
+        ...s,
+        gearSelector: prev.gearSelector === 'S' ? 'S' : 'D',
+        manualLockGear: nextLock,
+        shiftInhibitFlash: false,
+        shiftShock: dir === 1 ? 0.2 : -0.22,
+        lastEventMessage:
+          prev.manualLockGear === null ? `Paddle Shift · M${nextLock}` : null,
+      }));
+    },
+    [applyStateUpdate, ensureAudio, handleSelectGear, triggerHaptic]
+  );
+
+  const handleThrottleChange = useCallback(
+    (val: number) => {
+      ensureAudio();
+      inputsRef.current.throttle = val;
+    },
+    [ensureAudio]
+  );
+
+  const handleBrakeChange = useCallback(
+    (val: number) => {
+      ensureAudio();
+      inputsRef.current.brake = val;
+      if (val > 0.1) {
+        applyStateUpdate((s) =>
+          s.brakeToShiftFlash || s.brake !== val
+            ? { ...s, brake: val, brakeToShiftFlash: false }
+            : s
+        );
+      }
+    },
+    [applyStateUpdate, ensureAudio]
+  );
+
+  const handleClutchChange = useCallback(
+    (val: number) => {
+      ensureAudio();
+      const clamped = Math.max(0, Math.min(1, val));
+      inputsRef.current.clutch = clamped;
+      applyStateUpdate((s) =>
+        Math.abs(s.clutch - clamped) > 0.005 ? { ...s, clutch: clamped } : s
+      );
+    },
+    [applyStateUpdate, ensureAudio]
+  );
+
+  const handleToggleBrakeHold = useCallback(() => {
+    ensureAudio();
+    triggerHaptic(18);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      brakeHold: !prev.brakeHold,
+      brakeToShiftFlash: false,
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleToggleParkingBrake = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playShiftClunk(false, false);
+    triggerHaptic(22);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      parkingBrake: !prev.parkingBrake,
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleToggleTurn = useCallback(
+    (dir: 'LEFT' | 'RIGHT') => {
+      ensureAudio();
+      audioRef.current?.playStalkClick();
+      triggerHaptic(14);
+      applyStateUpdate((prev) => {
+        const nextSignal: TurnSignalMode = prev.turnSignal === dir ? 'OFF' : dir;
+        if (nextSignal === 'OFF') {
+          signalCancelRef.current = { signal: 'OFF', armedSameDir: false };
+        } else {
+          const sigDir = nextSignal === 'RIGHT' ? 1 : -1;
+          signalCancelRef.current = {
+            signal: nextSignal,
+            armedSameDir: steerInputRef.current * sigDir >= 0.072,
+          };
+        }
+        return {
+          ...prev,
+          turnSignal: nextSignal,
+        };
+      });
+    },
+    [applyStateUpdate, ensureAudio, triggerHaptic]
+  );
+
+  const handleToggleHazard = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playStalkClick();
+    triggerHaptic(18);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      hazardOn: !prev.hazardOn,
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleToggleDoor = useCallback(() => {
+    ensureAudio();
+    const opening = !stateRef.current.doorOpen;
+    if (opening) {
+      audioRef.current?.playStalkClick();
+    } else {
+      audioRef.current?.playAutoShiftSoftThud(false);
+    }
+    triggerHaptic(16);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      doorOpen: !prev.doorOpen,
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleSetHeadlightMode = useCallback(
+    (mode: HeadlightMode) => {
+      ensureAudio();
+      audioRef.current?.playStalkClick();
+      triggerHaptic(12);
+      applyStateUpdate((prev) => ({
+        ...prev,
+        headlightMode: mode,
+      }));
+    },
+    [applyStateUpdate, ensureAudio, triggerHaptic]
+  );
+
+  const handleToggleHighBeam = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playStalkClick();
+    triggerHaptic(12);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      highBeam: !prev.highBeam,
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleToggleFogLights = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playStalkClick();
+    triggerHaptic(12);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      fogLights: !prev.fogLights,
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleToggleZeroToHundred = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playKeyClick();
+    triggerHaptic(16);
+    applyStateUpdate((prev) => {
+      if (prev.zeroToHundredMode === 'ARMED' || prev.zeroToHundredMode === 'RUNNING') {
+        return {
+          ...prev,
+          zeroToHundredMode: 'IDLE',
+          zeroToHundredReady: false,
+          zeroToHundredTime: 0,
+          lastEventMessage: '0–100 timer reset',
+        };
+      }
+      const isStopped = prev.speedKmh < 0.6;
+      return {
+        ...prev,
+        zeroToHundredMode: 'ARMED',
+        zeroToHundredReady: isStopped,
+        zeroToHundredTime: 0,
+        lastEventMessage: isStopped
+          ? '0–100 armed — launch forward to start!'
+          : '0–100 armed — stop to begin run',
+      };
+    });
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleUpdateSettings = useCallback(
+    (patch: Partial<SimulatorSettings>) => {
+      const prevSettings = settingsRef.current;
+      const next: SimulatorSettings = { ...prevSettings, ...patch };
+      settingsRef.current = next;
+      setSettings(next);
+
+      const nextSpec = getEngineSpec(next.engineVariant);
+      const nextEffSpec = getEngineSpecs(next.engineVariant, next.transmissionOverride);
+      const isEngineSwitch =
+        patch.engineVariant !== undefined && patch.engineVariant !== prevSettings.engineVariant;
+
+      if (isEngineSwitch) {
+        // Persist outgoing vehicle's odometer & trip meters before switching
+        const curState = stateRef.current;
+        saveVehicleOdometer(prevSettings.engineVariant, {
+          odometerKm: curState.odometerKm,
+          tripAKm: curState.tripAKm,
+          tripBKm: curState.tripBKm,
+          tripATimeSec: curState.tripATimeSec,
+          tripBTimeSec: curState.tripBTimeSec,
+          tripAFuelL: curState.tripAFuelL,
+          tripBFuelL: curState.tripBFuelL,
+          serviceDueKm: curState.serviceDueKm,
+          odoMode: curState.odoMode,
+        });
+
+        inputsRef.current = { throttle: 0, brake: 0, clutch: 0, cranking: false };
+        keyFlagsRef.current = {
+          gas: false,
+          brake: false,
+          clutch: false,
+          steerLeft: false,
+          steerRight: false,
+        };
+        steerInputRef.current = 0;
+        steerActiveRef.current = false;
+        setSteerInputUi(0);
+        const fresh3d = createInitialDrive3DState(next.engineVariant);
+        drive3dStateRef.current = fresh3d;
+        setDrive3dState(fresh3d);
+        trafficVehiclesRef.current = createInitialTrafficVehicles();
+        lastEventPopupRef.current = null;
+        prevPopupFlagsRef.current = {
+          brakeToShiftFlash: false,
+          driverComfort: 'COMFORTABLE',
+          heaterStatus: 'OFF',
+          overheatWarned: false,
+        };
+
+        const fresh = createInitialSimulatorState(next.ambientTempC);
+        const savedNextOdo = loadVehicleOdometer(next.engineVariant);
+        const isManualTrans =
+          nextEffSpec.transmissionType === '5MT' || nextEffSpec.transmissionType === '6MT';
+        const resetState: SimulatorState = {
+          ...fresh,
+          ...savedNextOdo,
+          transmissionType: nextEffSpec.transmissionType,
+          gearSelector: isManualTrans ? 'N' : 'P',
+          requiredCrankTime: getRequiredCrankTime(next.ambientTempC, next.engineVariant),
+          tcsEnabled: nextSpec.hasTcs,
+          espEnabled: nextSpec.hasEsp,
+          windowPosition: next.windowCrack,
+          lastEventMessage: `${nextSpec.vehicleTitle} (${nextSpec.id}) · Engine reset`,
+        };
+
+        applyStateUpdate(() => resetState);
+        audioRef.current?.update(resetState, next);
+        return;
+      }
+
+      if (patch.transmissionOverride !== undefined) {
+        inputsRef.current.clutch = 0;
+        const isMan =
+          nextEffSpec.transmissionType === '5MT' || nextEffSpec.transmissionType === '6MT';
+        const isSixAuto =
+          nextEffSpec.transmissionType === '6AT' || nextEffSpec.transmissionType === 'DSG6';
+        const isCvtNext = nextEffSpec.transmissionType === 'CVT';
+        applyStateUpdate((s) => {
+          let nextGear = s.gearSelector;
+          if (isMan) {
+            if (
+              s.gearSelector === '6' &&
+              nextEffSpec.transmissionType === '5MT'
+            ) {
+              nextGear = '5';
+            } else if (
+              s.gearSelector === '1' ||
+              s.gearSelector === '2' ||
+              s.gearSelector === '3' ||
+              s.gearSelector === '4' ||
+              s.gearSelector === '5' ||
+              s.gearSelector === '6' ||
+              s.gearSelector === 'R' ||
+              s.gearSelector === 'N'
+            ) {
+              nextGear = s.gearSelector;
+            } else {
+              nextGear = s.speedKmh < 2 ? 'N' : '3';
+            }
+          } else if (isSixAuto) {
+            nextGear =
+              s.gearSelector === 'P' ||
+              s.gearSelector === 'R' ||
+              s.gearSelector === 'N' ||
+              s.gearSelector === 'D' ||
+              s.gearSelector === 'S'
+                ? s.gearSelector
+                : s.speedKmh < 2
+                ? 'P'
+                : 'D';
+          } else if (isCvtNext) {
+            nextGear =
+              s.gearSelector === 'P' ||
+              s.gearSelector === 'R' ||
+              s.gearSelector === 'N' ||
+              s.gearSelector === 'D' ||
+              s.gearSelector === 'S' ||
+              s.gearSelector === 'B'
+                ? s.gearSelector
+                : s.speedKmh < 2
+                ? 'P'
+                : 'D';
+          } else {
+            nextGear =
+              s.gearSelector === 'P' ||
+              s.gearSelector === 'R' ||
+              s.gearSelector === 'N' ||
+              s.gearSelector === 'D' ||
+              s.gearSelector === '3' ||
+              s.gearSelector === '2' ||
+              s.gearSelector === 'L'
+                ? s.gearSelector
+                : s.speedKmh < 2
+                ? 'P'
+                : 'D';
+          }
+          return {
+            ...s,
+            transmissionType: nextEffSpec.transmissionType,
+            gearSelector: nextGear,
+            manualLockGear: null,
+            clutch: 0,
+            lastEventMessage: `Gearbox: ${nextEffSpec.transmissionLabel}`,
+          };
+        });
+      } else if (patch.manualControlMode !== undefined) {
+        inputsRef.current.clutch = 0;
+        const isMan =
+          nextEffSpec.transmissionType === '5MT' || nextEffSpec.transmissionType === '6MT';
+        const modeLabel =
+          patch.manualControlMode === 'CLUTCH'
+            ? 'H-Gate + Clutch Pedal'
+            : patch.manualControlMode === 'PADDLES'
+            ? '+ / − Paddle Shifters'
+            : isMan
+            ? 'H-Gate (Simple)'
+            : 'Auto Shifter';
+        applyStateUpdate((s) => ({
+          ...s,
+          clutch: 0,
+          manualLockGear: null,
+          lastEventMessage: `Shift Control: ${modeLabel}`,
+        }));
+      }
+
+      const shouldColdSync =
+        patch.ambientTempC !== undefined &&
+        !stateRef.current.isRunning &&
+        !stateRef.current.isCranking;
+
+      if (shouldColdSync) {
+        const tempTarget = patch.ambientTempC ?? next.ambientTempC;
+        const info = getGlowPlugCycleInfo(tempTarget);
+        const alreadyOn =
+          nextSpec.hasGlowPlugs &&
+          stateRef.current.keyInIgnition &&
+          stateRef.current.ignition === 'ON';
+
+        applyStateUpdate((s) => ({
+          ...s,
+          coolantTempC: tempTarget,
+          oilTempC: tempTarget,
+          cabinTempC: tempTarget,
+          windshieldFogLevel: tempTarget <= 8 ? 0.45 : 0,
+          glowPlugTempC: tempTarget,
+          glowPlugCyclesDone: 0,
+          glowPlugCyclesNeeded: info.cyclesNeeded,
+          glowPlugCycleSec: info.cycleSec,
+          glowPlugActive: alreadyOn,
+          glowPlugProgress: 0,
+          glowPlugReadyToCrank: tempTarget >= GLOW_READY_TEMP_C,
+          glowPlugWarnFlash: false,
+        }));
+      } else if (patch.ambientTempC !== undefined) {
+        const nextTemp = patch.ambientTempC;
+        applyStateUpdate((s) => ({
+          ...s,
+          cabinTempC: s.cabinTempC + (nextTemp - s.cabinTempC) * 0.65,
+        }));
+      }
+    },
+    [applyStateUpdate]
+  );
+
+  const handleToggleTcs = useCallback(() => {
+    ensureAudio();
+    const spec = getEngineSpec(settingsRef.current.engineVariant);
+    if (!spec.hasTcs) return;
+    audioRef.current?.playStalkClick();
+    triggerHaptic(14);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      tcsEnabled: !prev.tcsEnabled,
+      tcsActive: !prev.tcsEnabled ? prev.tcsActive : false,
+      lastEventMessage: `${spec.tcsName || 'TCS'} ${!prev.tcsEnabled ? 'On' : 'Off'}`,
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleToggleEsp = useCallback(() => {
+    ensureAudio();
+    const spec = getEngineSpec(settingsRef.current.engineVariant);
+    if (!spec.hasEsp) return;
+    audioRef.current?.playStalkClick();
+    triggerHaptic(14);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      espEnabled: !prev.espEnabled,
+      espActive: !prev.espEnabled ? prev.espActive : false,
+      lastEventMessage: `${spec.espName || 'ESP'} ${!prev.espEnabled ? 'On' : 'Off'}`,
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleToggleBrandMode = useCallback(() => {
+    ensureAudio();
+    const spec = getEngineSpec(settingsRef.current.engineVariant);
+    audioRef.current?.playKeyClick();
+    triggerHaptic(16);
+    applyStateUpdate((prev) => {
+      const nextOn = !prev.brandModeActive;
+      return {
+        ...prev,
+        brandModeActive: nextOn,
+        lastEventMessage: `${spec.brandFeatureName} ${nextOn ? 'On' : 'Off'}`,
+      };
+    });
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleSetTransferCaseMode = useCallback(
+    (mode: TransferCaseMode) => {
+      ensureAudio();
+      const spec = getEngineSpec(settingsRef.current.engineVariant);
+      if (!spec.hasTransferCase) return;
+      const prev = stateRef.current;
+      if (prev.transferCaseMode === mode) return;
+      if ((mode === '4L' || prev.transferCaseMode === '4L') && prev.speedKmh > 6) {
+        triggerHaptic([16, 36, 16]);
+        applyStateUpdate((s) => ({
+          ...s,
+          lastEventMessage: 'Slow < 5 km/h for 4L',
+        }));
+        return;
+      }
+      if (prev.speedKmh > 95) {
+        triggerHaptic([16, 36, 16]);
+        applyStateUpdate((s) => ({
+          ...s,
+          lastEventMessage: 'Slow < 95 km/h for 4x4 shift',
+        }));
+        return;
+      }
+      audioRef.current?.playShiftClunk(false, false);
+      triggerHaptic(mode === '4L' ? [26, 20, 26] : 20);
+      applyStateUpdate((s) => ({
+        ...s,
+        transferCaseMode: mode,
+        shiftShock: mode === '4L' ? 0.45 : 0.22,
+        lastEventMessage:
+          mode === '4L'
+            ? '4L Low Range (2.72:1)'
+            : mode === '4H'
+            ? '4H High (4WD)'
+            : '2H RWD',
+      }));
+    },
+    [applyStateUpdate, ensureAudio, triggerHaptic]
+  );
+
+  const handleToggleDiffLock = useCallback(() => {
+    ensureAudio();
+    const spec = getEngineSpec(settingsRef.current.engineVariant);
+    if (!spec.hasDiffLock) return;
+    audioRef.current?.playGlowRelayClick(!stateRef.current.diffLocked);
+    triggerHaptic(18);
+    applyStateUpdate((prev) => {
+      const nextLocked = !prev.diffLocked;
+      const label = spec.diffLockLabel || 'DIFF LOCK';
+      return {
+        ...prev,
+        diffLocked: nextLocked,
+        lastEventMessage: `${label} ${nextLocked ? 'Locked' : 'Unlocked'}`,
+      };
+    });
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleRoadSurfaceChange = useCallback(
+    (surface: RoadSurface) => {
+      ensureAudio();
+      audioRef.current?.playStalkClick();
+      triggerHaptic(12);
+      handleUpdateSettings({ roadSurface: surface });
+      applyStateUpdate((prev) => ({
+        ...prev,
+        lastEventMessage:
+          surface === 'DRY'
+            ? 'Surface: Dry Asphalt'
+            : surface === 'WET'
+            ? 'Surface: Wet Rain'
+            : 'Surface: Packed Snow',
+      }));
+    },
+    [applyStateUpdate, ensureAudio, handleUpdateSettings, triggerHaptic]
+  );
+
+  const handlePreviewBuzzer = useCallback(
+    (mode: Exclude<BuzzerMode, 'NONE'>) => {
+      ensureAudio();
+      const s = settingsRef.current;
+      audioRef.current?.playBuzzerPreview(
+        mode,
+        s.buzzers,
+        s.muted ? 0 : s.volume,
+        s.engineVariant
+      );
+    },
+    [ensureAudio]
+  );
+
+  const handleColdSoak = useCallback(() => {
+    const tempTarget = settingsRef.current.ambientTempC;
+    const info = getGlowPlugCycleInfo(tempTarget);
+    const hasGlowPlugs = getEngineSpec(settingsRef.current.engineVariant).hasGlowPlugs;
+    const alreadyOn =
+      hasGlowPlugs &&
+      stateRef.current.keyInIgnition &&
+      stateRef.current.ignition === 'ON' &&
+      !stateRef.current.isRunning;
+    if (alreadyOn) {
+      audioRef.current?.playGlowRelayClick(true);
+    }
+    applyStateUpdate((prev) => ({
+      ...prev,
+      coolantTempC: tempTarget,
+      oilTempC: tempTarget,
+      cabinTempC: tempTarget,
+      windshieldFogLevel: tempTarget <= 8 ? 0.45 : 0,
+      glowPlugTempC: tempTarget,
+      glowPlugCyclesDone: 0,
+      glowPlugCyclesNeeded: info.cyclesNeeded,
+      glowPlugCycleSec: info.cycleSec,
+      glowPlugActive: alreadyOn,
+      glowPlugProgress: 0,
+      glowPlugReadyToCrank: tempTarget >= GLOW_READY_TEMP_C,
+      glowPlugWarnFlash: false,
+      lastEventMessage: alreadyOn
+        ? `Engine cooled to ${tempTarget}°C — glow cycle 1/${info.cyclesNeeded} heating (${info.cycleSec.toFixed(0)}s)...`
+        : `Engine & cabin soaked to ${tempTarget}°C`,
+    }));
+  }, [applyStateUpdate]);
+
+  // HVAC & Climate Control Handlers
+  const handleToggleAc = useCallback(() => {
+    ensureAudio();
+    const spec = getEngineSpec(settingsRef.current.engineVariant);
+    triggerHaptic(12);
+    applyStateUpdate((prev) => {
+      const nextAc = !prev.acEnabled;
+      const nextFan = nextAc && prev.acFanSpeed === 0 ? 2 : prev.acFanSpeed;
+      return {
+        ...prev,
+        acEnabled: nextAc,
+        acAutoMode: false,
+        acFanSpeed: nextFan,
+        lastEventMessage: spec.climate.hasEcoButton
+          ? nextAc
+            ? 'Climatronic A/C ON'
+            : 'Climatronic ECON (A/C Off)'
+          : `A/C ${nextAc ? 'ON' : 'OFF'}`,
+      };
+    });
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleToggleAcAuto = useCallback(() => {
+    ensureAudio();
+    const spec = getEngineSpec(settingsRef.current.engineVariant);
+    if (!spec.climate.hasAuto) return;
+    audioRef.current?.playHvacButtonClick(false);
+    triggerHaptic(12);
+    applyStateUpdate((prev) => {
+      const nextAuto = !prev.acAutoMode;
+      return {
+        ...prev,
+        acAutoMode: nextAuto,
+        acFanSpeed: nextAuto && prev.acFanSpeed === 0 ? 3 : prev.acFanSpeed,
+        lastEventMessage: nextAuto
+          ? `Climate AUTO (${
+              prev.acSetTempC <= 16.2
+                ? 'COLD'
+                : prev.acSetTempC >= 31.8
+                ? 'HOT'
+                : `${prev.acSetTempC.toFixed(1)}°C`
+            })`
+          : 'Climate Manual',
+      };
+    });
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleStepAcTemp = useCallback(
+    (deltaC: number) => {
+      ensureAudio();
+      const spec = getEngineSpec(settingsRef.current.engineVariant);
+      audioRef.current?.playHvacButtonClick(false);
+      triggerHaptic(10);
+      applyStateUpdate((prev) => {
+        const nextTemp = Math.max(16, Math.min(32, Math.round((prev.acSetTempC + deltaC) * 2) / 2));
+        let heatHint = prev.lastEventMessage;
+        if (nextTemp >= 31.8) {
+          heatHint =
+            prev.coolantTempC < 40
+              ? 'Temp HOT · Heater cold until 40°C'
+              : 'Heater ON (HOT)';
+        } else if (nextTemp <= 16.2) {
+          heatHint = prev.acEnabled
+            ? 'Temp COLD · Max A/C Cooling'
+            : 'Temp COLD · Needs A/C ON (Min 26°C)';
+        } else if (!prev.acEnabled && nextTemp < 26 && nextTemp <= prev.cabinTempC) {
+          heatHint = 'A/C OFF · Cannot cool below 26°C';
+        } else if (nextTemp > prev.cabinTempC + 0.3) {
+          heatHint =
+            prev.coolantTempC < 40
+              ? `Set ${nextTemp.toFixed(1)}°C · Engine cold (<40°C)`
+              : `Heating to ${nextTemp.toFixed(1)}°C`;
+        }
+        return {
+          ...prev,
+          acSetTempC: nextTemp,
+          acDualZoneRightC: spec.climate.isDualZone ? nextTemp : prev.acDualZoneRightC,
+          acShowOutsideTemp: false,
+          acFanSpeed: prev.acFanSpeed === 0 ? 2 : prev.acFanSpeed,
+          lastEventMessage: heatHint,
+        };
+      });
+    },
+    [applyStateUpdate, ensureAudio, triggerHaptic]
+  );
+
+  const handleSetAcTempExact = useCallback(
+    (tempC: number) => {
+      ensureAudio();
+      const spec = getEngineSpec(settingsRef.current.engineVariant);
+      audioRef.current?.playHvacButtonClick(true);
+      applyStateUpdate((prev) => {
+        const clamped = Math.max(16, Math.min(32, tempC));
+        let msg = prev.lastEventMessage;
+        if (clamped >= 31.8) {
+          msg =
+            prev.coolantTempC < 40
+              ? 'Temp HOT · Heater cold until 40°C'
+              : 'Heater ON (HOT)';
+        } else if (clamped <= 16.2) {
+          msg = prev.acEnabled
+            ? 'Temp COLD · Max A/C Cooling'
+            : 'Temp COLD · Needs A/C ON (Min 26°C)';
+        } else if (!prev.acEnabled && clamped < 26 && clamped <= prev.cabinTempC) {
+          msg = 'A/C OFF · Cannot cool below 26°C';
+        } else if (clamped > prev.cabinTempC + 0.3) {
+          msg =
+            prev.coolantTempC < 40
+              ? `Set ${clamped.toFixed(1)}°C · Engine cold (<40°C)`
+              : `Heating to ${clamped.toFixed(1)}°C`;
+        }
+        return {
+          ...prev,
+          acSetTempC: clamped,
+          acDualZoneRightC: spec.climate.isDualZone ? clamped : prev.acDualZoneRightC,
+          acAutoMode: false,
+          acShowOutsideTemp: false,
+          lastEventMessage: msg,
+        };
+      });
+    },
+    [applyStateUpdate, ensureAudio]
+  );
+
+  const lastWindowSoundAtRef = useRef(0);
+  const handleSetWindowTarget = useCallback(
+    (nextVal: number) => {
+      ensureAudio();
+      const clamped = Math.round(Math.max(0, Math.min(1, nextVal)) * 100) / 100;
+      const prevVal = settingsRef.current.windowCrack;
+      if (Math.abs(clamped - prevVal) < 0.01) return;
+      const now = performance.now();
+      if (now - lastWindowSoundAtRef.current > 240) {
+        audioRef.current?.playWindowSwitch(clamped > prevVal);
+        lastWindowSoundAtRef.current = now;
+      }
+      handleUpdateSettings({ windowCrack: clamped });
+    },
+    [ensureAudio, handleUpdateSettings]
+  );
+
+  const handleStepWindow = useCallback(
+    (delta: number) => {
+      ensureAudio();
+      const cur = settingsRef.current.windowCrack;
+      const next = Math.round(Math.max(0, Math.min(1, cur + delta)) * 100) / 100;
+      if (Math.abs(next - cur) < 0.01) return;
+      audioRef.current?.playWindowSwitch(delta > 0);
+      lastWindowSoundAtRef.current = performance.now();
+      triggerHaptic(14);
+      handleUpdateSettings({ windowCrack: next });
+      applyStateUpdate((prev) => ({
+        ...prev,
+        lastEventMessage:
+          next <= 0.01 ? 'Window Closed' : `Window ${Math.round(next * 100)}% Open`,
+      }));
+    },
+    [applyStateUpdate, ensureAudio, handleUpdateSettings, triggerHaptic]
+  );
+
+  const handleStepAcFan = useCallback(
+    (delta: number) => {
+      ensureAudio();
+      const spec = getEngineSpec(settingsRef.current.engineVariant);
+      const maxFan = spec.climate.maxFanSteps;
+      audioRef.current?.playHvacButtonClick(false);
+      triggerHaptic(10);
+      applyStateUpdate((prev) => {
+        const nextFan = Math.max(0, Math.min(maxFan, prev.acFanSpeed + delta));
+        return {
+          ...prev,
+          acFanSpeed: nextFan,
+          acAutoMode: false,
+        };
+      });
+    },
+    [applyStateUpdate, ensureAudio, triggerHaptic]
+  );
+
+  const handleSetAcFanExact = useCallback(
+    (level: number) => {
+      ensureAudio();
+      const spec = getEngineSpec(settingsRef.current.engineVariant);
+      const maxFan = spec.climate.maxFanSteps;
+      audioRef.current?.playHvacButtonClick(true);
+      triggerHaptic(12);
+      applyStateUpdate((prev) => ({
+        ...prev,
+        acFanSpeed: Math.max(0, Math.min(maxFan, level)),
+        acAutoMode: false,
+      }));
+    },
+    [applyStateUpdate, ensureAudio, triggerHaptic]
+  );
+
+  const handleCycleAcVentMode = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playHvacButtonClick(false);
+    triggerHaptic(10);
+    const order: HvacVentMode[] = ['FACE', 'BI_LEVEL', 'FOOT', 'DEFROST'];
+    applyStateUpdate((prev) => {
+      const nextMode = order[(order.indexOf(prev.acVentMode) + 1) % order.length];
+      return {
+        ...prev,
+        acVentMode: nextMode,
+        acAutoMode: false,
+        acFanSpeed: prev.acFanSpeed === 0 ? 2 : prev.acFanSpeed,
+        // Real Toyota/modern defroster auto-engages A/C compressor to dehumidify windshield
+        acEnabled: nextMode === 'DEFROST' ? true : prev.acEnabled,
+        acRecirculate: nextMode === 'DEFROST' ? false : prev.acRecirculate,
+        lastEventMessage:
+          nextMode === 'DEFROST' ? 'Front Defrost + A/C ON' : `Vent: ${nextMode}`,
+      };
+    });
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleToggleAcRecirc = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playHvacButtonClick(false);
+    triggerHaptic(10);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      acRecirculate: !prev.acRecirculate,
+      acAutoMode: false,
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleToggleAcOutsideTemp = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playHvacButtonClick(false);
+    triggerHaptic(10);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      acShowOutsideTemp: !prev.acShowOutsideTemp,
+      lastEventMessage: !prev.acShowOutsideTemp
+        ? `Outside: ${settingsRef.current.ambientTempC}°C`
+        : null,
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleTurnAcOff = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playHvacButtonClick(false);
+    triggerHaptic(12);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      acFanSpeed: 0,
+      acAutoMode: false,
+      acEnabled: false,
+      lastEventMessage: 'Climate OFF',
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleMaxAc = useCallback(() => {
+    ensureAudio();
+    const spec = getEngineSpec(settingsRef.current.engineVariant);
+    audioRef.current?.playHvacButtonClick(false);
+    triggerHaptic(14);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      acAutoMode: false,
+      acEnabled: true,
+      acSetTempC: 16,
+      acDualZoneRightC: 16,
+      acFanSpeed: spec.climate.maxFanSteps,
+      acRecirculate: true,
+      acVentMode: 'FACE',
+      acShowOutsideTemp: false,
+      lastEventMessage: 'MAX A/C · Full Fan + COLD + Recirc',
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleSetFrontDefrost = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playHvacButtonClick(false);
+    triggerHaptic(12);
+    applyStateUpdate((prev) => {
+      const enteringDefrost = prev.acVentMode !== 'DEFROST';
+      return {
+        ...prev,
+        acVentMode: enteringDefrost ? 'DEFROST' : 'FACE',
+        acAutoMode: false,
+        acFanSpeed: enteringDefrost ? Math.max(prev.acFanSpeed, 3) : prev.acFanSpeed,
+        acEnabled: enteringDefrost ? true : prev.acEnabled,
+        acRecirculate: enteringDefrost ? false : prev.acRecirculate,
+        lastEventMessage: enteringDefrost
+          ? 'Front Defrost + A/C ON'
+          : 'Front Defrost OFF',
+      };
+    });
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleToggleRearDefrost = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playHvacButtonClick(false);
+    triggerHaptic(12);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      rearDefrost: !prev.rearDefrost,
+      lastEventMessage: !prev.rearDefrost ? 'Rear Defogger ON' : 'Rear Defogger OFF',
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleSetAcRecircExact = useCallback(
+    (recirc: boolean) => {
+      ensureAudio();
+      audioRef.current?.playHvacButtonClick(false);
+      triggerHaptic(10);
+      applyStateUpdate((prev) => ({
+        ...prev,
+        acRecirculate: recirc,
+        acAutoMode: false,
+        lastEventMessage: recirc ? 'Air: Recirculate' : 'Air: Fresh Intake',
+      }));
+    },
+    [applyStateUpdate, ensureAudio, triggerHaptic]
+  );
+
+  const handleRefuel = useCallback(() => {
+    applyStateUpdate((prev) => ({
+      ...prev,
+      fuelLevel: 1.0,
+      lastEventMessage: 'Fuel tank filled',
+    }));
+  }, [applyStateUpdate]);
+
+  const handleRebuildEngine = useCallback(() => {
+    applyStateUpdate((prev) => ({
+      ...prev,
+      engineHealth: 'HEALTHY',
+      coolantTempC: Math.min(89, Math.max(settingsRef.current.ambientTempC, prev.coolantTempC)),
+      moneyShiftPeakRpm: 0,
+      overRevDuration: 0,
+      lastEventMessage: 'Engine rebuilt',
+    }));
+  }, [applyStateUpdate]);
+
+  const handleJumpStart = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playJumpStartClamp();
+    triggerHaptic([22, 35, 25]);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      batteryCharge: Math.max(prev.batteryCharge, 0.72),
+      batteryVoltage: 13.8,
+      batteryTooLow: false,
+      jumpStartTimer: 15.0,
+      lastEventMessage: 'Jumper cables 13.8V · Turn key to START',
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const persistCurrentOdo = useCallback((st: SimulatorState) => {
+    saveVehicleOdometer(settingsRef.current.engineVariant, {
+      odometerKm: st.odometerKm,
+      tripAKm: st.tripAKm,
+      tripBKm: st.tripBKm,
+      tripATimeSec: st.tripATimeSec,
+      tripBTimeSec: st.tripBTimeSec,
+      tripAFuelL: st.tripAFuelL,
+      tripBFuelL: st.tripBFuelL,
+      serviceDueKm: st.serviceDueKm,
+      odoMode: st.odoMode,
+    });
+  }, []);
+
+  // Periodic odometer & trip persistence so driven distance survives reload
+  useEffect(() => {
+    const saveNow = () => persistCurrentOdo(stateRef.current);
+    const id = window.setInterval(saveNow, 1500);
+    window.addEventListener('pagehide', saveNow);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('pagehide', saveNow);
+      saveNow();
+    };
+  }, [persistCurrentOdo]);
+
+  const handleToggleOdoMode = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playStalkClick();
+    triggerHaptic(10);
+    applyStateUpdate((s) => {
+      const nextMode: OdoMode =
+        s.odoMode === 'ODO' ? 'TRIP A' : s.odoMode === 'TRIP A' ? 'TRIP B' : 'ODO';
+      const nextState = { ...s, odoMode: nextMode };
+      persistCurrentOdo(nextState);
+      return nextState;
+    });
+  }, [applyStateUpdate, ensureAudio, persistCurrentOdo, triggerHaptic]);
+
+  const handleSetOdoMode = useCallback(
+    (mode: OdoMode) => {
+      ensureAudio();
+      audioRef.current?.playStalkClick();
+      triggerHaptic(10);
+      applyStateUpdate((s) => {
+        const nextState = { ...s, odoMode: mode };
+        persistCurrentOdo(nextState);
+        return nextState;
+      });
+    },
+    [applyStateUpdate, ensureAudio, persistCurrentOdo, triggerHaptic]
+  );
+
+  const handleResetTrip = useCallback(
+    (explicitTarget?: 'TRIP A' | 'TRIP B') => {
+      ensureAudio();
+      audioRef.current?.playStalkClick();
+      triggerHaptic(18);
+      const current = stateRef.current;
+      const target =
+        explicitTarget ?? (current.odoMode === 'TRIP B' ? 'TRIP B' : 'TRIP A');
+      applyStateUpdate((s) => {
+        const nextState: SimulatorState = {
+          ...s,
+          tripAKm: target === 'TRIP A' ? 0 : s.tripAKm,
+          tripATimeSec: target === 'TRIP A' ? 0 : s.tripATimeSec,
+          tripAFuelL: target === 'TRIP A' ? 0 : s.tripAFuelL,
+          tripBKm: target === 'TRIP B' ? 0 : s.tripBKm,
+          tripBTimeSec: target === 'TRIP B' ? 0 : s.tripBTimeSec,
+          tripBFuelL: target === 'TRIP B' ? 0 : s.tripBFuelL,
+        };
+        persistCurrentOdo(nextState);
+        return nextState;
+      });
+      pushToast(`${target === 'TRIP A' ? 'Trip A' : 'Trip B'} reset to 0.0 km`, 'info');
+    },
+    [applyStateUpdate, ensureAudio, persistCurrentOdo, pushToast, triggerHaptic]
+  );
+
+  const handleResetService = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playStalkClick();
+    triggerHaptic(16);
+    applyStateUpdate((s) => {
+      const nextState = { ...s, serviceDueKm: 5000 };
+      persistCurrentOdo(nextState);
+      return nextState;
+    });
+    pushToast('Oil & service interval reset to 5,000 km', 'success');
+  }, [applyStateUpdate, ensureAudio, persistCurrentOdo, pushToast, triggerHaptic]);
+
+  const handleResetFactoryOdo = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playStalkClick();
+    triggerHaptic(18);
+    const snap = getDefaultOdoSnapshot(settingsRef.current.engineVariant);
+    applyStateUpdate((s) => {
+      const nextState = { ...s, ...snap };
+      persistCurrentOdo(nextState);
+      return nextState;
+    });
+    pushToast(
+      `Odometer restored to ${Math.floor(snap.odometerKm).toLocaleString()} km`,
+      'info'
+    );
+  }, [applyStateUpdate, ensureAudio, persistCurrentOdo, pushToast, triggerHaptic]);
+
+  // Trigger floating popup notifications for system events, brake-lock, climate & comfort transitions
+  useEffect(() => {
+    const msg = simState.lastEventMessage;
+    if (!msg) {
+      lastEventPopupRef.current = null;
+      return;
+    }
+    if (lastEventPopupRef.current === msg) return;
+    lastEventPopupRef.current = msg;
+
+    const lower = msg.toLowerCase();
+    let tone: ToastTone = 'info';
+    let actionLabel: string | undefined;
+    let onAction: (() => void) | undefined;
+
+    if (
+      lower.includes('seized') ||
+      lower.includes('money shift') ||
+      lower.includes('valvetrain') ||
+      lower.includes('grind') ||
+      lower.includes('out of fuel') ||
+      lower.includes('battery dead') ||
+      lower.includes('battery depleted')
+    ) {
+      tone = 'danger';
+      if (lower.includes('battery')) {
+        actionLabel = 'Jump Start';
+        onAction = handleJumpStart;
+      } else if (lower.includes('seized') || lower.includes('valvetrain')) {
+        actionLabel = 'Rebuild';
+        onAction = handleRebuildEngine;
+      } else if (lower.includes('fuel')) {
+        actionLabel = 'Refuel';
+        onAction = handleRefuel;
+      }
+    } else if (
+      lower.includes('hold brake') ||
+      lower.includes('press clutch') ||
+      lower.includes('stalled') ||
+      lower.includes('slow ') ||
+      lower.includes('lockout') ||
+      lower.includes('cycle off') ||
+      lower.includes('wait for glow') ||
+      lower.includes('too cold') ||
+      lower.includes('turn key to off') ||
+      lower.includes('insert key') ||
+      lower.includes('shift to p or n') ||
+      lower.includes('park pawl')
+    ) {
+      tone = 'warn';
+    } else if (
+      lower.includes('cold until 40') ||
+      lower.includes('a/c off') ||
+      lower.includes('snow') ||
+      lower.includes('window') ||
+      lower.includes('cold fast')
+    ) {
+      tone = 'cool';
+    } else if (
+      lower.includes('glow ready') ||
+      lower.includes('0–100 km/h in') ||
+      lower.includes('jumper') ||
+      lower.includes('heater on') ||
+      lower.includes('max a/c') ||
+      lower.includes('rebuilt') ||
+      lower.includes('filled')
+    ) {
+      tone = 'success';
+    }
+
+    pushToast(msg, tone, { actionLabel, onAction });
+  }, [
+    simState.lastEventMessage,
+    pushToast,
+    handleJumpStart,
+    handleRebuildEngine,
+    handleRefuel,
+  ]);
+
+  useEffect(() => {
+    const prev = prevPopupFlagsRef.current;
+
+    if (simState.brakeToShiftFlash && !prev.brakeToShiftFlash) {
+      pushToast('Hold Brake (or Hold button) to shift out of P', 'warn');
+    }
+
+    if (simState.driverComfort !== prev.driverComfort) {
+      if (simState.driverComfort === 'FOGGED') {
+        pushToast('Windshield fogged · Turn Defrost / A/C ON', 'warn', {
+          actionLabel: 'Defrost',
+          onAction: handleSetFrontDefrost,
+        });
+      } else if (simState.driverComfort === 'HOT_STRESS' && !simState.acEnabled) {
+        pushToast(`Cabin hot (${Math.round(simState.cabinTempC)}°C) · Turn A/C ON`, 'warn', {
+          actionLabel: 'A/C ON',
+          onAction: handleToggleAc,
+        });
+      } else if (
+        simState.driverComfort === 'FREEZING' &&
+        simState.heaterStatus === 'OFF' &&
+        simState.isRunning
+      ) {
+        pushToast(`Cabin freezing (${Math.round(simState.cabinTempC)}°C) · Set Temp HOT`, 'cool', {
+          actionLabel: 'Set HOT',
+          onAction: () => {
+            handleSetAcTempExact(32);
+            if (stateRef.current.acFanSpeed === 0) {
+              handleStepAcFan(3);
+            }
+          },
+        });
+      }
+    }
+
+    if (simState.heaterStatus !== prev.heaterStatus) {
+      if (
+        prev.heaterStatus === 'COLD_AIR' &&
+        (simState.heaterStatus === 'WARMING' || simState.heaterStatus === 'HEATING')
+      ) {
+        pushToast(
+          `Car warmed (${Math.round(simState.coolantTempC)}°C) · Heater blowing warm air!`,
+          'success'
+        );
+      } else if (simState.heaterStatus === 'COLD_AIR' && prev.heaterStatus === 'OFF') {
+        pushToast('Heater ON · Blowing cold until coolant hits 40°C', 'cool');
+      }
+    }
+
+    const overheated = simState.coolantTempC >= 106;
+    if (overheated && !prev.overheatWarned) {
+      pushToast(`Engine overheating (${Math.round(simState.coolantTempC)}°C)!`, 'danger');
+    }
+
+    prevPopupFlagsRef.current = {
+      brakeToShiftFlash: simState.brakeToShiftFlash,
+      driverComfort: simState.driverComfort,
+      heaterStatus: simState.heaterStatus,
+      overheatWarned: overheated,
+    };
+  }, [
+    simState.brakeToShiftFlash,
+    simState.driverComfort,
+    simState.heaterStatus,
+    simState.acEnabled,
+    simState.cabinTempC,
+    simState.coolantTempC,
+    simState.isRunning,
+    pushToast,
+    handleSetFrontDefrost,
+    handleToggleAc,
+    handleSetAcTempExact,
+  ]);
+
+  // Desktop keyboard shortcuts (Gas: W/Up, Brake: S/Down, Clutch: C, Crank: Space, Shift: [ / ])
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
+        ensureAudio();
+        keyFlagsRef.current.gas = true;
+      } else if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') {
+        ensureAudio();
+        keyFlagsRef.current.brake = true;
+      } else if (e.key === 'c' || e.key === 'C') {
+        const t = stateRef.current.transmissionType;
+        if ((t === '5MT' || t === '6MT') && settingsRef.current.manualControlMode === 'CLUTCH') {
+          keyFlagsRef.current.clutch = true;
+          handleClutchChange(1);
+        }
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        handleCrankStart();
+      } else if (e.key === ']' || e.key === '[') {
+        const t = stateRef.current.transmissionType;
+        if (settingsRef.current.manualControlMode === 'PADDLES' && t !== 'CVT') {
+          handlePaddleShift(e.key === ']' ? 1 : -1);
+          return;
+        }
+        const order =
+          t === '5MT'
+            ? MT5_GEAR_ORDER
+            : t === '6MT'
+            ? MT_GEAR_ORDER
+            : t === 'DSG6'
+            ? DSG_GEAR_ORDER
+            : t === '6AT'
+            ? AT6_GEAR_ORDER
+            : t === 'CVT'
+            ? CVT_GEAR_ORDER
+            : GEAR_ORDER;
+        const idx = order.indexOf(stateRef.current.gearSelector);
+        if (e.key === ']' && idx >= 0 && idx < order.length - 1) {
+          handleSelectGear(order[idx + 1]);
+        } else if (e.key === '[' && idx > 0) {
+          handleSelectGear(order[idx - 1]);
+        }
+      } else if (
+        (stateRef.current.transmissionType === '6MT' || stateRef.current.transmissionType === '5MT') &&
+        (e.key === '1' ||
+          e.key === '2' ||
+          e.key === '3' ||
+          e.key === '4' ||
+          e.key === '5' ||
+          (e.key === '6' && stateRef.current.transmissionType === '6MT'))
+      ) {
+        handleSelectGear(e.key as GearSelector);
+      } else if (
+        (stateRef.current.transmissionType === '6MT' || stateRef.current.transmissionType === '5MT') &&
+        (e.key === 'n' || e.key === 'N')
+      ) {
+        handleSelectGear('N');
+      } else if (
+        (stateRef.current.transmissionType === '6MT' || stateRef.current.transmissionType === '5MT') &&
+        (e.key === 'r' || e.key === 'R')
+      ) {
+        handleSelectGear('R');
+      } else if (e.key === 'q' || e.key === 'Q') {
+        handleToggleTurn('LEFT');
+      } else if (e.key === 'e' || e.key === 'E') {
+        handleToggleTurn('RIGHT');
+      } else if (e.key === 'h' || e.key === 'H') {
+        handleToggleHazard();
+      } else if (e.key === 'o' || e.key === 'O') {
+        handleToggleDoor();
+      } else if (e.key === 'f' || e.key === 'F') {
+        const order: HeadlightMode[] = ['OFF', 'AUTO', 'PARK', 'LOW'];
+        const nextMode = order[(order.indexOf(stateRef.current.headlightMode) + 1) % order.length];
+        handleSetHeadlightMode(nextMode);
+      } else if (e.key === 'k' || e.key === 'K') {
+        handleToggleHighBeam();
+      } else if (e.key === 'g' || e.key === 'G') {
+        handleToggleFogLights();
+      } else if (appModeRef.current === 'DRIVE_3D' && (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft')) {
+        keyFlagsRef.current.steerLeft = true;
+      } else if (appModeRef.current === 'DRIVE_3D' && (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight')) {
+        keyFlagsRef.current.steerRight = true;
+      } else if (appModeRef.current === 'DRIVE_3D' && (e.key === 'p' || e.key === 'P')) {
+        handleToggleParkingBrake();
+      } else if (appModeRef.current === 'DRIVE_3D' && (e.key === 'v' || e.key === 'V')) {
+        setDrive3dPrefs((prev) => ({
+          ...prev,
+          cameraMode:
+            prev.cameraMode === 'CABIN'
+              ? 'HOOD'
+              : prev.cameraMode === 'HOOD'
+              ? 'CHASE'
+              : prev.cameraMode === 'CHASE'
+              ? 'ENGINE_BAY'
+              : 'CABIN',
+        }));
+      } else if (appModeRef.current === 'DRIVE_3D' && (e.key === 't' || e.key === 'T')) {
+        setDrive3dPrefs((prev) => ({
+          ...prev,
+          timeOfDay:
+            prev.timeOfDay === 'DAY'
+              ? 'DUSK'
+              : prev.timeOfDay === 'DUSK'
+              ? 'NIGHT'
+              : 'DAY',
+        }));
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
+        keyFlagsRef.current.gas = false;
+        inputsRef.current.throttle = 0;
+      } else if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') {
+        keyFlagsRef.current.brake = false;
+        inputsRef.current.brake = 0;
+      } else if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        keyFlagsRef.current.steerLeft = false;
+      } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        keyFlagsRef.current.steerRight = false;
+      } else if (e.key === 'c' || e.key === 'C') {
+        if (keyFlagsRef.current.clutch) {
+          keyFlagsRef.current.clutch = false;
+          handleClutchChange(0);
+        }
+      } else if (e.code === 'Space') {
+        handleCrankEnd();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [
+    ensureAudio,
+    handleClutchChange,
+    handleCrankEnd,
+    handleCrankStart,
+    handlePaddleShift,
+    handleSelectGear,
+    handleSetHeadlightMode,
+    handleToggleDoor,
+    handleToggleFogLights,
+    handleToggleHazard,
+    handleToggleHighBeam,
+    handleToggleParkingBrake,
+    handleToggleTurn,
+  ]);
+
+  const handleSteerChange = useCallback((val: number) => {
+    steerInputRef.current = Math.max(-1, Math.min(1, val));
+    setSteerInputUi(steerInputRef.current);
+  }, []);
+
+  const handleSteerActiveChange = useCallback((active: boolean) => {
+    steerActiveRef.current = active;
+  }, []);
+
+  const handleRegisterDrive3DRender = useCallback((cb: Drive3DRenderCallback | null) => {
+    drive3dRenderCbRef.current = cb;
+  }, []);
+
+  const handleResetDrive3DTrack = useCallback(() => {
+    ensureAudio();
+    audioRef.current?.playStalkClick();
+    triggerHaptic(18);
+    const fresh3d = createInitialDrive3DState(settingsRef.current.engineVariant);
+    drive3dStateRef.current = fresh3d;
+    setDrive3dState(fresh3d);
+    trafficVehiclesRef.current = createInitialTrafficVehicles();
+    steerInputRef.current = 0;
+    steerActiveRef.current = false;
+    setSteerInputUi(0);
+    applyStateUpdate((prev) => ({
+      ...prev,
+      speedKmh: 0,
+      drivenWheelSpeedKmh: 0,
+      wheelSlipRatio: 0,
+      lastEventMessage: 'Car placed on start grid',
+    }));
+  }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleSwitchAppMode = useCallback(
+    (nextMode: AppMode) => {
+      if (nextMode === appModeRef.current) return;
+      ensureAudio();
+      audioRef.current?.playStalkClick();
+      triggerHaptic(14);
+      if (nextMode === 'DRIVE_3D') {
+        // Carry rolling 2D speed smoothly onto 3D track if starting from start grid
+        if (
+          drive3dStateRef.current.distanceDrivenM < 1.5 &&
+          stateRef.current.speedKmh > 2
+        ) {
+          const v = stateRef.current.speedKmh / 3.6;
+          const synced = {
+            ...drive3dStateRef.current,
+            vx: v,
+            worldSpeedKmh: stateRef.current.speedKmh,
+          };
+          drive3dStateRef.current = synced;
+          setDrive3dState(synced);
+        }
+      } else {
+        steerInputRef.current = 0;
+        steerActiveRef.current = false;
+        setSteerInputUi(0);
+      }
+      setDrive3dPrefs((prev) => ({ ...prev, appMode: nextMode }));
+    },
+    [ensureAudio, triggerHaptic]
+  );
+
+  const applyWholeProfile = useCallback(
+    (profile: PersistedAppProfile, saveAsDefault: boolean, toastText: string) => {
+      const prevEngine = settingsRef.current.engineVariant;
+      if (prevEngine !== profile.settings.engineVariant) {
+        const curState = stateRef.current;
+        saveVehicleOdometer(prevEngine, {
+          odometerKm: curState.odometerKm,
+          tripAKm: curState.tripAKm,
+          tripBKm: curState.tripBKm,
+          tripATimeSec: curState.tripATimeSec,
+          tripBTimeSec: curState.tripBTimeSec,
+          tripAFuelL: curState.tripAFuelL,
+          tripBFuelL: curState.tripBFuelL,
+          serviceDueKm: curState.serviceDueKm,
+          odoMode: curState.odoMode,
+        });
+      }
+
+      settingsRef.current = profile.settings;
+      drive3dPrefsRef.current = profile.drive3d;
+      setSettings(profile.settings);
+      setDrive3dPrefs(profile.drive3d);
+
+      if (saveAsDefault) {
+        saveCustomDefaultProfile(profile);
+        setHasCustomDefault(true);
+      } else {
+        saveActiveProfile(profile);
+      }
+
+      inputsRef.current = { throttle: 0, brake: 0, clutch: 0, cranking: false };
+      keyFlagsRef.current = {
+        gas: false,
+        brake: false,
+        clutch: false,
+        steerLeft: false,
+        steerRight: false,
+      };
+      steerInputRef.current = 0;
+      steerActiveRef.current = false;
+      setSteerInputUi(0);
+
+      const nextSpec = getEngineSpec(profile.settings.engineVariant);
+      const nextEffSpec = getEngineSpecs(
+        profile.settings.engineVariant,
+        profile.settings.transmissionOverride
+      );
+      const isMan =
+        nextEffSpec.transmissionType === '5MT' || nextEffSpec.transmissionType === '6MT';
+      const fresh = createInitialSimulatorState(profile.settings.ambientTempC);
+      const savedOdo = loadVehicleOdometer(profile.settings.engineVariant);
+      const nextSim: SimulatorState = {
+        ...fresh,
+        ...savedOdo,
+        transmissionType: nextEffSpec.transmissionType,
+        gearSelector: isMan ? 'N' : 'P',
+        requiredCrankTime: getRequiredCrankTime(
+          profile.settings.ambientTempC,
+          profile.settings.engineVariant
+        ),
+        tcsEnabled: nextSpec.hasTcs,
+        espEnabled: nextSpec.hasEsp,
+        windowPosition: profile.settings.windowCrack,
+      };
+      applyStateUpdate(() => nextSim);
+
+      const fresh3d = createInitialDrive3DState(profile.settings.engineVariant);
+      drive3dStateRef.current = fresh3d;
+      setDrive3dState(fresh3d);
+      trafficVehiclesRef.current = createInitialTrafficVehicles();
+      audioRef.current?.update(nextSim, profile.settings);
+      pushToast(toastText, 'success');
+    },
+    [applyStateUpdate, pushToast]
+  );
+
+  const handleSaveCurrentAsDefault = useCallback(() => {
+    const profile: PersistedAppProfile = {
+      v: 1,
+      settings: settingsRef.current,
+      drive3d: drive3dPrefsRef.current,
+    };
+    saveCustomDefaultProfile(profile);
+    setHasCustomDefault(true);
+    pushToast('Current settings saved as default for this device', 'success');
+  }, [pushToast]);
+
+  const handleRestoreCustomDefault = useCallback(() => {
+    const custom = loadCustomDefaultProfile() ?? getFactoryProfile();
+    applyWholeProfile(custom, false, 'Restored your saved default settings');
+  }, [applyWholeProfile]);
+
+  const handleResetFactoryDefaults = useCallback(() => {
+    clearCustomDefaultProfile();
+    setHasCustomDefault(false);
+    applyWholeProfile(getFactoryProfile(), false, 'Restored factory default settings');
+  }, [applyWholeProfile]);
+
+  const handleImportSetup = useCallback(
+    (rawInput: string): { ok: boolean; error?: string } => {
+      const parsed = decodeSetupPayload(rawInput);
+      if (!parsed) {
+        return { ok: false, error: 'Invalid setup link or code' };
+      }
+      applyWholeProfile(parsed, true, 'Setup profile imported & saved as default');
+      return { ok: true };
+    },
+    [applyWholeProfile]
+  );
+
+  const specs = getEngineSpecs(settings.engineVariant, settings.transmissionOverride);
+  const fullSpec = getEngineSpec(settings.engineVariant);
+  const isPremio =
+    settings.engineVariant === '1ZZ-FE' ||
+    settings.engineVariant === '1ZZ-FE-4WD' ||
+    settings.engineVariant === '1NZ-FE' ||
+    settings.engineVariant === '1AZ-FSE';
+  const isManual = simState.transmissionType === '6MT' || simState.transmissionType === '5MT';
+  const isDsgOrDct = simState.transmissionType === 'DSG6';
+  const hasGlowPlugs = fullSpec.hasGlowPlugs;
+  const hasTurbo = fullSpec.hasTurbo;
+
+  const drivetrainStatusText =
+    simState.engineHealth === 'SEIZED'
+      ? 'Engine Seized'
+      : simState.engineHealth === 'MONEY_SHIFTED'
+      ? 'Valvetrain Damage'
+      : !simState.isRunning && simState.batteryTooLow && simState.jumpStartTimer <= 0
+      ? 'Battery Too Low'
+      : simState.isCranking
+      ? simState.glowPlugWarnFlash
+        ? 'Cycle Glowplugs'
+        : 'Starter Engaged'
+      : !simState.keyInIgnition
+      ? 'Key in Box'
+      : !simState.isRunning
+      ? simState.ignition === 'OFF'
+        ? 'Ignition Off'
+        : hasGlowPlugs && simState.glowPlugActive
+        ? `Glow Cycle ${simState.glowPlugCyclesDone + 1}/${simState.glowPlugCyclesNeeded} · ${Math.max(0, (1 - simState.glowPlugProgress) * simState.glowPlugCycleSec).toFixed(1)}s`
+        : hasGlowPlugs && !simState.glowPlugReadyToCrank
+        ? 'Cycle OFF→ON to Re-Glow'
+        : hasGlowPlugs
+        ? 'Safe to Start'
+        : 'Ignition Ready'
+      : simState.absActive
+      ? 'ABS Pulsing'
+      : simState.espActive
+      ? `${fullSpec.espName || 'ESP'} Stabilizing`
+      : simState.tcsActive
+      ? `${fullSpec.tcsName || 'TCS'} Trimming`
+      : simState.wheelSlipRatio > 0.16
+      ? 'Wheelspin!'
+      : fullSpec.isVtec && simState.vtecEngaged
+      ? 'VTEC Engaged'
+      : fullSpec.offThrottleFlutter && simState.turboFlutterAmount > 0.2
+      ? 'Compressor Surge'
+      : hasTurbo && simState.turboBoostPsi > 1.0
+      ? fullSpec.isDiesel
+        ? 'VGT Turbo Boost'
+        : fullSpec.isTwinTurbo
+        ? 'Twin Turbo Boost'
+        : 'Turbo Boost'
+      : isManual && simState.actualGear !== 0 && !simState.torqueConverterLockup
+      ? 'Clutch Slipping'
+      : isManual && simState.actualGear !== 0
+      ? `${simState.transmissionType} Engaged`
+      : isDsgOrDct && simState.torqueConverterLockup
+      ? `${settings.engineVariant === 'VR38-V6TT' ? 'DCT' : 'DSG'} ${simState.gearSelector}${simState.actualGear} Locked`
+      : simState.isCreeping
+      ? 'Idle Creeping'
+      : simState.torqueConverterLockup
+      ? simState.transmissionType === 'CVT'
+        ? 'CVT Lockup'
+        : 'TC Lockup'
+      : simState.actualGear !== 0 && simState.torqueConverterSlip > 0.15
+      ? 'TC Multiplying'
+      : simState.coolantTempC < 50
+      ? 'Cold Fast Idle'
+      : 'Warm Idle';
+
+  return (
+    <div
+      className={`${
+        appMode === 'DRIVE_3D' || isPhoneLandscape
+          ? 'h-dvh overflow-hidden'
+          : 'min-h-dvh pb-safe sm:pb-3'
+      } text-slate-100 flex flex-col justify-between`}
+    >
+      <ToastPopupStack toasts={toasts} onDismiss={dismissToast} />
+      {/* COMPACT TOP HEADER BAR */}
+      <header className="sticky top-0 z-30 tex-dash-vinyl border-b border-white/[0.08] shrink-0">
+        <div
+          className={`h-[2px] w-full opacity-85 ${
+            isPremio ? 'tex-walnut-trim' : 'tex-brushed-alloy'
+          }`}
+        />
+        <div
+          className={`max-w-[1080px] mx-auto px-2 flex items-center justify-between gap-2 ${
+            isPhoneLandscape ? 'h-7' : 'sm:px-4 h-8 sm:h-12'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              ensureAudio();
+              setSettingsOpen(true);
+            }}
+            className="flex items-baseline gap-2.5 min-w-0 text-left cursor-pointer group"
+            title="Change engine & transmission trim"
+          >
+            <h1 className="font-display text-xs sm:text-lg font-semibold tracking-tight text-white group-hover:text-sky-200 transition-colors whitespace-nowrap truncate">
+              {fullSpec.vehicleTitle}
+            </h1>
+            <span className="hidden sm:inline text-xs text-slate-400 group-hover:text-sky-300 transition-colors whitespace-nowrap">
+              {fullSpec.id} · {fullSpec.displacementL.toFixed(1)}L {fullSpec.layoutBadge} ·{' '}
+              {specs.transmissionLabel}
+            </span>
+          </button>
+
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            {/* Cockpit / 3D Drive Mode Toggle */}
+            <div
+              className="flex items-center rounded-md sm:rounded-xl bg-black/50 border border-white/[0.12] p-0.5 gap-0.5"
+              role="group"
+              aria-label="Simulator Mode"
+            >
+              <button
+                type="button"
+                onClick={() => handleSwitchAppMode('COCKPIT')}
+                className={`min-h-[22px] sm:min-h-[32px] px-2 sm:px-2.5 rounded sm:rounded-lg text-[10px] sm:text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                  appMode === 'COCKPIT'
+                    ? 'bg-sky-500/25 text-sky-100 border border-sky-400/50'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <Gauge className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                <span>Cockpit</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchAppMode('DRIVE_3D')}
+                className={`min-h-[22px] sm:min-h-[32px] px-2 sm:px-2.5 rounded sm:rounded-lg text-[10px] sm:text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                  appMode === 'DRIVE_3D'
+                    ? 'bg-emerald-500/25 text-emerald-100 border border-emerald-400/55'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <Car className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                <span>3D Drive</span>
+              </button>
+            </div>
+
+            <PWAInstallButton />
+
+            <button
+              type="button"
+              onClick={() => {
+                ensureAudio();
+                audioRef.current?.playStalkClick();
+                triggerHaptic(12);
+                const nextUnit: SpeedUnit = settings.speedUnit === 'KMH' ? 'MPH' : 'KMH';
+                handleUpdateSettings({ speedUnit: nextUnit });
+                pushToast(
+                  `Speedometer switched to ${nextUnit === 'MPH' ? 'MPH' : 'KM/H'}`,
+                  'info'
+                );
+              }}
+              aria-label="Toggle speed unit between KM/H and MPH"
+              title="Switch cluster & HUD units between KM/H and MPH"
+              className="min-h-[26px] sm:min-h-[38px] px-2 sm:px-3 rounded-md sm:rounded-xl tex-abs-switch border border-white/[0.12] text-[10px] sm:text-xs font-mono-tabular font-bold text-sky-300 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+            >
+              {settings.speedUnit === 'MPH' ? 'MPH' : 'KM/H'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                ensureAudio();
+                handleUpdateSettings({ muted: !settings.muted });
+              }}
+              aria-label={settings.muted ? 'Unmute audio' : 'Mute audio'}
+              className="min-h-[26px] min-w-[26px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center rounded-md sm:rounded-xl tex-abs-switch border border-white/[0.1] text-slate-300 hover:text-white transition-colors cursor-pointer"
+            >
+              {settings.muted ? (
+                <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-400" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                ensureAudio();
+                setSettingsOpen(true);
+              }}
+              className="min-h-[26px] sm:min-h-[38px] px-2 sm:px-3.5 rounded-md sm:rounded-xl tex-abs-switch border border-white/[0.1] text-slate-200 hover:text-white text-[10.5px] sm:text-xs font-medium flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-sky-400" />
+              <span className="hidden sm:inline">Settings</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {appMode === 'DRIVE_3D' ? (
+        <Drive3DView
+          simState={simState}
+          drive3dState={drive3dState}
+          engineVariant={settings.engineVariant}
+          manualControlMode={settings.manualControlMode}
+          roadSurface={settings.roadSurface}
+          speedUnit={settings.speedUnit}
+          ambientTempC={settings.ambientTempC}
+          removeSpeedLimiter={settings.removeSpeedLimiter}
+          windowCrack={settings.windowCrack}
+          cameraMode={drive3dCameraMode}
+          timeOfDay={drive3dTimeOfDay}
+          steerStyle={drive3dPrefs.steerStyle}
+          cameraSettings={drive3dPrefs.cameraSettings}
+          steerInput={steerInputUi}
+          trafficVehicles={trafficVehiclesRef.current}
+          trafficEnabled={trafficEnabled}
+          registerRenderCallback={handleRegisterDrive3DRender}
+          onSteerChange={handleSteerChange}
+          onSteerActiveChange={handleSteerActiveChange}
+          onCameraModeChange={(mode: Drive3DCameraMode) =>
+            setDrive3dPrefs((prev) => ({ ...prev, cameraMode: mode }))
+          }
+          onTimeOfDayChange={(tod: Drive3DTimeOfDay) =>
+            setDrive3dPrefs((prev) => ({ ...prev, timeOfDay: tod }))
+          }
+          onSteerStyleChange={(style: Drive3DSteerStyle) =>
+            setDrive3dPrefs((prev) => ({ ...prev, steerStyle: style }))
+          }
+          onUpdateCameraSettings={(patch: Partial<Drive3DCameraSettings>) =>
+            setDrive3dPrefs((prev) => ({
+              ...prev,
+              cameraSettings: { ...prev.cameraSettings, ...patch },
+            }))
+          }
+          onResetCameraSettings={() =>
+            setDrive3dPrefs((prev) => ({
+              ...prev,
+              cameraSettings: { ...FACTORY_CAMERA_SETTINGS },
+            }))
+          }
+          onRoadSurfaceChange={handleRoadSurfaceChange}
+          onToggleTraffic={() => {
+            ensureAudio();
+            audioRef.current?.playStalkClick();
+            setDrive3dPrefs((prev) => ({ ...prev, trafficEnabled: !prev.trafficEnabled }));
+          }}
+          onResetTrack={handleResetDrive3DTrack}
+          onThrottleChange={handleThrottleChange}
+          onBrakeChange={handleBrakeChange}
+          onClutchChange={handleClutchChange}
+          onSelectGear={handleSelectGear}
+          onPaddleShift={handlePaddleShift}
+          onToggleParkingBrake={handleToggleParkingBrake}
+          onToggleBrakeHold={handleToggleBrakeHold}
+          onInsertKey={handleInsertKey}
+          onRemoveKey={handleRemoveKey}
+          onSetIgnition={handleSetIgnition}
+          onCrankStart={handleCrankStart}
+          onCrankEnd={handleCrankEnd}
+          onToggleTurn={handleToggleTurn}
+          onToggleHazard={handleToggleHazard}
+          onSetHeadlightMode={handleSetHeadlightMode}
+          onToggleHighBeam={handleToggleHighBeam}
+          onToggleFogLights={handleToggleFogLights}
+          onJumpStart={handleJumpStart}
+          onRebuildEngine={handleRebuildEngine}
+          onRefuel={handleRefuel}
+          onColdSoak={handleColdSoak}
+          onStepWindow={handleStepWindow}
+          onOpenTripComputer={() => setTripSheetOpen(true)}
+          onOpenAc={() => {
+            ensureAudio();
+            setAcSidebarOpen(true);
+          }}
+          onToggleOdoMode={handleToggleOdoMode}
+          onResetTrip={() => handleResetTrip()}
+          onToggleSeatbelt={() =>
+            applyStateUpdate((s) => ({ ...s, seatbeltFastened: !s.seatbeltFastened }))
+          }
+          onToggleDoor={handleToggleDoor}
+          onResetFuelAvg={() =>
+            applyStateUpdate((s) => ({
+              ...s,
+              fuelAvgDistKm: 0,
+              fuelAvgLitres: 0.003,
+              fuelAvgKmL: 0,
+              lastEventMessage: 'Fuel average reset',
+            }))
+          }
+          onToggleTcs={handleToggleTcs}
+          onToggleEsp={handleToggleEsp}
+          onSetTransferCaseMode={handleSetTransferCaseMode}
+          onToggleDiffLock={handleToggleDiffLock}
+          onToggleBrandMode={handleToggleBrandMode}
+          onToggleZeroToHundred={handleToggleZeroToHundred}
+          onUpdateSettings={handleUpdateSettings}
+        />
+      ) : (
+      <main
+        className={
+          isPhoneLandscape
+            ? 'flex-1 min-h-0 w-full mx-auto px-1.5 py-1 grid grid-cols-12 grid-rows-[minmax(0,1fr)] gap-1.5 overflow-hidden'
+            : 'flex-1 w-full max-w-[1080px] mx-auto px-1.5 sm:px-4 md:pr-14 xl:pr-4 pt-1 sm:pt-3 flex flex-col gap-1 sm:gap-3'
+        }
+      >
+        <div
+          className={
+            isPhoneLandscape
+              ? 'col-span-6 h-full min-h-0 flex flex-col gap-1 overflow-y-auto no-scrollbar'
+              : 'flex flex-col gap-1 sm:gap-3 shrink-0'
+          }
+        >
+        {/* INSTRUMENT GAUGE CLUSTER */}
+        <div className="shrink-0">
+          <OptitronCluster
+            compact={isPhoneLandscape}
+            state={simState}
+            engineVariant={settings.engineVariant}
+            redlineRpm={specs.redlineRpm}
+            speedUnit={settings.speedUnit}
+            ambientTempC={settings.ambientTempC}
+            onToggleOdoMode={handleToggleOdoMode}
+            onResetTrip={() => handleResetTrip()}
+            onToggleSeatbelt={() =>
+              applyStateUpdate((s) => ({ ...s, seatbeltFastened: !s.seatbeltFastened }))
+            }
+            onToggleDoor={handleToggleDoor}
+            onToggleTurn={handleToggleTurn}
+            onResetFuelAvg={() =>
+              applyStateUpdate((s) => ({
+                ...s,
+                fuelAvgDistKm: 0,
+                fuelAvgLitres: 0.003,
+                fuelAvgKmL: 0,
+                lastEventMessage: 'Fuel average reset',
+              }))
+            }
+          />
+        </div>
+
+        {/* TELEMETRY & QUICK TOOLS + NON-OVERLAPPING MOBILE RIGHT-SIDE A/C BUTTON */}
+        <div className="w-full max-w-[1040px] mx-auto flex items-stretch gap-1 sm:gap-2 shrink-0">
+          <div className="flex-1 min-w-0 rounded-lg sm:rounded-xl tex-console-panel border border-white/[0.08] px-2 py-1 sm:px-2.5 sm:py-2 flex flex-col gap-1 sm:gap-2 text-[10px] sm:text-xs text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 sm:gap-2 font-mono-tabular min-w-0">
+                <span className="text-slate-200 font-semibold whitespace-nowrap">
+                  {Math.round(simState.rpm)} RPM
+                </span>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span className="text-slate-200 font-semibold whitespace-nowrap">
+                  {settings.speedUnit === 'MPH'
+                    ? `${Math.round(simState.speedKmh * 0.621371)} mph`
+                    : `${Math.round(simState.speedKmh)} km/h`}
+                </span>
+                {hasTurbo && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span
+                      className={`font-semibold whitespace-nowrap ${
+                        simState.turboFlutterAmount > 0.2
+                          ? 'text-amber-300'
+                          : simState.turboBoostPsi > 0.5
+                          ? 'text-orange-300'
+                          : 'text-sky-300'
+                      }`}
+                    >
+                      {simState.isRunning
+                        ? `${simState.turboBoostPsi >= 0 ? '+' : ''}${(simState.turboBoostPsi * 0.0689476).toFixed(2)}b`
+                        : hasGlowPlugs
+                        ? `Glow ${Math.round(simState.glowPlugTempC)}°`
+                        : '0.00b'}
+                    </span>
+                  </>
+                )}
+                {fullSpec.isVtec && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span
+                      className={`font-semibold whitespace-nowrap ${
+                        simState.vtecEngaged ? 'text-red-400' : 'text-slate-400'
+                      }`}
+                    >
+                      {simState.vtecEngaged ? 'VTEC' : 'LowCam'}
+                    </span>
+                  </>
+                )}
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  title="Outside Ambient, Cabin Interior & Engine Coolant Temperatures"
+                  className="hover:text-sky-300 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <span className="sm:hidden">
+                    Out {settings.ambientTempC}° ·{' '}
+                    <span
+                      className={
+                        simState.cabinTempC >= 27
+                          ? 'text-amber-300'
+                          : simState.cabinTempC <= 15
+                          ? 'text-sky-300'
+                          : 'text-emerald-300'
+                      }
+                    >
+                      Cab {Math.round(simState.cabinTempC)}°
+                    </span>{' '}
+                    · {Math.round(simState.coolantTempC)}°C
+                  </span>
+                  <span className="hidden sm:inline">
+                    Out {settings.ambientTempC > 0 ? `+${settings.ambientTempC}` : settings.ambientTempC}°C ·{' '}
+                    <span
+                      className={
+                        simState.cabinTempC >= 27
+                          ? 'text-amber-300'
+                          : simState.cabinTempC <= 15
+                          ? 'text-sky-300'
+                          : 'text-emerald-300'
+                      }
+                    >
+                      Cab {simState.cabinTempC.toFixed(1)}°C
+                    </span>{' '}
+                    · Cool {Math.round(simState.coolantTempC)}°C
+                  </span>
+                </button>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span
+                  className={`font-semibold whitespace-nowrap ${
+                    simState.batteryTooLow || simState.batteryVoltage < 10.9
+                      ? 'text-red-400'
+                      : simState.batteryVoltage < 11.8
+                      ? 'text-amber-300'
+                      : simState.batteryVoltage >= 13.5
+                      ? 'text-emerald-400'
+                      : 'text-slate-300'
+                  }`}
+                  title="12V Battery & Alternator Voltage"
+                >
+                  {simState.batteryVoltage.toFixed(1)}V
+                </span>
+              </div>
+
+              <span
+                className={`hidden sm:inline font-medium truncate max-w-[210px] text-right ${
+                  simState.engineHealth === 'SEIZED' || simState.engineHealth === 'MONEY_SHIFTED'
+                    ? 'text-red-400'
+                    : (!settings.removeSpeedLimiter || (specs.hasTransferCase && simState.transferCaseMode === '4L')) &&
+                      simState.speedKmh >= (specs.hasTransferCase && simState.transferCaseMode === '4L' ? Math.min(specs.topSpeedKmh, 68) : specs.topSpeedKmh) - 0.5
+                    ? 'text-amber-300'
+                    : settings.removeSpeedLimiter && simState.speedKmh > specs.topSpeedKmh
+                    ? 'text-red-300'
+                    : simState.isCreeping
+                    ? 'text-emerald-400'
+                    : 'text-slate-300'
+                }`}
+              >
+                {specs.hasTransferCase && simState.transferCaseMode === '4L' && simState.speedKmh >= Math.min(specs.topSpeedKmh, 68) - 0.5
+                  ? settings.speedUnit === 'MPH'
+                    ? '42 mph 4L Cap'
+                    : '68 km/h 4L Cap'
+                  : !settings.removeSpeedLimiter && simState.speedKmh >= specs.topSpeedKmh - 0.5
+                  ? settings.speedUnit === 'MPH'
+                    ? `${Math.round(specs.topSpeedKmh * 0.621371)} mph Limiter`
+                    : `${specs.topSpeedKmh} km/h Limiter`
+                  : settings.removeSpeedLimiter && simState.speedKmh > specs.topSpeedKmh
+                  ? settings.speedUnit === 'MPH'
+                    ? `Delimited · ${Math.round(simState.speedKmh * 0.621371)} mph`
+                    : `Delimited · ${Math.round(simState.speedKmh)} km/h`
+                  : drivetrainStatusText}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={handleToggleOdoMode}
+                  className="min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border border-white/[0.08] tex-abs-switch text-[10px] sm:text-xs font-mono-tabular text-slate-200 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                  title="Tap to cycle ODO / Trip A / Trip B"
+                >
+                  {simState.odoMode === 'ODO'
+                    ? `ODO ${Math.floor(simState.odometerKm).toLocaleString()}`
+                    : simState.odoMode === 'TRIP A'
+                    ? `A ${simState.tripAKm.toFixed(1)}`
+                    : `B ${simState.tripBKm.toFixed(1)}`}
+                </button>
+                {simState.odoMode !== 'ODO' && (
+                  <button
+                    type="button"
+                    onClick={() => handleResetTrip()}
+                    aria-label={`Reset ${simState.odoMode}`}
+                    title={`Reset ${simState.odoMode} to 0.0 km`}
+                    className="min-h-[24px] min-w-[24px] sm:min-h-[30px] sm:min-w-[30px] flex items-center justify-center rounded-md sm:rounded-lg border border-amber-400/35 tex-abs-switch text-amber-300 hover:text-amber-200 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  applyStateUpdate((s) => ({ ...s, seatbeltFastened: !s.seatbeltFastened }))
+                }
+                className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[10px] sm:text-xs font-mono-tabular transition-colors cursor-pointer whitespace-nowrap ${
+                  simState.seatbeltAlarmActive
+                    ? 'bg-red-500/20 border-red-400/50 text-red-300 font-semibold'
+                    : simState.seatbeltFastened
+                    ? 'tex-abs-switch border-emerald-500/35 text-emerald-300'
+                    : 'tex-abs-switch border-white/[0.08] text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {simState.seatbeltFastened ? 'Belt On' : 'Belt Off'}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleZeroToHundred}
+                className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[10px] sm:text-xs font-mono-tabular font-semibold flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+                  simState.zeroToHundredMode === 'RUNNING'
+                    ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
+                    : simState.zeroToHundredMode === 'ARMED'
+                    ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                    : simState.zeroToHundredMode === 'FINISHED'
+                    ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                    : 'tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white'
+                }`}
+                title="Tap to arm or reset 0–100 km/h stopwatch"
+              >
+                <Timer className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                {simState.zeroToHundredMode === 'IDLE' && <span>0–100</span>}
+                {simState.zeroToHundredMode === 'ARMED' && (
+                  <span>
+                    {simState.zeroToHundredReady ? 'Ready' : 'Stop'}
+                  </span>
+                )}
+                {simState.zeroToHundredMode === 'RUNNING' && (
+                  <span>{simState.zeroToHundredTime.toFixed(2)}s</span>
+                )}
+                {simState.zeroToHundredMode === 'FINISHED' && (
+                  <span>
+                    {simState.zeroToHundredTime.toFixed(2)}s
+                    {simState.zeroToHundredBest !== null &&
+                    simState.zeroToHundredBest < simState.zeroToHundredTime - 0.005
+                      ? ` · B:${simState.zeroToHundredBest.toFixed(2)}s`
+                      : ''}
+                  </span>
+                )}
+              </button>
+
+              {simState.batteryTooLow && simState.jumpStartTimer <= 0 && (
+                <button
+                  type="button"
+                  onClick={handleJumpStart}
+                  className="min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg bg-amber-500/25 border border-amber-400/60 text-amber-200 text-[10px] sm:text-xs font-semibold hover:bg-amber-500/35 transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-300" />
+                  <span>Jump Start</span>
+                </button>
+              )}
+
+              {(simState.engineHealth === 'SEIZED' ||
+                simState.engineHealth === 'MONEY_SHIFTED') && (
+                <button
+                  type="button"
+                  onClick={handleRebuildEngine}
+                  className="min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg bg-red-500/20 border border-red-400/50 text-red-200 text-[10px] sm:text-[11px] font-medium hover:bg-red-500/30 transition-colors flex items-center gap-1 cursor-pointer"
+                >
+                  <Wrench className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                  <span>Rebuild</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Dedicated Right-Side A/C Sidebar Button on Mobile / Phone Landscape: zero overlap */}
+          <button
+            type="button"
+            onClick={() => {
+              ensureAudio();
+              setAcSidebarOpen(true);
+            }}
+            aria-label="Open A/C & Climate Sidebar"
+            className={`${
+              isPhoneLandscape ? '' : 'md:hidden'
+            } shrink-0 min-w-[44px] px-1.5 py-1 rounded-lg border flex flex-col items-center justify-center gap-0.5 font-mono-tabular cursor-pointer active:scale-95 transition-all ${
+              simState.acCompressorEngaged
+                ? 'bg-[#0b1915] border-emerald-400/55 text-emerald-200'
+                : simState.heaterStatus === 'HEATING' || simState.heaterStatus === 'WARMING'
+                ? 'bg-[#1c120b] border-orange-400/55 text-orange-200'
+                : 'tex-console-panel border-white/[0.15] text-slate-100'
+            }`}
+          >
+            <span className="text-[9px] text-sky-300 leading-none font-bold">‹</span>
+            <span className="text-[10px] font-bold leading-none">A/C</span>
+            <span className="text-[8.5px] font-semibold opacity-85 leading-none">
+              {simState.acFanSpeed > 0 && (simState.ignition === 'ON' || simState.ignition === 'START')
+                ? simState.acSetTempC <= 16.2
+                  ? 'COLD'
+                  : simState.acSetTempC >= 31.8
+                  ? 'HOT'
+                  : `${Math.round(simState.acSetTempC)}°`
+                : 'OFF'}
+            </span>
+          </button>
+        </div>
+
+        {/* CHASSIS, 4x4, DIFF LOCK, TERRAIN (DRY/WET/SNOW) & FEATURE CONSOLE */}
+        <div className="w-full max-w-[1040px] mx-auto rounded-lg sm:rounded-xl tex-console-panel border border-white/[0.08] p-1.5 sm:p-2 flex flex-col gap-1 sm:gap-1.5 text-[9.5px] sm:text-xs font-mono-tabular shrink-0">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="text-slate-300 font-semibold whitespace-nowrap truncate">
+              {fullSpec.hasTransferCase
+                ? simState.transferCaseMode === '2H'
+                  ? '2WD (2H)'
+                  : `4WD (${simState.transferCaseMode})`
+                : fullSpec.driveLayout}{' '}
+              · {fullSpec.tireSizeLabel} · {fullSpec.diffTypeLabel}
+            </span>
+            <span
+              className={`font-semibold whitespace-nowrap shrink-0 text-[9.5px] sm:text-xs ${
+                simState.absActive ? 'text-amber-300' : 'text-slate-400'
+              }`}
+            >
+              {simState.absActive ? 'ABS PULSING' : 'ABS Ready'}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+            <div
+              className="flex items-center rounded-md sm:rounded-lg bg-black/45 border border-white/[0.08] p-0.5 gap-0.5 shrink-0"
+              role="group"
+              aria-label="Road surface traction"
+            >
+              {(['DRY', 'WET', 'SNOW'] as const).map((surf) => {
+                const active = settings.roadSurface === surf;
+                const label = surf === 'DRY' ? 'Dry' : surf === 'WET' ? 'Wet' : 'Snow';
+                return (
+                  <button
+                    key={surf}
+                    type="button"
+                    onClick={() => handleRoadSurfaceChange(surf)}
+                    className={`min-h-[22px] sm:min-h-[28px] px-1.5 sm:px-2.5 rounded text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? surf === 'SNOW'
+                          ? 'bg-sky-400/25 text-sky-100 border border-sky-300/45'
+                          : surf === 'WET'
+                          ? 'bg-cyan-500/25 text-cyan-100 border border-cyan-400/45'
+                          : 'bg-slate-200/20 text-white border border-white/25'
+                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {simState.transmissionType !== 'CVT' && (
+              <div
+                className="flex items-center rounded-md sm:rounded-lg bg-black/45 border border-white/[0.08] p-0.5 gap-0.5 shrink-0"
+                role="group"
+                aria-label="Shift control mode"
+                title="Switch shifter style (Simple H-Gate / Clutch Pedal / + − Paddles)"
+              >
+                {(isManual
+                  ? ([
+                      { id: 'H_GATE', label: 'H-Gate' },
+                      { id: 'CLUTCH', label: 'Clutch' },
+                      { id: 'PADDLES', label: '+/−' },
+                    ] as { id: ManualControlMode; label: string }[])
+                  : ([
+                      { id: 'H_GATE', label: 'Auto' },
+                      { id: 'PADDLES', label: '+/−' },
+                    ] as { id: ManualControlMode; label: string }[])
+                ).map((mode) => {
+                  const active =
+                    mode.id === 'PADDLES'
+                      ? settings.manualControlMode === 'PADDLES'
+                      : mode.id === 'CLUTCH'
+                      ? settings.manualControlMode === 'CLUTCH'
+                      : settings.manualControlMode !== 'PADDLES' &&
+                        settings.manualControlMode !== 'CLUTCH';
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => handleUpdateSettings({ manualControlMode: mode.id })}
+                      className={`min-h-[22px] sm:min-h-[28px] px-1.5 sm:px-2.5 rounded text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? mode.id === 'CLUTCH'
+                            ? 'bg-amber-500/25 text-amber-200 border border-amber-400/55'
+                            : 'bg-sky-500/25 text-sky-100 border border-sky-400/55'
+                          : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {fullSpec.hasTransferCase && (
+              <div
+                className="flex items-center rounded-md sm:rounded-lg bg-black/45 border border-white/[0.08] p-0.5 gap-0.5 shrink-0"
+                role="group"
+                aria-label="4x4 transfer case"
+                title="4x4 Transfer Case: 2H RWD, 4H 4x4 High, 4L 2.72:1 Low Range"
+              >
+                {(['2H', '4H', '4L'] as const).map((mode) => {
+                  const active = simState.transferCaseMode === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => handleSetTransferCaseMode(mode)}
+                      className={`min-h-[22px] sm:min-h-[28px] px-1.5 sm:px-2 rounded text-[9.5px] sm:text-[10.5px] font-bold transition-colors cursor-pointer ${
+                        active
+                          ? mode === '4L'
+                            ? 'bg-amber-500/30 text-amber-200 border border-amber-400/60'
+                            : mode === '4H'
+                            ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/60'
+                            : 'bg-slate-200/20 text-white border border-white/25'
+                          : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {fullSpec.hasDiffLock && (
+              <button
+                type="button"
+                onClick={handleToggleDiffLock}
+                title={fullSpec.diffLockDesc}
+                className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  simState.diffLocked
+                    ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
+                    : 'tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white'
+                }`}
+              >
+                {fullSpec.diffLockLabel || 'DIFF LOCK'}
+                {simState.diffLocked ? ' ON' : ''}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleToggleBrandMode}
+              title={fullSpec.brandFeatureDesc}
+              className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                simState.brandModeActive
+                  ? fullSpec.brandFeatureName === 'SNOW' ||
+                    fullSpec.brandFeatureName === 'WINTER' ||
+                    fullSpec.brandFeatureName === 'IC SPRAY'
+                    ? 'bg-sky-500/25 border-sky-400/60 text-sky-200'
+                    : 'bg-amber-500/25 border-amber-400/60 text-amber-200'
+                  : 'tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white'
+              }`}
+            >
+              {fullSpec.brandFeatureName}
+              {simState.brandModeActive ? ' ON' : ''}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const nextVal = !settings.removeSpeedLimiter;
+                handleUpdateSettings({ removeSpeedLimiter: nextVal });
+                pushToast(
+                  nextVal
+                    ? `Speed Limiter Removed (${fullSpec.id} Delimited)`
+                    : `Factory ${specs.topSpeedKmh} km/h Limiter Restored`,
+                  nextVal ? 'warn' : 'info'
+                );
+              }}
+              title="Toggle ECU Speed Limiter Removal (lets car & needle surpass dial digits)"
+              className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                settings.removeSpeedLimiter
+                  ? 'bg-red-500/25 border-red-400/60 text-red-200'
+                  : 'tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white'
+              }`}
+            >
+              {settings.removeSpeedLimiter
+                ? 'No Limiter'
+                : settings.speedUnit === 'MPH'
+                ? `Lim ${Math.round(specs.topSpeedKmh * 0.621371)}`
+                : `Lim ${specs.topSpeedKmh}`}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTripSheetOpen(true)}
+              title="Open Odometer & Trip A/B Computer"
+              className="min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border tex-abs-switch border-white/[0.1] text-slate-200 hover:text-white text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1"
+            >
+              <Gauge className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-sky-400" />
+              <span>Trip</span>
+            </button>
+
+            {fullSpec.hasTcs && (
+              <button
+                type="button"
+                onClick={handleToggleTcs}
+                className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  simState.tcsActive
+                    ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
+                    : simState.tcsEnabled
+                    ? 'tex-abs-switch border-emerald-500/35 text-emerald-300 hover:text-emerald-200'
+                    : 'tex-abs-switch border-red-500/35 text-red-300/90 hover:text-red-200'
+                }`}
+                title="Toggle Traction Control"
+              >
+                {fullSpec.tcsName || 'TCS'} {simState.tcsEnabled ? 'ON' : 'OFF'}
+              </button>
+            )}
+
+            {fullSpec.hasEsp && (
+              <button
+                type="button"
+                onClick={handleToggleEsp}
+                className={`min-h-[24px] sm:min-h-[30px] px-1.5 sm:px-2.5 rounded-md sm:rounded-lg border text-[9.5px] sm:text-[10.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  simState.espActive
+                    ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
+                    : simState.espEnabled
+                    ? 'tex-abs-switch border-sky-500/35 text-sky-300 hover:text-sky-200'
+                    : 'tex-abs-switch border-red-500/35 text-red-300/90 hover:text-red-200'
+                }`}
+                title="Toggle Stability Control"
+              >
+                {fullSpec.espName || 'ESP'} {simState.espEnabled ? 'ON' : 'OFF'}
+              </button>
+            )}
+
+            {!fullSpec.hasTcs && !fullSpec.hasEsp && (
+              <span className="text-slate-500 whitespace-nowrap shrink-0 px-1">· ABS-Only</span>
+            )}
+          </div>
+        </div>
+        </div>
+
+        {/* ERGONOMIC ANDROID, PHONE LANDSCAPE & DESKTOP DRIVING DECK */}
+        <div
+          className={
+            isPhoneLandscape
+              ? 'col-span-6 h-full min-h-0 flex flex-col overflow-hidden'
+              : 'shrink-0'
+          }
+        >
+        <DrivingControls
+          isPhoneLandscape={isPhoneLandscape}
+          state={simState}
+          engineVariant={settings.engineVariant}
+          manualControlMode={settings.manualControlMode}
+          onInsertKey={handleInsertKey}
+          onRemoveKey={handleRemoveKey}
+          onSetIgnition={handleSetIgnition}
+          onCrankStart={handleCrankStart}
+          onCrankEnd={handleCrankEnd}
+          onSelectGear={handleSelectGear}
+          onPaddleShift={handlePaddleShift}
+          onThrottleChange={handleThrottleChange}
+          onBrakeChange={handleBrakeChange}
+          onClutchChange={handleClutchChange}
+          onToggleBrakeHold={handleToggleBrakeHold}
+          onToggleParkingBrake={handleToggleParkingBrake}
+          onToggleDoor={handleToggleDoor}
+          onSetHeadlightMode={handleSetHeadlightMode}
+          onToggleHighBeam={handleToggleHighBeam}
+          onToggleFogLights={handleToggleFogLights}
+          onToggleTurn={handleToggleTurn}
+          onToggleHazard={handleToggleHazard}
+          onJumpStart={handleJumpStart}
+        />
+        </div>
+
+        {/* COMPACT TIRE + EXHAUST + WINDOW PREVIEW STRIPS (Hidden in compact phone landscape so driving deck fits cleanly without scroll) */}
+        {!isPhoneLandscape && (
+          <div className="w-full max-w-[1040px] mx-auto grid grid-cols-3 gap-1 sm:gap-2.5 shrink-0">
+            <TirePreviewWidget
+              state={simState}
+              engineVariant={settings.engineVariant}
+              roadSurface={settings.roadSurface}
+            />
+            <ExhaustSmokeWidget
+              state={simState}
+              engineVariant={settings.engineVariant}
+              ambientTempC={settings.ambientTempC}
+            />
+            <WindowPreviewWidget
+              state={simState}
+              engineVariant={settings.engineVariant}
+              ambientTempC={settings.ambientTempC}
+              roadSurface={settings.roadSurface}
+              windowTarget={settings.windowCrack}
+              onSetWindowTarget={handleSetWindowTarget}
+              onStepWindow={handleStepWindow}
+            />
+          </div>
+        )}
+      </main>
+      )}
+
+      {/* SWIPEABLE RIGHT-EDGE A/C & CLIMATE CONTROL SIDEBAR */}
+      <ClimateSidebar
+        isOpen={acSidebarOpen}
+        onOpen={() => {
+          ensureAudio();
+          setAcSidebarOpen(true);
+        }}
+        onClose={() => setAcSidebarOpen(false)}
+        state={simState}
+        engineVariant={settings.engineVariant}
+        ambientTempC={settings.ambientTempC}
+        onToggleAc={handleToggleAc}
+        onToggleAuto={handleToggleAcAuto}
+        onStepTemp={handleStepAcTemp}
+        onSetTempExact={handleSetAcTempExact}
+        onStepFan={handleStepAcFan}
+        onSetFanExact={handleSetAcFanExact}
+        onCycleVentMode={handleCycleAcVentMode}
+        onSetFrontDefrost={handleSetFrontDefrost}
+        onToggleRearDefrost={handleToggleRearDefrost}
+        onToggleRecirc={handleToggleAcRecirc}
+        onSetRecircExact={handleSetAcRecircExact}
+        onToggleOutsideTemp={handleToggleAcOutsideTemp}
+        onTurnOff={handleTurnAcOff}
+        onMaxAc={handleMaxAc}
+      />
+
+      {/* SETTINGS DRAWER / MODAL */}
+      <SettingsSheet
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        settings={settings}
+        state={simState}
+        currentProfile={{ v: 1, settings, drive3d: drive3dPrefs }}
+        hasCustomDefault={hasCustomDefault}
+        onUpdateSettings={handleUpdateSettings}
+        onColdSoak={handleColdSoak}
+        onRefuel={handleRefuel}
+        onRebuildEngine={handleRebuildEngine}
+        onJumpStart={handleJumpStart}
+        onToggleDoor={handleToggleDoor}
+        onToggleSeatbelt={() =>
+          applyStateUpdate((s) => ({ ...s, seatbeltFastened: !s.seatbeltFastened }))
+        }
+        onPreviewBuzzer={handlePreviewBuzzer}
+        onSaveCurrentAsDefault={handleSaveCurrentAsDefault}
+        onRestoreCustomDefault={handleRestoreCustomDefault}
+        onResetFactoryDefaults={handleResetFactoryDefaults}
+        onImportSetup={handleImportSetup}
+      />
+
+      {/* ODOMETER & TRIP COMPUTER MODAL */}
+      <TripComputerSheet
+        isOpen={tripSheetOpen}
+        onClose={() => setTripSheetOpen(false)}
+        engineVariant={settings.engineVariant}
+        state={simState}
+        onSetOdoMode={handleSetOdoMode}
+        onResetTrip={handleResetTrip}
+        onResetService={handleResetService}
+        onResetFactoryOdo={handleResetFactoryOdo}
+      />
+    </div>
+  );
+}

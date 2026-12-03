@@ -1,0 +1,1207 @@
+import { getEngineSpecs } from './premioPhysics';
+import { getEngineSpec as getCatalogSpec } from './engineCatalog';
+import { queryTrackPose, getTrackStartPose } from './drive3dTrack';
+import {
+  Drive3DState,
+  TrafficVehicleState,
+  VehicleChassisProfile,
+} from '../types/drive3d';
+import {
+  EngineVariant,
+  SimulatorSettings,
+  SimulatorState,
+} from '../types/simulator';
+
+export const CHASSIS_PROFILES: Record<EngineVariant, VehicleChassisProfile> = {
+  '1ZZ-FE': {
+    variant: '1ZZ-FE',
+    isRhd: true,
+    wheelbaseM: 2.7,
+    trackWidthM: 1.49,
+    cgHeightM: 0.56,
+    frontWeightBias: 0.61,
+    frontRollStiffnessFrac: 0.56,
+    pitchStiffness: 0.036,
+    rollStiffness: 0.062,
+    maxSteerRad: 0.62,
+    bodyLengthM: 4.6,
+    bodyWidthM: 1.695,
+    bodyHeightM: 1.47,
+    wheelRadiusM: 0.315,
+    wheelWidthM: 0.2,
+    paintHex: 0xd8dce3, // Champagne Silver Metallic
+    accentHex: 0x94a3b8,
+    interiorTrimHex: 0x5c2a15, // Premio burled mahogany walnut
+    cabinTrimStyle: 'PREMIO_WALNUT',
+    isTruck: false,
+    isCoupe: false,
+    hasHoodScoop: false,
+    hasHoodVents: false,
+    hasRearWing: false,
+  },
+  '1ZZ-FE-4WD': {
+    variant: '1ZZ-FE-4WD',
+    isRhd: true,
+    wheelbaseM: 2.7,
+    trackWidthM: 1.49,
+    cgHeightM: 0.58,
+    frontWeightBias: 0.57,
+    frontRollStiffnessFrac: 0.54,
+    pitchStiffness: 0.037,
+    rollStiffness: 0.064,
+    maxSteerRad: 0.61,
+    bodyLengthM: 4.6,
+    bodyWidthM: 1.695,
+    bodyHeightM: 1.485,
+    wheelRadiusM: 0.315,
+    wheelWidthM: 0.2,
+    paintHex: 0x1e3a5f, // Toyota Dark Blue Mica
+    accentHex: 0x94a3b8,
+    interiorTrimHex: 0x5c2a15,
+    cabinTrimStyle: 'PREMIO_WALNUT',
+    isTruck: false,
+    isCoupe: false,
+    hasHoodScoop: false,
+    hasHoodVents: false,
+    hasRearWing: false,
+  },
+  '1AZ-FSE': {
+    variant: '1AZ-FSE',
+    isRhd: true,
+    wheelbaseM: 2.7,
+    trackWidthM: 1.49,
+    cgHeightM: 0.56,
+    frontWeightBias: 0.62,
+    frontRollStiffnessFrac: 0.56,
+    pitchStiffness: 0.035,
+    rollStiffness: 0.06,
+    maxSteerRad: 0.62,
+    bodyLengthM: 4.6,
+    bodyWidthM: 1.695,
+    bodyHeightM: 1.47,
+    wheelRadiusM: 0.315,
+    wheelWidthM: 0.2,
+    paintHex: 0xf1f5f9, // Pearl White Crystal Shine
+    accentHex: 0xcbd5e1,
+    interiorTrimHex: 0x5c2a15,
+    cabinTrimStyle: 'PREMIO_WALNUT',
+    isTruck: false,
+    isCoupe: false,
+    hasHoodScoop: false,
+    hasHoodVents: false,
+    hasRearWing: false,
+  },
+  '1NZ-FE': {
+    variant: '1NZ-FE',
+    isRhd: true,
+    wheelbaseM: 2.7,
+    trackWidthM: 1.48,
+    cgHeightM: 0.56,
+    frontWeightBias: 0.6,
+    frontRollStiffnessFrac: 0.55,
+    pitchStiffness: 0.038,
+    rollStiffness: 0.064,
+    maxSteerRad: 0.63,
+    bodyLengthM: 4.6,
+    bodyWidthM: 1.695,
+    bodyHeightM: 1.47,
+    wheelRadiusM: 0.308,
+    wheelWidthM: 0.19,
+    paintHex: 0x64748b, // Steel Gray Metallic
+    accentHex: 0x94a3b8,
+    interiorTrimHex: 0x5c2a15,
+    cabinTrimStyle: 'PREMIO_WALNUT',
+    isTruck: false,
+    isCoupe: false,
+    hasHoodScoop: false,
+    hasHoodVents: false,
+    hasRearWing: false,
+  },
+  'B16B-VTEC': {
+    variant: 'B16B-VTEC',
+    isRhd: true,
+    wheelbaseM: 2.62,
+    trackWidthM: 1.48,
+    cgHeightM: 0.49,
+    frontWeightBias: 0.61,
+    frontRollStiffnessFrac: 0.52,
+    pitchStiffness: 0.025,
+    rollStiffness: 0.042,
+    maxSteerRad: 0.61,
+    bodyLengthM: 4.18,
+    bodyWidthM: 1.695,
+    bodyHeightM: 1.36,
+    wheelRadiusM: 0.298,
+    wheelWidthM: 0.205,
+    paintHex: 0xf4f1e6, // Championship White
+    accentHex: 0xdc2626,
+    interiorTrimHex: 0xb91c1c,
+    cabinTrimStyle: 'TYPE_R_RED',
+    isTruck: false,
+    isCoupe: true,
+    hasHoodScoop: false,
+    hasHoodVents: false,
+    hasRearWing: true,
+  },
+  'F20C-VTEC': {
+    variant: 'F20C-VTEC',
+    isRhd: true,
+    wheelbaseM: 2.4,
+    trackWidthM: 1.51,
+    cgHeightM: 0.46,
+    frontWeightBias: 0.5,
+    frontRollStiffnessFrac: 0.53,
+    pitchStiffness: 0.024,
+    rollStiffness: 0.038,
+    maxSteerRad: 0.6,
+    bodyLengthM: 4.13,
+    bodyWidthM: 1.75,
+    bodyHeightM: 1.28,
+    wheelRadiusM: 0.315,
+    wheelWidthM: 0.225,
+    paintHex: 0xeab308, // Indy Yellow Pearl
+    accentHex: 0x111827,
+    interiorTrimHex: 0xef4444,
+    cabinTrimStyle: 'S2000_POD',
+    isTruck: false,
+    isCoupe: true,
+    hasHoodScoop: false,
+    hasHoodVents: false,
+    hasRearWing: false,
+  },
+  'COYOTE-V8': {
+    variant: 'COYOTE-V8',
+    isRhd: false,
+    wheelbaseM: 2.72,
+    trackWidthM: 1.62,
+    cgHeightM: 0.52,
+    frontWeightBias: 0.54,
+    frontRollStiffnessFrac: 0.54,
+    pitchStiffness: 0.029,
+    rollStiffness: 0.046,
+    maxSteerRad: 0.59,
+    bodyLengthM: 4.78,
+    bodyWidthM: 1.91,
+    bodyHeightM: 1.38,
+    wheelRadiusM: 0.35,
+    wheelWidthM: 0.255,
+    paintHex: 0x1d4ed8, // Kona / Velocity Blue
+    accentHex: 0xe2e8f0,
+    interiorTrimHex: 0x64748b,
+    cabinTrimStyle: 'MUSTANG_SPORT',
+    isTruck: false,
+    isCoupe: true,
+    hasHoodScoop: false,
+    hasHoodVents: true,
+    hasRearWing: true,
+  },
+  'M156-V8': {
+    variant: 'M156-V8',
+    isRhd: false,
+    wheelbaseM: 2.76,
+    trackWidthM: 1.57,
+    cgHeightM: 0.51,
+    frontWeightBias: 0.54,
+    frontRollStiffnessFrac: 0.54,
+    pitchStiffness: 0.028,
+    rollStiffness: 0.044,
+    maxSteerRad: 0.59,
+    bodyLengthM: 4.71,
+    bodyWidthM: 1.795,
+    bodyHeightM: 1.43,
+    wheelRadiusM: 0.32,
+    wheelWidthM: 0.255,
+    paintHex: 0x334155, // Tenorite / Obsidian Graphite
+    accentHex: 0x94a3b8,
+    interiorTrimHex: 0x1e293b,
+    cabinTrimStyle: 'AMG_CARBON',
+    isTruck: false,
+    isCoupe: false,
+    hasHoodScoop: false,
+    hasHoodVents: true,
+    hasRearWing: false,
+  },
+  'POWERSTROKE-V8': {
+    variant: 'POWERSTROKE-V8',
+    isRhd: false,
+    wheelbaseM: 3.6,
+    trackWidthM: 1.74,
+    cgHeightM: 0.86,
+    frontWeightBias: 0.58,
+    frontRollStiffnessFrac: 0.56,
+    pitchStiffness: 0.044,
+    rollStiffness: 0.075,
+    maxSteerRad: 0.57,
+    bodyLengthM: 5.85,
+    bodyWidthM: 2.03,
+    bodyHeightM: 1.98,
+    wheelRadiusM: 0.42,
+    wheelWidthM: 0.275,
+    paintHex: 0x7f1d1d, // Rapid Red / Ruby Truck Metallic
+    accentHex: 0xd1d5db,
+    interiorTrimHex: 0x78350f,
+    cabinTrimStyle: 'TRUCK_HEAVY',
+    isTruck: true,
+    isCoupe: false,
+    hasHoodScoop: false,
+    hasHoodVents: false,
+    hasRearWing: false,
+  },
+  '2.0-TDI': {
+    variant: '2.0-TDI',
+    isRhd: false,
+    wheelbaseM: 2.58,
+    trackWidthM: 1.53,
+    cgHeightM: 0.55,
+    frontWeightBias: 0.61,
+    frontRollStiffnessFrac: 0.55,
+    pitchStiffness: 0.032,
+    rollStiffness: 0.055,
+    maxSteerRad: 0.61,
+    bodyLengthM: 4.21,
+    bodyWidthM: 1.76,
+    bodyHeightM: 1.48,
+    wheelRadiusM: 0.316,
+    wheelWidthM: 0.225,
+    paintHex: 0x475569, // United Grey Metallic
+    accentHex: 0x3b82f6,
+    interiorTrimHex: 0x334155,
+    cabinTrimStyle: 'VW_EURO',
+    isTruck: false,
+    isCoupe: false,
+    hasHoodScoop: false,
+    hasHoodVents: false,
+    hasRearWing: false,
+  },
+  'VR38-V6TT': {
+    variant: 'VR38-V6TT',
+    isRhd: true,
+    wheelbaseM: 2.78,
+    trackWidthM: 1.6,
+    cgHeightM: 0.47,
+    frontWeightBias: 0.54,
+    frontRollStiffnessFrac: 0.54,
+    pitchStiffness: 0.021,
+    rollStiffness: 0.034,
+    maxSteerRad: 0.58,
+    bodyLengthM: 4.67,
+    bodyWidthM: 1.895,
+    bodyHeightM: 1.37,
+    wheelRadiusM: 0.353,
+    wheelWidthM: 0.285,
+    paintHex: 0x9ca3af, // Gun Metallic / Titanium
+    accentHex: 0xef4444,
+    interiorTrimHex: 0x18181b,
+    cabinTrimStyle: 'GTR_ALCANTARA',
+    isTruck: false,
+    isCoupe: true,
+    hasHoodScoop: false,
+    hasHoodVents: true,
+    hasRearWing: true,
+  },
+  '2JZ-GTE': {
+    variant: '2JZ-GTE',
+    isRhd: true,
+    wheelbaseM: 2.55,
+    trackWidthM: 1.52,
+    cgHeightM: 0.48,
+    frontWeightBias: 0.53,
+    frontRollStiffnessFrac: 0.53,
+    pitchStiffness: 0.026,
+    rollStiffness: 0.043,
+    maxSteerRad: 0.62,
+    bodyLengthM: 4.51,
+    bodyWidthM: 1.81,
+    bodyHeightM: 1.27,
+    wheelRadiusM: 0.318,
+    wheelWidthM: 0.255,
+    paintHex: 0xdc2626, // Renaissance Red
+    accentHex: 0x18181b,
+    interiorTrimHex: 0x27272a,
+    cabinTrimStyle: 'SUPRA_COCKPIT',
+    isTruck: false,
+    isCoupe: true,
+    hasHoodScoop: false,
+    hasHoodVents: true,
+    hasRearWing: true,
+  },
+  'S54-I6': {
+    variant: 'S54-I6',
+    isRhd: false,
+    wheelbaseM: 2.73,
+    trackWidthM: 1.52,
+    cgHeightM: 0.49,
+    frontWeightBias: 0.51,
+    frontRollStiffnessFrac: 0.52,
+    pitchStiffness: 0.025,
+    rollStiffness: 0.041,
+    maxSteerRad: 0.61,
+    bodyLengthM: 4.49,
+    bodyWidthM: 1.78,
+    bodyHeightM: 1.37,
+    wheelRadiusM: 0.33,
+    wheelWidthM: 0.255,
+    paintHex: 0x0284c7, // Laguna Seca Blue
+    accentHex: 0x1e293b,
+    interiorTrimHex: 0x1e293b,
+    cabinTrimStyle: 'BMW_M_TECH',
+    isTruck: false,
+    isCoupe: true,
+    hasHoodScoop: false,
+    hasHoodVents: true,
+    hasRearWing: false,
+  },
+  'EJ257-BOXER': {
+    variant: 'EJ257-BOXER',
+    isRhd: true,
+    wheelbaseM: 2.54,
+    trackWidthM: 1.5,
+    cgHeightM: 0.5,
+    frontWeightBias: 0.58,
+    frontRollStiffnessFrac: 0.54,
+    pitchStiffness: 0.029,
+    rollStiffness: 0.047,
+    maxSteerRad: 0.61,
+    bodyLengthM: 4.46,
+    bodyWidthM: 1.74,
+    bodyHeightM: 1.44,
+    wheelRadiusM: 0.317,
+    wheelWidthM: 0.225,
+    paintHex: 0x1d4ed8, // WR Blue Pearl
+    accentHex: 0xfacc15, // Gold STI rims accent
+    interiorTrimHex: 0x1f2937,
+    cabinTrimStyle: 'STI_RALLY',
+    isTruck: false,
+    isCoupe: false,
+    hasHoodScoop: true,
+    hasHoodVents: false,
+    hasRearWing: true,
+  },
+  '13B-ROTARY': {
+    variant: '13B-ROTARY',
+    isRhd: true,
+    wheelbaseM: 2.43,
+    trackWidthM: 1.46,
+    cgHeightM: 0.45,
+    frontWeightBias: 0.5,
+    frontRollStiffnessFrac: 0.52,
+    pitchStiffness: 0.023,
+    rollStiffness: 0.039,
+    maxSteerRad: 0.63,
+    bodyLengthM: 4.28,
+    bodyWidthM: 1.76,
+    bodyHeightM: 1.23,
+    wheelRadiusM: 0.318,
+    wheelWidthM: 0.225,
+    paintHex: 0xf59e0b, // Competition Yellow Mica
+    accentHex: 0x111827,
+    interiorTrimHex: 0x262626,
+    cabinTrimStyle: 'RX7_JDM',
+    isTruck: false,
+    isCoupe: true,
+    hasHoodScoop: false,
+    hasHoodVents: false,
+    hasRearWing: true,
+  },
+};
+
+export function getChassisProfile(variant: EngineVariant): VehicleChassisProfile {
+  return CHASSIS_PROFILES[variant] || CHASSIS_PROFILES['1ZZ-FE'];
+}
+
+export function createInitialDrive3DState(variant: EngineVariant = '1ZZ-FE'): Drive3DState {
+  const start = getTrackStartPose();
+  const profile = getChassisProfile(variant);
+  const spec = getCatalogSpec(variant);
+  const totalWeightN = spec.vehicleMassKg * 9.81;
+  const wf = totalWeightN * profile.frontWeightBias;
+  const wr = totalWeightN * (1 - profile.frontWeightBias);
+
+  return {
+    x: start.x + 2.8,
+    y: start.y,
+    z: start.z,
+    yaw: start.yaw,
+    yawRate: 0,
+    vx: 0,
+    vz: 0,
+    worldSpeedKmh: 0,
+    longitudinalG: 0,
+    lateralG: 0,
+    frontLoadFrac: profile.frontWeightBias,
+    leftLoadFrac: 0.5,
+    wheelLoadsN: [wf * 0.5, wf * 0.5, wr * 0.5, wr * 0.5],
+    wheelSlipAngles: [0, 0, 0, 0],
+    wheelCompressionM: [0, 0, 0, 0],
+    pitchRad: 0,
+    rollRad: 0,
+    heaveM: 0,
+    steerInput: 0,
+    steerAngleRad: 0,
+    steeringWheelRad: 0,
+    wheelSpinRad: 0,
+    driftAngleDeg: 0,
+    tireSquealLevel: 0,
+    frontUndersteerRatio: 0,
+    rearOversteerRatio: 0,
+    nearestTrackIdx: start.idx,
+    onSurface: 'ASPHALT',
+    distanceDrivenM: 0,
+    lapCount: 0,
+    currentLapTimeSec: 0,
+    lastLapTimeSec: null,
+    bestLapTimeSec: null,
+    wallImpactShock: 0,
+    trafficImpactShock: 0,
+  };
+}
+
+function getTorqueAtRpm(rpm: number, variant: EngineVariant, boostPsi: number): number {
+  const spec = getCatalogSpec(variant);
+  const pts = spec.torqueCurveBase;
+  let base = pts[pts.length - 1][1];
+  if (rpm <= pts[0][0]) {
+    base = pts[0][1];
+  } else {
+    for (let i = 1; i < pts.length; i++) {
+      if (rpm <= pts[i][0]) {
+        const [r0, t0] = pts[i - 1];
+        const [r1, t1] = pts[i];
+        base = t0 + ((t1 - t0) * (rpm - r0)) / (r1 - r0);
+        break;
+      }
+    }
+  }
+  if (spec.hasTurbo && spec.maxBoostPsi > 0 && spec.boostTorqueGainAtMax > 0) {
+    return base * (1 + (Math.max(0, boostPsi) / spec.maxBoostPsi) * spec.boostTorqueGainAtMax);
+  }
+  return base;
+}
+
+/**
+ * 120Hz substepped 4-wheel Pacejka-style vehicle dynamics with real longitudinal/lateral
+ * weight transfer, body roll/pitch/heave, ABS/TCS/ESP intervention, AWD/4WD/LSD grip,
+ * off-road resistance, and guardrail collision physics.
+ */
+export function stepDrive3DPhysics(
+  prev3d: Drive3DState,
+  sim: SimulatorState,
+  settings: SimulatorSettings,
+  steerInputRaw: number,
+  dtSec: number,
+  trafficVehicles?: TrafficVehicleState[]
+): {
+  drive3d: Drive3DState;
+  speedKmhOverride: number;
+  drivenWheelSpeedOverride: number;
+  wheelSlipOverride: number;
+  absActive: boolean;
+  tcsActive: boolean;
+  espActive: boolean;
+  brakeLockRatio: number;
+  tireSmokeAmount: number;
+  wallCrashShock: number;
+  trafficCrashShock: number;
+} {
+  const specs = getEngineSpecs(settings.engineVariant, settings.transmissionOverride);
+  const fullSpec = getCatalogSpec(settings.engineVariant);
+  const chassis = getChassisProfile(settings.engineVariant);
+
+  const clampedDt = Math.min(0.05, Math.max(0.001, dtSec));
+  const substeps = 6;
+  const subDt = clampedDt / substeps;
+
+  let x = prev3d.x;
+  let y = prev3d.y;
+  let z = prev3d.z;
+  let yaw = prev3d.yaw;
+  let yawRate = prev3d.yawRate;
+  let vx = prev3d.vx;
+  let vz = prev3d.vz;
+  let steerAngleRad = prev3d.steerAngleRad;
+  let wheelSpinRad = prev3d.wheelSpinRad;
+  let pitchRad = prev3d.pitchRad;
+  let rollRad = prev3d.rollRad;
+  let heaveM = prev3d.heaveM;
+  let nearestIdx = prev3d.nearestTrackIdx;
+  let distDriven = prev3d.distanceDrivenM;
+  let lapCount = prev3d.lapCount;
+  let curLapSec = prev3d.currentLapTimeSec;
+  let lastLapSec = prev3d.lastLapTimeSec;
+  let bestLapSec = prev3d.bestLapTimeSec;
+  let longG = prev3d.longitudinalG;
+  let latG = prev3d.lateralG;
+
+  const isManual = specs.transmissionType === '5MT' || specs.transmissionType === '6MT';
+  const isCvt = specs.transmissionType === 'CVT';
+  const isDsg = specs.transmissionType === 'DSG6';
+  const isClutchManual = isManual && settings.manualControlMode === 'CLUTCH';
+  const clutchCoupling = isClutchManual
+    ? Math.max(0, Math.min(1, 1 - (sim.clutch - 0.18) / 0.58))
+    : 1;
+  const transferRangeMult = fullSpec.hasTransferCase && sim.transferCaseMode === '4L' ? 2.72 : 1.0;
+
+  // Compute longitudinal wheel drive force & brake force from live drivetrain state
+  const activeRatio = isCvt
+    ? sim.actualGear === -1
+      ? 1.668
+      : sim.actualGear === 0
+      ? 0
+      : sim.cvtRatio
+    : specs.gearRatios[sim.actualGear] || 0;
+
+  const isReverse = sim.actualGear === -1;
+  const isInGear = sim.actualGear !== 0 && sim.isRunning && sim.engineHealth !== 'SEIZED';
+  const wheelRadiusM = specs.tireCircumferenceM / (Math.PI * 2);
+  const massKg = specs.vehicleMassKg;
+  const weightN = massKg * 9.81;
+
+  // Base drivetrain torque -> longitudinal force at tires
+  let requestedDriveForceN = 0;
+  let engineBrakeForceN = 0;
+
+  const is4LLowRange = fullSpec.hasTransferCase && sim.transferCaseMode === '4L';
+  const topSpeedKmh = is4LLowRange
+    ? Math.min(specs.topSpeedKmh, 68)
+    : settings.removeSpeedLimiter
+    ? 420
+    : specs.topSpeedKmh;
+
+  if (isInGear) {
+    const absSpeedKmh = Math.abs(vx) * 3.6;
+    const limitedThrottle =
+      !is4LLowRange && settings.removeSpeedLimiter
+        ? sim.throttle
+        : absSpeedKmh >= topSpeedKmh - 0.5
+        ? 0
+        : absSpeedKmh > topSpeedKmh - 2.0
+        ? sim.throttle * Math.max(0, (topSpeedKmh - absSpeedKmh) / 2.0)
+        : sim.throttle;
+
+    const icSprayMult = fullSpec.id === 'EJ257-BOXER' && sim.brandModeActive ? 1.06 : 1.0;
+    const wotNm = Math.max(
+      40,
+      getTorqueAtRpm(sim.rpm, settings.engineVariant, sim.turboBoostPsi) * icSprayMult - sim.acLoadNm
+    );
+    const tcMult = isManual ? 1.0 : isDsg ? 1.08 : 1.0 + 1.02 * sim.torqueConverterSlip;
+    const drivetrainEff = isManual ? 0.91 : isDsg ? 0.9 : isCvt ? 0.85 : 0.88;
+    const healthPenalty = sim.engineHealth === 'MONEY_SHIFTED' ? 0.45 : sim.engineHealth === 'OVERHEATED' ? 0.72 : 1.0;
+    const shiftTrim = sim.shiftBlendProgress < 0.95 ? (isManual ? 0.3 : 0.76) : 1.0;
+
+    // Creep torque for automatics (strictly off when brake/brakeHold/parkingBrake engaged)
+    const creepCapMs = isReverse ? 2.0 : 2.5;
+    const fwdSpeed = isReverse ? -vx : vx;
+    const creepNm =
+      !isManual &&
+      sim.throttle < 0.02 &&
+      fwdSpeed < creepCapMs &&
+      sim.brake < 0.05 &&
+      !sim.brakeHold &&
+      !sim.parkingBrake
+        ? (fullSpec.isV8 ? 78 : 44) * Math.max(0, 1 - fwdSpeed / (creepCapMs + 0.3))
+        : 0;
+
+    const thrFactor = Math.pow(Math.max(0, limitedThrottle), isManual ? 0.82 : 0.68);
+    const revLimiterCut =
+      sim.actualGear > 0 && sim.rpm >= specs.fuelCutRpm - 30
+        ? Math.max(0, (specs.fuelCutRpm + 20 - sim.rpm) / 70)
+        : 1;
+    const engNm = Math.max(creepNm, thrFactor * wotNm * healthPenalty * shiftTrim * revLimiterCut) * clutchCoupling;
+    const wheelTq = engNm * tcMult * Math.abs(activeRatio) * specs.finalDrive * transferRangeMult * drivetrainEff;
+    requestedDriveForceN = (isReverse ? -1 : 1) * (wheelTq / wheelRadiusM);
+
+    // Engine braking when off throttle
+    if (sim.throttle < 0.02 && Math.abs(vx) > 2.5) {
+      const dieselEb = fullSpec.id === 'POWERSTROKE-V8' && sim.brandModeActive ? 2.5 : 1.0;
+      const cvtEb = isCvt && sim.gearSelector === 'B' ? 2.1 : 1.0;
+      engineBrakeForceN =
+        clutchCoupling *
+        (95 + Math.max(0, sim.rpm - 900) * 0.16) *
+        (Math.abs(activeRatio) / 1.5) *
+        dieselEb *
+        cvtEb;
+    }
+  }
+
+  // Park pawl
+  const parkActive = sim.gearSelector === 'P';
+
+  // Surface base grip
+  const roadMuBase =
+    settings.roadSurface === 'SNOW' ? 0.40 : settings.roadSurface === 'WET' ? 0.78 : 1.24;
+  const tireWarmth =
+    sim.tireTempC < 12
+      ? 0.92 + Math.max(0, (sim.tireTempC + 20) / 32) * 0.08
+      : 1.0 + Math.min(0.06, ((sim.tireTempC - 12) / 70) * 0.06);
+
+  // Track query at start of frame
+  let trackRes = queryTrackPose(x, z, nearestIdx);
+  nearestIdx = trackRes.nearestIdx;
+
+  // Steering dynamics: calm center precision + balanced speed-sensitive steering rack
+  const clampedSteerInput = Math.max(-1, Math.min(1, steerInputRaw));
+  const progressiveInput =
+    Math.sign(clampedSteerInput) * Math.pow(Math.abs(clampedSteerInput), 1.12);
+  const speedRatio = Math.abs(vx) / 17.5;
+  const effectiveMaxSteer = Math.max(
+    0.12,
+    chassis.maxSteerRad / (1 + Math.pow(speedRatio, 1.28))
+  );
+  const targetSteerAngle = progressiveInput * effectiveMaxSteer;
+  const steerRate = Math.abs(clampedSteerInput) > 0.04 ? 12.5 : 14.5;
+  steerAngleRad += (targetSteerAngle - steerAngleRad) * Math.min(1, steerRate * clampedDt);
+
+  let absActive = false;
+  let tcsActive = false;
+  let espActive = false;
+  let brakeLockRatio = 0;
+  let tireSqueal = 0;
+  let frontUndersteer = 0;
+  let rearOversteer = 0;
+  let wallImpactShock = Math.max(0, prev3d.wallImpactShock * Math.exp(-8 * clampedDt));
+  let trafficImpactShock = Math.max(0, prev3d.trafficImpactShock * Math.exp(-8 * clampedDt));
+
+  let frontLoadFrac = prev3d.frontLoadFrac;
+  let leftLoadFrac = prev3d.leftLoadFrac;
+  let wheelLoadsN: [number, number, number, number] = [...prev3d.wheelLoadsN];
+  let wheelSlipAngles: [number, number, number, number] = [0, 0, 0, 0];
+  let wheelCompressionM: [number, number, number, number] = [0, 0, 0, 0];
+  let drivenSlipRatio = 0;
+
+  // Wheel corner coordinates (rightOffset rx, forwardOffset fy)
+  const lf = chassis.wheelbaseM * (1 - chassis.frontWeightBias);
+  const lr = chassis.wheelbaseM * chassis.frontWeightBias;
+  const halfT = chassis.trackWidthM * 0.5;
+  const corners: [number, number][] = [
+    [-halfT, lf], // 0: FL
+    [halfT, lf], // 1: FR
+    [-halfT, -lr], // 2: RL
+    [halfT, -lr], // 3: RR
+  ];
+
+  // Drive layout axle torque distribution
+  const is4x4On = fullSpec.hasTransferCase && sim.transferCaseMode !== '2H';
+  const isAwd = fullSpec.driveLayout === 'AWD' || is4x4On;
+  const isFwd = fullSpec.driveLayout === 'FWD' && !isAwd;
+  const frontDriveFrac = isAwd ? (sim.diffLocked ? 0.5 : 0.4) : isFwd ? 1.0 : 0.0;
+  const rearDriveFrac = 1 - frontDriveFrac;
+
+  const isLineLock =
+    fullSpec.id === 'COYOTE-V8' &&
+    sim.brandModeActive &&
+    sim.actualGear > 0 &&
+    Math.abs(vx) < 2.2 &&
+    sim.throttle > 0.22;
+
+  for (let step = 0; step < substeps; step++) {
+    trackRes = queryTrackPose(x, z, nearestIdx);
+    nearestIdx = trackRes.nearestIdx;
+
+    const surfaceGripMult = trackRes.offRoad ? 0.58 : trackRes.onCurb ? 0.92 : 1.0;
+    const diffGrip =
+      fullSpec.hasDiffLock && sim.diffLocked ? 1.15 : fullSpec.hasLsd ? 1.06 : 1.0;
+    const mu = fullSpec.tireCompoundMu * roadMuBase * tireWarmth * surfaceGripMult * diffGrip;
+
+    // 1. Dynamic 4-corner Weight Transfer from previous step's filtered acceleration
+    const axMs2 = longG * 9.81;
+    const azMs2 = latG * 9.81;
+    // Longitudinal transfer: +ax (accel) -> weight transfers REAR (front loses load)
+    const dWLong = (massKg * axMs2 * chassis.cgHeightM) / chassis.wheelbaseM;
+    const maxLongShift = weightN * 0.28;
+    const clampedLongShift = Math.max(-maxLongShift, Math.min(maxLongShift, dWLong));
+
+    const wfTotal = Math.max(weightN * 0.16, weightN * chassis.frontWeightBias - clampedLongShift);
+    const wrTotal = Math.max(weightN * 0.16, weightN - wfTotal);
+    frontLoadFrac = wfTotal / weightN;
+
+    // Lateral transfer: +az (rightward cornering force) throws weight onto OUTSIDE LEFT tires (FL/RL)
+    const dWLatTotal = (massKg * azMs2 * chassis.cgHeightM) / chassis.trackWidthM;
+    const dWLatFront = Math.max(
+      -wfTotal * 0.42,
+      Math.min(wfTotal * 0.42, dWLatTotal * chassis.frontRollStiffnessFrac)
+    );
+    const dWLatRear = Math.max(
+      -wrTotal * 0.42,
+      Math.min(wrTotal * 0.42, dWLatTotal * (1 - chassis.frontRollStiffnessFrac))
+    );
+
+    const wFL = Math.max(200, wfTotal * 0.5 + dWLatFront);
+    const wFR = Math.max(200, wfTotal * 0.5 - dWLatFront);
+    const wRL = Math.max(200, wrTotal * 0.5 + dWLatRear);
+    const wRR = Math.max(200, wrTotal * 0.5 - dWLatRear);
+    wheelLoadsN = [wFL, wFR, wRL, wRR];
+    leftLoadFrac = (wFL + wRL) / weightN;
+
+    // 2. Compute tire forces at all 4 corners
+    let sumFx = 0;
+    let sumFz = 0;
+    let sumYawTq = 0;
+    let maxCornerSqueal = 0;
+    let frontSlipSum = 0;
+    let rearSlipSum = 0;
+
+    // Braking request (includes service pedal, Brake Hold, and Park pawl)
+    const speedMag = Math.hypot(vx, vz);
+    const brakeInput = isLineLock ? 0.95 : sim.brakeHold ? Math.max(0.85, sim.brake) : sim.brake;
+    const isBrakeHeld =
+      parkActive || sim.parkingBrake || sim.brakeHold || brakeInput > 0.05;
+    const totalServiceBrakeN =
+      (parkActive && speedMag > 0.05 ? 12500 : 0) +
+      (speedMag > 0.03 ? brakeInput * fullSpec.maxBrakeN : 0);
+    const handbrakeRearN = sim.parkingBrake && speedMag > 0.04 ? 7200 : 0;
+
+    const absLimitN = weightN * mu * 0.95;
+    let effectiveServiceBrakeN = totalServiceBrakeN;
+    if (fullSpec.hasAbs && !isLineLock && totalServiceBrakeN > absLimitN * 0.88 && speedMag > 2.8) {
+      absActive = true;
+      effectiveServiceBrakeN = absLimitN * (0.86 + 0.13 * Math.sin(performance.now() * 0.088));
+      brakeLockRatio = Math.max(brakeLockRatio, 0.18);
+    }
+
+    // TCS check
+    const maxDrivenGrip =
+      (frontDriveFrac * (wFL + wFR) + rearDriveFrac * (wRL + wRR)) * mu;
+    let effectiveDriveForceN = requestedDriveForceN;
+    if (
+      fullSpec.hasTcs &&
+      sim.tcsEnabled &&
+      !isLineLock &&
+      Math.abs(requestedDriveForceN) > maxDrivenGrip * 1.02
+    ) {
+      tcsActive = true;
+      effectiveDriveForceN = Math.sign(requestedDriveForceN) * maxDrivenGrip * 0.96;
+    }
+
+    // ESP Yaw-Stability Intervention (ONLY arrests oversteer & lateral skid; never forces turn-in past grip)
+    let espYawTorque = 0;
+    let espLatDampN = 0;
+    if (fullSpec.hasEsp && sim.espEnabled && !isLineLock && !sim.parkingBrake && speedMag > 5.0) {
+      const bicycleYaw = (-vx * Math.tan(steerAngleRad)) / chassis.wheelbaseM;
+      const maxPhysYaw = (mu * 9.81 * 1.06) / Math.max(4.0, Math.abs(vx));
+      const safeIdealYaw = Math.max(-maxPhysYaw, Math.min(maxPhysYaw, bicycleYaw));
+      const slipDeg = Math.abs(Math.atan2(vz, Math.max(2, Math.abs(vx))) * (180 / Math.PI));
+      const isOversteering =
+        Math.abs(yawRate) > Math.abs(safeIdealYaw) * 1.08 + 0.05 ||
+        yawRate * safeIdealYaw < -0.05;
+
+      if (isOversteering || slipDeg > 7.5) {
+        espActive = true;
+        const overYawErr = yawRate - safeIdealYaw;
+        espYawTorque = -overYawErr * massKg * 1.45;
+        if (slipDeg > 7.5) {
+          espLatDampN = -vz * massKg * 2.2;
+        }
+        if (Math.abs(effectiveDriveForceN) > 1000) {
+          effectiveDriveForceN *= 0.72;
+        }
+      }
+    }
+
+    const fwdDirSign = vx >= 0 ? 1 : -1;
+
+    for (let i = 0; i < 4; i++) {
+      const isFront = i < 2;
+      const [rx, fy] = corners[i];
+      const normalLoadN = wheelLoadsN[i];
+
+      // Corner local velocities (F, R)
+      const vLong = vx + yawRate * rx;
+      const vLat = vz - yawRate * fy;
+
+      // Ackermann steer angle on front wheels
+      const delta = isFront ? steerAngleRad : 0;
+      const cosD = Math.cos(delta);
+      const sinD = Math.sin(delta);
+
+      // Velocity in wheel frame
+      const uLong = vLong * cosD + vLat * sinD;
+      const uLat = -vLong * sinD + vLat * cosD;
+
+      // Wheel longitudinal forces
+      const driveShare = isFront ? frontDriveFrac * 0.5 : rearDriveFrac * 0.5;
+      let fWheelLong = effectiveDriveForceN * driveShare;
+
+      // Engine braking acts on driven wheels
+      if (engineBrakeForceN > 0 && driveShare > 0) {
+        fWheelLong -= fwdDirSign * engineBrakeForceN * driveShare;
+      }
+
+      // Service brakes (65% front / 35% rear bias; line lock locks front only!)
+      const brakeShare = isLineLock ? (isFront ? 0.5 : 0) : isFront ? 0.325 : 0.175;
+      let wheelBrakeN = effectiveServiceBrakeN * brakeShare;
+      if (!isFront && handbrakeRearN > 0) {
+        wheelBrakeN += handbrakeRearN * 0.5;
+      }
+
+      if (Math.abs(uLong) > 0.08) {
+        fWheelLong -= Math.sign(uLong) * wheelBrakeN;
+      } else if (wheelBrakeN > 50 || parkActive) {
+        // Static hold brake against creep/slope
+        fWheelLong = -uLong * massKg * 12;
+      }
+
+      // Lateral slip angle & tire stiffness
+      // Rear handbrake drastically lowers lateral grip for handbrake turns / drift initiation!
+      const rearHandbrakeLocked = !isFront && sim.parkingBrake && speedMag > 2.2;
+      if (rearHandbrakeLocked) {
+        brakeLockRatio = Math.max(brakeLockRatio, 0.85);
+      }
+
+      const effMu = rearHandbrakeLocked ? mu * 0.24 : mu;
+      // Load sensitivity exponent (heavily loaded outer tire loses slight mu efficiency)
+      const loadRatio = normalLoadN / (weightN * 0.25);
+      const maxTireForceN = normalLoadN * effMu * Math.pow(Math.max(0.4, loadRatio), -0.07);
+
+      const slipAngleRad =
+        Math.abs(uLong) > 0.6 || Math.abs(uLat) > 0.3
+          ? Math.atan2(uLat, Math.max(1.2, Math.abs(uLong)))
+          : 0;
+      wheelSlipAngles[i] = slipAngleRad;
+
+      // Cornering stiffness proportional to normal load (crisp front turn-in, stiffer rear for planted stability)
+      const corneringStiffness = normalLoadN * (isFront ? 21.5 : 25.5);
+      const peakLateralN = Math.max(100, maxTireForceN);
+      const rawLatForce = -Math.tanh((corneringStiffness * slipAngleRad) / peakLateralN) * peakLateralN;
+
+      // Friction Circle (combined longitudinal + lateral saturation)
+      const fLongClamped = Math.max(-maxTireForceN * 1.05, Math.min(maxTireForceN * 1.05, fWheelLong));
+      const excessLongRatio =
+        Math.abs(fWheelLong) > maxTireForceN
+          ? Math.min(1, (Math.abs(fWheelLong) - maxTireForceN) / Math.max(1200, maxTireForceN))
+          : 0;
+      if (driveShare > 0 && excessLongRatio > 0.02) {
+        drivenSlipRatio = Math.max(drivenSlipRatio, excessLongRatio);
+      }
+
+      const longCouple = rearHandbrakeLocked ? 0.92 : 0.52;
+      const latCapacityN = Math.sqrt(
+        Math.max(0, maxTireForceN * maxTireForceN - fLongClamped * fLongClamped * longCouple)
+      );
+      const fWheelLat = Math.max(-latCapacityN, Math.min(latCapacityN, rawLatForce));
+
+      // Track tire slip / squeal
+      const absSlip = Math.abs(slipAngleRad);
+      const cornerSqueal = Math.max(
+        excessLongRatio,
+        absSlip > 0.11 && speedMag > 4 ? Math.min(1, (absSlip - 0.1) * 3.4) : 0
+      );
+      maxCornerSqueal = Math.max(maxCornerSqueal, cornerSqueal);
+      if (isFront) frontSlipSum += absSlip;
+      else rearSlipSum += absSlip;
+
+      // Project wheel forces back to chassis frame
+      const fChasLong = fWheelLong * cosD - fWheelLat * sinD; // allow raw drive spin feel on excessLong
+      const fChasLongLimited = fLongClamped * cosD - fWheelLat * sinD;
+      const fChasLat = fLongClamped * sinD + fWheelLat * cosD;
+
+      // Use limited longitudinal force for vehicle acceleration
+      sumFx += fChasLongLimited;
+      sumFz += fChasLat;
+      sumYawTq += -fChasLat * fy + fChasLongLimited * rx;
+      void fChasLong;
+    }
+
+    // 3. Aero, Rolling, Off-road Grass/Gravel & Hill Gravity forces
+    const aeroDragN = 0.5 * 1.225 * fullSpec.aeroCdA * vx * Math.abs(vx);
+    const rollingC = trackRes.offRoad ? 0.065 : trackRes.onCurb ? 0.022 : 0.013;
+    // Smooth viscous transition near zero velocity avoids sign-flip jitter when stopped
+    const rollingDragN =
+      Math.abs(vx) < 0.15
+        ? vx * ((weightN * rollingC) / 0.15)
+        : Math.sign(vx) * (weightN * rollingC + Math.abs(vx) * 6.5);
+    const slopeGravityN = -weightN * trackRes.slopeSin;
+
+    // Low-speed tire lateral scrub damping prevents unnatural sideways creep below 3 m/s
+    const lowSpeedLatDampN =
+      speedMag < 3.0 ? -vz * massKg * 4.2 * (1 - speedMag / 3.0) : 0;
+
+    const totalFx = sumFx - aeroDragN - rollingDragN + slopeGravityN;
+    const totalFz = sumFz + espLatDampN + lowSpeedLatDampN;
+
+    // Yaw moment of inertia ~ m * (L^2 + W^2) / 11 + balanced automotive yaw stability damping
+    const izz = massKg * (chassis.wheelbaseM * chassis.wheelbaseM + chassis.bodyWidthM * chassis.bodyWidthM) * 0.115;
+    const yawAeroDamp = -yawRate * (260 + speedMag * 32);
+    const totalYawTq = sumYawTq + espYawTorque + yawAeroDamp;
+
+    // 4. Integrate body velocities (with rotating-frame Coriolis coupling)
+    const axChassis = totalFx / massKg;
+    const azChassis = totalFz / massKg;
+
+    const dvx = axChassis - vz * yawRate;
+    const dvz = azChassis + vx * yawRate;
+    const dyawRate = totalYawTq / izz;
+
+    vx += dvx * subDt;
+    vz += dvz * subDt;
+    yawRate += dyawRate * subDt;
+
+    // Standstill static friction & brake/Park hold lock:
+    // - Braked / Brake Hold / Parking Brake / Park Pawl: dead-still even on hills unless drive overcomes hold
+    // - Neutral / Coasting without brake: dead-still on flat ground, realistic gravity hill-roll on inclines
+    const nextSpeedMag = Math.hypot(vx, vz);
+    const onSteepHill = Math.abs(trackRes.slopeSin) >= 0.014;
+    if (isBrakeHeld) {
+      const holdCapacityN =
+        parkActive || sim.parkingBrake || sim.brakeHold
+          ? weightN * 0.55
+          : Math.max(weightN * 0.12, brakeInput * fullSpec.maxBrakeN * 0.85);
+      if (
+        nextSpeedMag < 0.45 &&
+        Math.abs(requestedDriveForceN + slopeGravityN) < holdCapacityN
+      ) {
+        vx = 0;
+        vz = 0;
+        yawRate = 0;
+      }
+    } else if (
+      nextSpeedMag < 0.24 &&
+      Math.abs(requestedDriveForceN) < 120 &&
+      !onSteepHill
+    ) {
+      vx = 0;
+      vz = 0;
+      yawRate = 0;
+    }
+
+    // Speed limiter cap
+    const maxMs = topSpeedKmh / 3.6;
+    if (vx > maxMs) vx = maxMs;
+    if (vx < -16) vx = -16; // ~58 km/h max reverse
+
+    // Smooth G-force readout (for next step's weight transfer & suspension)
+    const rawLongG = axChassis / 9.81;
+    const rawLatG = azChassis / 9.81;
+    const gFilter = Math.min(1, 14 * subDt);
+    longG += (rawLongG - longG) * gFilter;
+    latG += (rawLatG - latG) * gFilter;
+
+    // 5. Update world position & heading
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const worldVx = vx * -sinY + vz * cosY;
+    const worldVz = vx * -cosY + vz * -sinY;
+
+    const prevX = x;
+    const prevZ = z;
+    x += worldVx * subDt;
+    z += worldVz * subDt;
+    yaw += yawRate * subDt;
+
+    const stepDist = Math.hypot(x - prevX, z - prevZ);
+    distDriven += stepDist;
+    wheelSpinRad += (vx * subDt) / Math.max(0.25, chassis.wheelRadiusM);
+
+    // 6. Guardrail barrier collision response
+    const postTrack = queryTrackPose(x, z, nearestIdx);
+    nearestIdx = postTrack.nearestIdx;
+    y = postTrack.groundY;
+
+    if (postTrack.barrierPenetrationM > 0) {
+      // Push car back inside barrier & reflect outward velocity component
+      x += postTrack.barrierNormalX * postTrack.barrierPenetrationM;
+      z += postTrack.barrierNormalZ * postTrack.barrierPenetrationM;
+
+      const vn = worldVx * postTrack.barrierNormalX + worldVz * postTrack.barrierNormalZ;
+      if (vn < 0) {
+        const impactStrength = Math.min(1, Math.abs(vn) / 14);
+        wallImpactShock = Math.max(wallImpactShock, impactStrength);
+        // Project bounce back into vehicle local velocities & scrub speed
+        const pushVx = -postTrack.barrierNormalX * vn * 1.32;
+        const pushVz = -postTrack.barrierNormalZ * vn * 1.32;
+        const nextWorldVx = (worldVx + pushVx) * 0.84;
+        const nextWorldVz = (worldVz + pushVz) * 0.84;
+
+        vx = nextWorldVx * -sinY + nextWorldVz * -cosY;
+        vz = nextWorldVx * cosY + nextWorldVz * -sinY;
+        yawRate *= 0.45;
+      }
+    }
+
+    // 6b. Traffic Vehicle Oriented Bounding Collision Response
+    if (trafficVehicles && trafficVehicles.length > 0) {
+      const pHalfW = chassis.bodyWidthM * 0.48;
+      const pHalfL = chassis.bodyLengthM * 0.48;
+      for (let ti = 0; ti < trafficVehicles.length; ti++) {
+        const tv = trafficVehicles[ti];
+        const dx = x - tv.x;
+        const dz = z - tv.z;
+        // Quick broadphase sphere check
+        if (dx * dx + dz * dz > 22) continue;
+
+        // Transform player center into traffic car local space (fwd = (-sin(tv.yaw), -cos(tv.yaw)))
+        const tSin = Math.sin(tv.yaw);
+        const tCos = Math.cos(tv.yaw);
+        const localAlong = dx * -tSin + dz * -tCos;
+        const localRight = dx * tCos + dz * -tSin;
+
+        const minHalfL = tv.lengthM * 0.48 + pHalfL * 0.85;
+        const minHalfW = tv.widthM * 0.48 + pHalfW * 0.85;
+        const penL = minHalfL - Math.abs(localAlong);
+        const penW = minHalfW - Math.abs(localRight);
+
+        if (penL > 0 && penW > 0) {
+          // Resolve along minimum penetration axis
+          let pushNx = 0;
+          let pushNz = 0;
+          let pen = 0;
+          if (penW < penL) {
+            const sideSign = localRight >= 0 ? 1 : -1;
+            pushNx = tCos * sideSign;
+            pushNz = -tSin * sideSign;
+            pen = penW;
+          } else {
+            const endSign = localAlong >= 0 ? 1 : -1;
+            pushNx = -tSin * endSign;
+            pushNz = -tCos * endSign;
+            pen = penL;
+          }
+
+          x += pushNx * (pen + 0.04);
+          z += pushNz * (pen + 0.04);
+
+          const tvWorldVx = -tSin * tv.speedMs;
+          const tvWorldVz = -tCos * tv.speedMs;
+          const relVn = (worldVx - tvWorldVx) * pushNx + (worldVz - tvWorldVz) * pushNz;
+          if (relVn < 0) {
+            const hitPower = Math.min(1, Math.abs(relVn) / 16);
+            trafficImpactShock = Math.max(trafficImpactShock, hitPower);
+            const bounce = -relVn * 1.18;
+            const nwx = (worldVx + pushNx * bounce) * 0.82;
+            const nwz = (worldVz + pushNz * bounce) * 0.82;
+            vx = nwx * -sinY + nwz * -cosY;
+            vz = nwx * cosY + nwz * -sinY;
+            yawRate += (penW < penL ? (localAlong >= 0 ? 0.8 : -0.8) : 0.4) * hitPower;
+
+            if (tv.hitCooldownSec <= 0) {
+              tv.hitCooldownSec = 0.6;
+              tv.speedMs = Math.max(0, tv.speedMs * 0.45);
+              tv.braking = true;
+            }
+          }
+        }
+      }
+    }
+
+    // 7. Lap counting (crossing index 4 going forward)
+    if (speedMag > 1) curLapSec += subDt;
+    if (prev3d.nearestTrackIdx > 640 && nearestIdx < 40 && distDriven > 600) {
+      lapCount += 1;
+      if (curLapSec > 10) {
+        lastLapSec = curLapSec;
+        bestLapSec = bestLapSec === null ? curLapSec : Math.min(bestLapSec, curLapSec);
+      }
+      curLapSec = 0;
+    }
+
+    tireSqueal = Math.max(tireSqueal, maxCornerSqueal);
+    frontUndersteer = Math.min(1, frontSlipSum * 1.8);
+    rearOversteer = Math.min(1, rearSlipSum * 1.8);
+  }
+
+  // 8. Suspended Body Pitch, Roll & Road Bump Heave
+  const curbRumble =
+    trackRes.onCurb && Math.abs(vx) > 2
+      ? Math.sin(distDriven * 5.2) * 0.016
+      : trackRes.offRoad && Math.abs(vx) > 2
+      ? Math.sin(distDriven * 2.8) * 0.024 + Math.cos(distDriven * 6.1) * 0.012
+      : 0;
+  const targetPitch = Math.max(
+    -0.08,
+    Math.min(0.08, longG * chassis.pitchStiffness + sim.shiftShock * 0.024 + curbRumble * 0.35)
+  );
+  // Outward 4-wheel suspension roll (+latG on right turn leans car OUTWARD left via +rollRad)
+  const targetRoll = Math.max(
+    -0.065,
+    Math.min(0.065, latG * chassis.rollStiffness * 0.65)
+  );
+  const targetHeave = curbRumble + Math.abs(sim.shiftShock) * 0.01;
+
+  const suspFollow = Math.min(1, 12 * clampedDt);
+  pitchRad += (targetPitch - pitchRad) * suspFollow;
+  rollRad += (targetRoll - rollRad) * suspFollow;
+  heaveM += (targetHeave - heaveM) * Math.min(1, 20 * clampedDt);
+
+  // Per-corner visual suspension compression (positive = compressed up into fender)
+  const baseCornerW = weightN * 0.25;
+  for (let i = 0; i < 4; i++) {
+    const loadDeltaFrac = (wheelLoadsN[i] - baseCornerW) / baseCornerW;
+    wheelCompressionM[i] = Math.max(-0.045, Math.min(0.055, loadDeltaFrac * 0.032 + (i % 2 === 0 ? -curbRumble : curbRumble) * 0.6));
+  }
+
+  const worldSpeedMs = Math.hypot(vx, vz);
+  const worldSpeedKmh = worldSpeedMs * 3.6;
+  const driftAngleDeg =
+    worldSpeedMs > 2.5 ? Math.atan2(vz, Math.max(0.5, Math.abs(vx))) * (180 / Math.PI) : 0;
+
+  // Steering wheel visual rotation (±450° = 900° lock-to-lock matching touch/wheel control)
+  const smoothWheelRatio = steerAngleRad / Math.max(0.14, effectiveMaxSteer);
+  const steeringWheelRad = Math.max(-1, Math.min(1, smoothWheelRatio)) * (Math.PI * 2.5);
+
+  // Feed slip & driven wheel speed back cleanly for PremioAudioEngine & tire smoke
+  const combinedSlip = Math.max(
+    drivenSlipRatio,
+    Math.min(1, tireSqueal * 0.85),
+    isLineLock ? 0.92 : 0
+  );
+  const drivenWheelSpeedOverride =
+    combinedSlip > 0.04 && requestedDriveForceN > 0
+      ? worldSpeedKmh + combinedSlip * 42
+      : worldSpeedKmh * (1 - brakeLockRatio * 0.55);
+
+  const surfaceSmokeMult =
+    settings.roadSurface === 'DRY' ? 1.0 : settings.roadSurface === 'WET' ? 0.55 : 0.35;
+  const tireSmokeAmount =
+    (combinedSlip > 0.08 ? Math.min(1, (combinedSlip - 0.06) * 1.75) : 0) * surfaceSmokeMult;
+
+  const nextDrive3D: Drive3DState = {
+    x,
+    y,
+    z,
+    yaw,
+    yawRate,
+    vx,
+    vz,
+    worldSpeedKmh,
+    longitudinalG: longG,
+    lateralG: latG,
+    frontLoadFrac,
+    leftLoadFrac,
+    wheelLoadsN,
+    wheelSlipAngles,
+    wheelCompressionM,
+    pitchRad,
+    rollRad,
+    heaveM,
+    steerInput: clampedSteerInput,
+    steerAngleRad,
+    steeringWheelRad,
+    wheelSpinRad,
+    driftAngleDeg,
+    tireSquealLevel: tireSqueal,
+    frontUndersteerRatio: frontUndersteer,
+    rearOversteerRatio: rearOversteer,
+    nearestTrackIdx: nearestIdx,
+    onSurface: trackRes.onAsphalt ? 'ASPHALT' : trackRes.onCurb ? 'CURB' : 'OFFROAD',
+    distanceDrivenM: distDriven,
+    lapCount,
+    currentLapTimeSec: curLapSec,
+    lastLapTimeSec: lastLapSec,
+    bestLapTimeSec: bestLapSec,
+    wallImpactShock,
+    trafficImpactShock,
+  };
+
+  return {
+    drive3d: nextDrive3D,
+    speedKmhOverride: worldSpeedKmh,
+    drivenWheelSpeedOverride: drivenWheelSpeedOverride,
+    wheelSlipOverride: combinedSlip,
+    absActive,
+    tcsActive,
+    espActive,
+    brakeLockRatio,
+    tireSmokeAmount,
+    wallCrashShock: wallImpactShock,
+    trafficCrashShock: trafficImpactShock,
+  };
+}

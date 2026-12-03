@@ -1,0 +1,6 @@
+{
+  "name": "2006 Toyota Premio X Engine Simulator",
+  "description": "Authentic 2006 Toyota Premio X engine, starter motor, 4-speed torque converter transmission, cold start, and Optitron gauge cluster simulator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

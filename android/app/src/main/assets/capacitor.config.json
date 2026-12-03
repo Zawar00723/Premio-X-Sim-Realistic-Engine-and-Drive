@@ -1,0 +1,5 @@
+{
+	"appId": "com.myapp.android",
+	"appName": "MyApp",
+	"webDir": "dist"
+}

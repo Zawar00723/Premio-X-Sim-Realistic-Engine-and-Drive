@@ -1,0 +1,255 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: #080a0e;
+    background-image:
+      radial-gradient(circle at 50% 0%, rgba(30, 41, 59, 0.22), transparent 60%),
+      repeating-radial-gradient(
+        circle at 0 0,
+        rgba(255, 255, 255, 0.012) 0px,
+        rgba(0, 0, 0, 0.02) 2px,
+        transparent 3px
+      );
+    background-size: 100% 100%, 6px 6px;
+    color: #f1f5f9;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.font-display {
+  font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+}
+
+.font-mono-tabular {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2006 Toyota Premio Interior Material Textures */
+
+/* Soft-touch pebbled dashboard vinyl */
+.tex-dash-vinyl {
+  background-color: #13161c;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 14%, rgba(0, 0, 0, 0.25) 100%),
+    repeating-radial-gradient(
+      circle at 50% 50%,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(0, 0, 0, 0.04) 1.5px,
+      rgba(255, 255, 255, 0.01) 3px
+    );
+  background-size: 100% 100%, 5px 5px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -8px 20px rgba(0, 0, 0, 0.65),
+    0 20px 50px rgba(0, 0, 0, 0.85);
+}
+
+/* Moulded dark graphite console deck */
+.tex-console-panel {
+  background-color: #101319;
+  background-image:
+    linear-gradient(165deg, rgba(255, 255, 255, 0.035) 0%, rgba(0, 0, 0, 0.12) 45%, rgba(0, 0, 0, 0.35) 100%),
+    repeating-radial-gradient(
+      circle at 20% 30%,
+      rgba(255, 255, 255, 0.014) 0px,
+      rgba(0, 0, 0, 0.03) 2px
+    );
+  background-size: 100% 100%, 4px 4px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.55),
+    0 12px 28px rgba(0, 0, 0, 0.55);
+}
+
+/* Toyota Premio burled mahogany walnut trim inlay */
+.tex-walnut-trim {
+  background:
+    repeating-linear-gradient(
+      92deg,
+      rgba(20, 7, 2, 0.28) 0px,
+      rgba(122, 54, 24, 0.14) 4px,
+      rgba(36, 12, 4, 0.32) 9px,
+      rgba(96, 40, 18, 0.18) 14px
+    ),
+    linear-gradient(180deg, #5c2a15 0%, #3d190b 48%, #280f06 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 210, 175, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.7);
+}
+
+/* Brushed satin aluminum / metallic bezel */
+.tex-brushed-alloy {
+  background-color: #20252f;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 1px,
+      rgba(0, 0, 0, 0.05) 1px,
+      rgba(0, 0, 0, 0.05) 3px
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.01) 45%, rgba(0, 0, 0, 0.28) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.65);
+}
+
+/* Moulded vulcanized ribbed rubber automotive pedal */
+.tex-rubber-pedal {
+  background-color: #14171d;
+  background-image:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.045) 0px,
+      rgba(255, 255, 255, 0.045) 3px,
+      rgba(0, 0, 0, 0.45) 3px,
+      rgba(0, 0, 0, 0.45) 8px
+    ),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.45) 0%, rgba(255, 255, 255, 0.03) 50%, rgba(0, 0, 0, 0.45) 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.08),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.7),
+    0 6px 14px rgba(0, 0, 0, 0.5);
+}
+
+/* Textured matte ABS dashboard rocker switch */
+.tex-abs-switch {
+  background-color: #171b23;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(0, 0, 0, 0.2) 100%),
+    repeating-radial-gradient(
+      circle at 50% 50%,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(0, 0, 0, 0.025) 2px
+    );
+  background-size: 100% 100%, 4px 4px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* Machined ignition key barrel chrome collar */
+.tex-chrome-barrel {
+  background: linear-gradient(
+    145deg,
+    #3d4452 0%,
+    #1f242e 38%,
+    #2e3542 70%,
+    #12151c 100%
+  );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.25),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.75),
+    0 4px 10px rgba(0, 0, 0, 0.55);
+}
+
+/* Custom thin scrollbar for settings drawer on smaller Android screens */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Accessible Optitron glow drop shadow helper */
+.optitron-needle-glow {
+  filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.85));
+}
+
+.optitron-green-glow {
+  text-shadow: 0 0 8px rgba(101, 232, 77, 0.85);
+}
+
+.optitron-amber-glow {
+  text-shadow: 0 0 8px rgba(245, 158, 11, 0.85);
+}
+
+@keyframes toastSlideIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: toastSlideIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes hvacDialUp {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(0, 4px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes hvacDialDown {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(0, -4px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes hvacDetentPop {
+  0% {
+    opacity: 0.65;
+    transform: scale(0.93);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-hvac-up {
+  animation: hvacDialUp 0.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-hvac-down {
+  animation: hvacDialDown 0.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-hvac-pop {
+  animation: hvacDetentPop 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-shake {
+    transform: none !important;
+  }
+  .animate-toast-in,
+  .animate-hvac-up,
+  .animate-hvac-down,
+  .animate-hvac-pop {
+    animation: none !important;
+  }
+}
