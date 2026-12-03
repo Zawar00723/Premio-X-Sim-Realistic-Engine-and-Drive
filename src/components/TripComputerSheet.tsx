@@ -2,7 +2,7 @@ import React from 'react';
 import { Gauge, RotateCcw, Wrench, X } from 'lucide-react';
 import { getDefaultOdometerKm, getEngineSpec } from '../engine/engineCatalog';
 import { EngineVariant, OdoMode, SimulatorState } from '../types/simulator';
-import { instantPointerButton } from '../utils/pointerControls';
+import { instantPointerButton, scrollSafePointerButton } from '../utils/pointerControls';
 
 interface TripComputerSheetProps {
   isOpen: boolean;
@@ -124,8 +124,8 @@ export const TripComputerSheet: React.FC<TripComputerSheetProps> = ({
                   <button
                     key={mode}
                     type="button"
-                    {...instantPointerButton(() => onSetOdoMode(mode))}
-                    className={`touch-none min-h-[40px] rounded-lg border text-xs font-mono-tabular font-semibold transition-colors cursor-pointer ${
+                    {...scrollSafePointerButton(() => onSetOdoMode(mode))}
+                    className={`touch-pan-y min-h-[40px] rounded-lg border text-xs font-mono-tabular font-semibold transition-colors cursor-pointer ${
                       active
                         ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
                         : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
@@ -154,8 +154,8 @@ export const TripComputerSheet: React.FC<TripComputerSheetProps> = ({
                 </span>
                 <button
                   type="button"
-                  {...instantPointerButton(() => onResetTrip('TRIP A'))}
-                  className="touch-none min-h-[32px] px-2.5 rounded-lg tex-abs-switch border border-white/[0.1] text-[11px] font-medium text-slate-200 hover:text-white flex items-center gap-1 cursor-pointer"
+                  {...scrollSafePointerButton(() => onResetTrip('TRIP A'))}
+                  className="touch-pan-y min-h-[32px] px-2.5 rounded-lg tex-abs-switch border border-white/[0.1] text-[11px] font-medium text-slate-200 hover:text-white flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3 text-amber-400" />
                   <span>Reset</span>
@@ -191,8 +191,8 @@ export const TripComputerSheet: React.FC<TripComputerSheetProps> = ({
                 </span>
                 <button
                   type="button"
-                  {...instantPointerButton(() => onResetTrip('TRIP B'))}
-                  className="touch-none min-h-[32px] px-2.5 rounded-lg tex-abs-switch border border-white/[0.1] text-[11px] font-medium text-slate-200 hover:text-white flex items-center gap-1 cursor-pointer"
+                  {...scrollSafePointerButton(() => onResetTrip('TRIP B'))}
+                  className="touch-pan-y min-h-[32px] px-2.5 rounded-lg tex-abs-switch border border-white/[0.1] text-[11px] font-medium text-slate-200 hover:text-white flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3 text-amber-400" />
                   <span>Reset</span>
@@ -261,16 +261,16 @@ export const TripComputerSheet: React.FC<TripComputerSheetProps> = ({
             <div className="flex items-center justify-between gap-2 pt-1">
               <button
                 type="button"
-                {...instantPointerButton(onResetFactoryOdo)}
-                className="touch-none min-h-[38px] px-3 rounded-lg tex-abs-switch border border-white/[0.08] text-[11px] font-medium text-slate-300 hover:text-white cursor-pointer"
+                {...scrollSafePointerButton(onResetFactoryOdo)}
+                className="touch-pan-y min-h-[38px] px-3 rounded-lg tex-abs-switch border border-white/[0.08] text-[11px] font-medium text-slate-300 hover:text-white cursor-pointer"
                 title={`Reset odometer & trips back to ${factoryKm.toLocaleString()} km baseline`}
               >
                 Restore {factoryKm.toLocaleString()} km
               </button>
               <button
                 type="button"
-                {...instantPointerButton(onResetService)}
-                className="touch-none min-h-[38px] px-3 rounded-lg tex-abs-switch border border-emerald-500/35 text-[11px] font-semibold text-emerald-300 hover:text-emerald-200 cursor-pointer"
+                {...scrollSafePointerButton(onResetService)}
+                className="touch-pan-y min-h-[38px] px-3 rounded-lg tex-abs-switch border border-emerald-500/35 text-[11px] font-semibold text-emerald-300 hover:text-emerald-200 cursor-pointer"
               >
                 Reset Service (5,000 km)
               </button>

@@ -39,7 +39,11 @@ import {
   SimulatorState,
   TransmissionOverride,
 } from '../types/simulator';
-import { instantPointerButton, pointerRangeProps } from '../utils/pointerControls';
+import {
+  instantPointerButton,
+  pointerRangeProps,
+  scrollSafePointerButton,
+} from '../utils/pointerControls';
 
 interface SettingsSheetProps {
   isOpen: boolean;
@@ -358,8 +362,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                         <button
                           key={cat}
                           type="button"
-                          {...instantPointerButton(() => setSelectedCategory(cat))}
-                          className={`touch-none min-h-[30px] px-2.5 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                          {...scrollSafePointerButton(() => setSelectedCategory(cat))}
+                          className={`touch-pan-y min-h-[30px] px-2.5 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                             isCatActive
                               ? 'bg-sky-500/20 border-sky-400/55 text-sky-200'
                               : 'tex-abs-switch border-white/[0.08] text-slate-400 hover:text-slate-200'
@@ -390,8 +394,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                       <button
                         key={trim.id}
                         type="button"
-                        {...instantPointerButton(() => onUpdateSettings({ engineVariant: trim.id }))}
-                        className={`touch-none min-h-[54px] p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                        {...scrollSafePointerButton(() => onUpdateSettings({ engineVariant: trim.id }))}
+                        className={`touch-pan-y min-h-[54px] p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                           active
                             ? activeBorder
                             : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white hover:border-white/20'
@@ -441,8 +445,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                         <button
                           key={opt.id}
                           type="button"
-                          {...instantPointerButton(() => onUpdateSettings({ transmissionOverride: opt.id }))}
-                          className={`touch-none min-h-[36px] px-1 rounded-lg text-[10.5px] font-semibold border transition-colors cursor-pointer truncate ${
+                          {...scrollSafePointerButton(() => onUpdateSettings({ transmissionOverride: opt.id }))}
+                          className={`touch-pan-y min-h-[36px] px-1 rounded-lg text-[10.5px] font-semibold border transition-colors cursor-pointer truncate ${
                             active
                               ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
                               : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
@@ -490,8 +494,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                           <button
                             key={mode.id}
                             type="button"
-                            {...instantPointerButton(() => onUpdateSettings({ manualControlMode: mode.id }))}
-                            className={`touch-none p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                            {...scrollSafePointerButton(() => onUpdateSettings({ manualControlMode: mode.id }))}
+                            className={`touch-pan-y p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                               active
                                 ? mode.id === 'CLUTCH'
                                   ? 'bg-amber-500/20 border-amber-400/65 text-white'
@@ -531,8 +535,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                           <button
                             key={mode.id}
                             type="button"
-                            {...instantPointerButton(() => onUpdateSettings({ manualControlMode: mode.id }))}
-                            className={`touch-none p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                            {...scrollSafePointerButton(() => onUpdateSettings({ manualControlMode: mode.id }))}
+                            className={`touch-pan-y p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
                               active
                                 ? 'bg-sky-500/20 border-sky-400/65 text-white'
                                 : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
@@ -564,10 +568,10 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     type="button"
                     role="switch"
                     aria-checked={settings.removeSpeedLimiter}
-                    {...instantPointerButton(() =>
+                    {...scrollSafePointerButton(() =>
                       onUpdateSettings({ removeSpeedLimiter: !settings.removeSpeedLimiter })
                     )}
-                    className={`touch-none min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`touch-pan-y min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       settings.removeSpeedLimiter
                         ? 'bg-red-500/20 border-red-400/55 text-red-200'
                         : 'tex-abs-switch border-white/10 text-slate-300'
@@ -603,8 +607,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     </span>
                     <button
                       type="button"
-                      {...instantPointerButton(() => onUpdateSettings({ muted: !settings.muted }))}
-                      className={`touch-none px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                      {...scrollSafePointerButton(() => onUpdateSettings({ muted: !settings.muted }))}
+                      className={`touch-pan-y px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                         settings.muted
                           ? 'bg-red-500/20 border-red-400/50 text-red-200'
                           : 'tex-abs-switch border-white/10 text-slate-300 hover:text-white'
@@ -652,8 +656,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                       <button
                         key={prof.id}
                         type="button"
-                        {...instantPointerButton(() => onUpdateSettings({ audioOutputProfile: prof.id }))}
-                        className={`touch-none p-2.5 rounded-xl border text-left transition-colors cursor-pointer flex items-start gap-2.5 ${
+                        {...scrollSafePointerButton(() => onUpdateSettings({ audioOutputProfile: prof.id }))}
+                        className={`touch-pan-y p-2.5 rounded-xl border text-left transition-colors cursor-pointer flex items-start gap-2.5 ${
                           active
                             ? 'bg-sky-500/20 border-sky-400/65 text-white'
                             : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
@@ -690,13 +694,13 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   </div>
                   <button
                     type="button"
-                    {...instantPointerButton(() =>
+                    {...scrollSafePointerButton(() =>
                       onUpdateSettings({
                         audioMix: { ...DEFAULT_AUDIO_MIXER_SETTINGS },
                         buzzers: { ...settings.buzzers, volume: DEFAULT_BUZZER_SETTINGS.volume },
                       })
                     )}
-                    className="touch-none px-2.5 py-1 rounded-lg text-[11px] font-medium tex-abs-switch border border-white/[0.08] text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer shrink-0"
+                    className="touch-pan-y px-2.5 py-1 rounded-lg text-[11px] font-medium tex-abs-switch border border-white/[0.08] text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer shrink-0"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>Reset</span>
@@ -833,8 +837,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     <button
                       key={preset.val}
                       type="button"
-                      {...instantPointerButton(() => onUpdateSettings({ ambientTempC: preset.val }))}
-                      className={`touch-none min-h-[38px] rounded-lg text-xs font-mono-tabular font-medium border transition-colors cursor-pointer ${
+                      {...scrollSafePointerButton(() => onUpdateSettings({ ambientTempC: preset.val }))}
+                      className={`touch-pan-y min-h-[38px] rounded-lg text-xs font-mono-tabular font-medium border transition-colors cursor-pointer ${
                         settings.ambientTempC === preset.val
                           ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
                           : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
@@ -847,8 +851,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
 
                 <button
                   type="button"
-                  {...instantPointerButton(onColdSoak)}
-                  className="touch-none w-full min-h-[42px] rounded-xl tex-brushed-alloy border border-sky-500/35 text-xs font-medium text-sky-200 hover:border-sky-400/60 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  {...scrollSafePointerButton(onColdSoak)}
+                  className="touch-pan-y w-full min-h-[42px] rounded-xl tex-brushed-alloy border border-sky-500/35 text-xs font-medium text-sky-200 hover:border-sky-400/60 transition-colors flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Snowflake className="w-3.5 h-3.5" />
                   <span>
@@ -907,8 +911,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     <button
                       key={preset.val}
                       type="button"
-                      {...instantPointerButton(() => onUpdateSettings({ windowCrack: preset.val }))}
-                      className={`touch-none min-h-[34px] rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                      {...scrollSafePointerButton(() => onUpdateSettings({ windowCrack: preset.val }))}
+                      className={`touch-pan-y min-h-[34px] rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
                         Math.abs(settings.windowCrack - preset.val) < 0.03
                           ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
                           : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
@@ -945,8 +949,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     <button
                       key={s.id}
                       type="button"
-                      {...instantPointerButton(() => onUpdateSettings({ roadSurface: s.id }))}
-                      className={`touch-none min-h-[40px] rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                      {...scrollSafePointerButton(() => onUpdateSettings({ roadSurface: s.id }))}
+                      className={`touch-pan-y min-h-[40px] rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                         settings.roadSurface === s.id
                           ? 'bg-sky-500/20 border-sky-400/55 text-sky-200'
                           : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
@@ -983,8 +987,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
-                    {...instantPointerButton(() => onSaveCurrentAsDefault())}
-                    className="touch-none min-h-[40px] px-3 rounded-xl bg-sky-500/20 border border-sky-400/55 text-sky-100 hover:bg-sky-500/30 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                    {...scrollSafePointerButton(() => onSaveCurrentAsDefault())}
+                    className="touch-pan-y min-h-[40px] px-3 rounded-xl bg-sky-500/20 border border-sky-400/55 text-sky-100 hover:bg-sky-500/30 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <BookmarkCheck className="w-3.5 h-3.5 text-sky-300" />
                     <span>Save Current as My Default</span>
@@ -992,8 +996,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
 
                   <button
                     type="button"
-                    {...instantPointerButton(() => void copyShareValue('LINK', buildSetupShareUrl(currentProfile)))}
-                    className="touch-none min-h-[40px] px-3 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-100 hover:bg-emerald-500/30 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                    {...scrollSafePointerButton(() => void copyShareValue('LINK', buildSetupShareUrl(currentProfile)))}
+                    className="touch-pan-y min-h-[40px] px-3 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-100 hover:bg-emerald-500/30 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     {copiedKind === 'LINK' ? (
                       <>
@@ -1012,8 +1016,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    {...instantPointerButton(() => void copyShareValue('CODE', encodeSetupPayload(currentProfile)))}
-                    className="touch-none min-h-[34px] px-2.5 rounded-lg tex-abs-switch border border-white/[0.1] text-[11px] font-medium text-slate-200 hover:text-white flex items-center gap-1.5 cursor-pointer"
+                    {...scrollSafePointerButton(() => void copyShareValue('CODE', encodeSetupPayload(currentProfile)))}
+                    className="touch-pan-y min-h-[34px] px-2.5 rounded-lg tex-abs-switch border border-white/[0.1] text-[11px] font-medium text-slate-200 hover:text-white flex items-center gap-1.5 cursor-pointer"
                   >
                     {copiedKind === 'CODE' ? (
                       <>
@@ -1031,8 +1035,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   {hasCustomDefault && (
                     <button
                       type="button"
-                      {...instantPointerButton(onRestoreCustomDefault)}
-                      className="touch-none min-h-[34px] px-2.5 rounded-lg tex-abs-switch border border-sky-400/35 text-[11px] font-medium text-sky-200 hover:text-white flex items-center gap-1 cursor-pointer"
+                      {...scrollSafePointerButton(onRestoreCustomDefault)}
+                      className="touch-pan-y min-h-[34px] px-2.5 rounded-lg tex-abs-switch border border-sky-400/35 text-[11px] font-medium text-sky-200 hover:text-white flex items-center gap-1 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>Restore My Default</span>
@@ -1041,8 +1045,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
 
                   <button
                     type="button"
-                    {...instantPointerButton(onResetFactoryDefaults)}
-                    className="touch-none min-h-[34px] px-2.5 rounded-lg tex-abs-switch border border-white/[0.08] text-[11px] font-medium text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer ml-auto"
+                    {...scrollSafePointerButton(onResetFactoryDefaults)}
+                    className="touch-pan-y min-h-[34px] px-2.5 rounded-lg tex-abs-switch border border-white/[0.08] text-[11px] font-medium text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer ml-auto"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>Factory Reset</span>
@@ -1081,7 +1085,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     />
                     <button
                       type="button"
-                      {...instantPointerButton(
+                      {...scrollSafePointerButton(
                         () => {
                           const res = onImportSetup(importText);
                           if (res.ok) {
@@ -1100,7 +1104,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                         { disabled: !importText.trim() }
                       )}
                       disabled={!importText.trim()}
-                      className="touch-none min-h-[36px] px-3 rounded-lg bg-sky-500/25 border border-sky-400/55 text-sky-100 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                      className="touch-pan-y min-h-[36px] px-3 rounded-lg bg-sky-500/25 border border-sky-400/55 text-sky-100 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>Apply</span>
@@ -1126,8 +1130,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    {...instantPointerButton(onToggleDoor)}
-                    className={`touch-none min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                    {...scrollSafePointerButton(onToggleDoor)}
+                    className={`touch-pan-y min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
                       state.doorOpen
                         ? 'bg-red-500/20 border-red-400/50 text-red-200'
                         : 'tex-abs-switch border-white/[0.08] text-slate-300'
@@ -1137,8 +1141,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   </button>
                   <button
                     type="button"
-                    {...instantPointerButton(onToggleSeatbelt)}
-                    className={`touch-none min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                    {...scrollSafePointerButton(onToggleSeatbelt)}
+                    className={`touch-pan-y min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
                       state.seatbeltFastened
                         ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
                         : 'tex-abs-switch border-white/[0.08] text-slate-300'
@@ -1148,23 +1152,23 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   </button>
                   <button
                     type="button"
-                    {...instantPointerButton(onRefuel)}
-                    className="touch-none min-h-[42px] px-3 rounded-xl text-xs font-medium tex-abs-switch border border-white/[0.08] text-slate-200 hover:text-white transition-colors cursor-pointer"
+                    {...scrollSafePointerButton(onRefuel)}
+                    className="touch-pan-y min-h-[42px] px-3 rounded-xl text-xs font-medium tex-abs-switch border border-white/[0.08] text-slate-200 hover:text-white transition-colors cursor-pointer"
                   >
                     Refuel Tank (100%)
                   </button>
                   <button
                     type="button"
-                    {...instantPointerButton(onRebuildEngine)}
-                    className="touch-none min-h-[42px] px-3 rounded-xl text-xs font-medium tex-abs-switch border border-white/[0.08] text-slate-200 hover:text-white transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                    {...scrollSafePointerButton(onRebuildEngine)}
+                    className="touch-pan-y min-h-[42px] px-3 rounded-xl text-xs font-medium tex-abs-switch border border-white/[0.08] text-slate-200 hover:text-white transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Wrench className="w-3.5 h-3.5" />
                     <span>Rebuild Engine</span>
                   </button>
                   <button
                     type="button"
-                    {...instantPointerButton(onJumpStart)}
-                    className={`touch-none col-span-2 min-h-[42px] px-3 rounded-xl text-xs font-semibold border transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+                    {...scrollSafePointerButton(onJumpStart)}
+                    className={`touch-pan-y col-span-2 min-h-[42px] px-3 rounded-xl text-xs font-semibold border transition-colors flex items-center justify-center gap-2 cursor-pointer ${
                       state.batteryTooLow
                         ? 'bg-amber-500/25 border-amber-400/65 text-amber-100 hover:bg-amber-500/35'
                         : state.jumpStartTimer > 0
@@ -1197,10 +1201,10 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     type="button"
                     role="switch"
                     aria-checked={settings.allowMoneyShift}
-                    {...instantPointerButton(() =>
+                    {...scrollSafePointerButton(() =>
                       onUpdateSettings({ allowMoneyShift: !settings.allowMoneyShift })
                     )}
-                    className={`touch-none min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`touch-pan-y min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       settings.allowMoneyShift
                         ? 'bg-red-500/20 border-red-400/50 text-red-200'
                         : 'tex-abs-switch border-white/10 text-slate-400'
@@ -1223,10 +1227,10 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     type="button"
                     role="switch"
                     aria-checked={settings.hapticsEnabled}
-                    {...instantPointerButton(() =>
+                    {...scrollSafePointerButton(() =>
                       onUpdateSettings({ hapticsEnabled: !settings.hapticsEnabled })
                     )}
-                    className={`touch-none min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`touch-pan-y min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       settings.hapticsEnabled
                         ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
                         : 'tex-abs-switch border-white/10 text-slate-400'
@@ -1246,8 +1250,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   </span>
                   <button
                     type="button"
-                    {...instantPointerButton(() => onUpdateSettings({ buzzers: DEFAULT_BUZZER_SETTINGS }))}
-                    className="touch-none px-2.5 py-1 rounded-lg text-[11px] font-medium tex-abs-switch border border-white/[0.08] text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer"
+                    {...scrollSafePointerButton(() => onUpdateSettings({ buzzers: DEFAULT_BUZZER_SETTINGS }))}
+                    className="touch-pan-y px-2.5 py-1 rounded-lg text-[11px] font-medium tex-abs-switch border border-white/[0.08] text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>Reset</span>
@@ -1262,8 +1266,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     </span>
                     <button
                       type="button"
-                      {...instantPointerButton(() => onPreviewBuzzer('KEY_REMINDER'))}
-                      className="touch-none px-2.5 py-1 rounded-md text-[11px] font-medium bg-amber-500/20 border border-amber-400/40 text-amber-200 hover:bg-amber-500/30 cursor-pointer"
+                      {...scrollSafePointerButton(() => onPreviewBuzzer('KEY_REMINDER'))}
+                      className="touch-pan-y px-2.5 py-1 rounded-md text-[11px] font-medium bg-amber-500/20 border border-amber-400/40 text-amber-200 hover:bg-amber-500/30 cursor-pointer"
                     >
                       Test
                     </button>
@@ -1350,8 +1354,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     </span>
                     <button
                       type="button"
-                      {...instantPointerButton(() => onPreviewBuzzer('REVERSE'))}
-                      className="touch-none px-2.5 py-1 rounded-md text-[11px] font-medium bg-orange-500/20 border border-orange-400/40 text-orange-200 hover:bg-orange-500/30 cursor-pointer"
+                      {...scrollSafePointerButton(() => onPreviewBuzzer('REVERSE'))}
+                      className="touch-pan-y px-2.5 py-1 rounded-md text-[11px] font-medium bg-orange-500/20 border border-orange-400/40 text-orange-200 hover:bg-orange-500/30 cursor-pointer"
                     >
                       Test
                     </button>
@@ -1420,8 +1424,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     </span>
                     <button
                       type="button"
-                      {...instantPointerButton(() => onPreviewBuzzer('SEATBELT'))}
-                      className="touch-none px-2.5 py-1 rounded-md text-[11px] font-medium bg-red-500/20 border border-red-400/40 text-red-200 hover:bg-red-500/30 cursor-pointer"
+                      {...scrollSafePointerButton(() => onPreviewBuzzer('SEATBELT'))}
+                      className="touch-pan-y px-2.5 py-1 rounded-md text-[11px] font-medium bg-red-500/20 border border-red-400/40 text-red-200 hover:bg-red-500/30 cursor-pointer"
                     >
                       Test
                     </button>
@@ -1490,8 +1494,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     </span>
                     <button
                       type="button"
-                      {...instantPointerButton(() => onPreviewBuzzer('LIGHTS_ON'))}
-                      className="touch-none px-2.5 py-1 rounded-md text-[11px] font-medium bg-sky-500/20 border border-sky-400/40 text-sky-200 hover:bg-sky-500/30 cursor-pointer"
+                      {...scrollSafePointerButton(() => onPreviewBuzzer('LIGHTS_ON'))}
+                      className="touch-pan-y px-2.5 py-1 rounded-md text-[11px] font-medium bg-sky-500/20 border border-sky-400/40 text-sky-200 hover:bg-sky-500/30 cursor-pointer"
                     >
                       Test
                     </button>
@@ -1527,12 +1531,12 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                         type="button"
                         role="switch"
                         aria-checked={settings.buzzers.moneyShift.enabled}
-                        {...instantPointerButton(() =>
+                        {...scrollSafePointerButton(() =>
                           updateBuzzer('moneyShift', {
                             enabled: !settings.buzzers.moneyShift.enabled,
                           })
                         )}
-                        className={`touch-none px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        className={`touch-pan-y px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
                           settings.buzzers.moneyShift.enabled
                             ? 'bg-red-500/20 border-red-400/50 text-red-200'
                             : 'tex-abs-switch border-white/10 text-slate-400'
@@ -1542,8 +1546,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                       </button>
                       <button
                         type="button"
-                        {...instantPointerButton(() => onPreviewBuzzer('MONEY_SHIFT'))}
-                        className="touch-none px-2.5 py-1 rounded-md text-[11px] font-medium bg-red-500/20 border border-red-400/40 text-red-200 hover:bg-red-500/30 cursor-pointer"
+                        {...scrollSafePointerButton(() => onPreviewBuzzer('MONEY_SHIFT'))}
+                        className="touch-pan-y px-2.5 py-1 rounded-md text-[11px] font-medium bg-red-500/20 border border-red-400/40 text-red-200 hover:bg-red-500/30 cursor-pointer"
                       >
                         Test
                       </button>
