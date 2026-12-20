@@ -1,11 +1,13 @@
 import React, { useEffect, useRef } from 'react';
-import { getEngineSpec } from '../engine/engineCatalog';
-import { EngineVariant, SimulatorState } from '../types/simulator';
+import { getTunedEngineSpec } from '../engine/garageMods';
+import { EngineVariant, GarageMods, SimulatorState } from '../types/simulator';
 
 interface ExhaustSmokeWidgetProps {
   state: SimulatorState;
   engineVariant: EngineVariant;
   ambientTempC: number;
+  mods?: GarageMods;
+  crackleFlamePulse?: number;
 }
 
 interface SmokeParticle {
@@ -39,9 +41,11 @@ interface ExhaustCondition {
 function computeExhaustCondition(
   state: SimulatorState,
   engineVariant: EngineVariant,
-  ambientTempC: number
+  ambientTempC: number,
+  mods?: GarageMods,
+  crackleFlamePulse = 0
 ): ExhaustCondition {
-  const spec = getEngineSpec(engineVariant);
+  const spec = getTunedEngineSpec(engineVariant, 'STOCK', mods);
   const isDiesel = spec.isDiesel;
   const isTurboPetrol = spec.hasTurbo && !spec.isDiesel;
   const isVtec = spec.isVtec;
@@ -93,12 +97,15 @@ function computeExhaustCondition(
     };
   }
 
-  // 1. Cold-Start Condensation Steam (strong below 25C, heavy below 0C down to -50C)
+  // 1. Cold-Start Condensation + Overheat / Boil Steam
   const coldBlock = Math.max(0, Math.min(1, (48 - state.coolantTempC) / 72));
   const coldAir = Math.max(0, Math.min(1, (18 - ambientTempC) / 55));
-  const steamFactor = Math.min(1, coldBlock * 0.72 + coldAir * 0.42);
+  const steamFactor = Math.min(
+    1,
+    coldBlock * 0.72 + coldAir * 0.42 + (state.engineSteamIntensity || 0) * 0.95
+  );
 
-  // 2. Rich Mixture / Soot (Black Smoke)
+  // 2. Rich Mixture / Soot (Black Smoke) + Dirty Air Filter / Fuel Choke + Misfire Unburnt Soot
   const isStartupFlare = state.startupFlareTimer > 0;
   let richFactor = 0;
   if (isDiesel) {
@@ -135,17 +142,20 @@ function computeExhaustCondition(
       Math.max(0, (state.throttle - 0.75) / 0.25) * 0.28 +
       (isStartupFlare && state.coolantTempC < 10 ? 0.14 : 0);
   }
-  richFactor = Math.min(1, richFactor);
+  richFactor = Math.min(1, richFactor + (state.combustionRichness || 0) * 0.85);
 
-  // 3. Engine Health: Oil Burning (Blue) & Overheating (Steam + Oil) + Rotary metering oil injection
-  let blueFactor = isRotary ? 0.12 + state.throttle * 0.1 : 0;
-  let overheatSteam = 0;
+  // 3. Engine Health: Oil Burning (Blue) & Overheating (Steam + Oil) + Service Wear + Rotary metering oil injection
+  let blueFactor = Math.max(
+    isRotary ? 0.12 + state.throttle * 0.1 : 0,
+    state.oilSmokeIntensity || 0
+  );
+  let overheatSteam = state.engineBoilActive ? Math.max(0.45, state.engineSteamIntensity || 0.75) : 0;
   if (state.engineHealth === 'MONEY_SHIFTED') {
     const revFactor = Math.min(1, state.rpm / 4500);
     const decelVac = state.throttle < 0.08 && state.rpm > 1800 ? 0.32 : 0;
-    blueFactor = Math.min(1, 0.48 + state.throttle * 0.35 + revFactor * 0.25 + decelVac);
+    blueFactor = Math.min(1, Math.max(blueFactor, 0.48 + state.throttle * 0.35 + revFactor * 0.25 + decelVac));
   } else if (state.engineHealth === 'OVERHEATED') {
-    overheatSteam = 0.75;
+    overheatSteam = Math.max(overheatSteam, 0.72);
     blueFactor = Math.max(blueFactor, 0.32);
   }
 
@@ -153,7 +163,8 @@ function computeExhaustCondition(
   const baseWarmIdle = isDiesel ? 0.08 : isRotary ? 0.06 : 0.03;
   const loadFlow =
     state.throttle * (isDiesel ? 0.38 : isTurboPetrol ? 0.22 : 0.16) +
-    Math.min(0.24, state.rpm / Math.max(16000, spec.redlineRpm * 2.6));
+    Math.min(0.24, state.rpm / Math.max(16000, spec.redlineRpm * 2.6)) +
+    (state.misfireActive ? 0.22 * (state.misfireIntensity || 0.5) : 0);
   const density = Math.min(
     1,
     Math.max(baseWarmIdle, steamFactor * 0.78 + richFactor * 0.88 + blueFactor * 0.92 + overheatSteam * 0.8 + loadFlow)
@@ -169,24 +180,43 @@ function computeExhaustCondition(
   const blueWeight = wBlue / sum;
   const whiteWeight = wWhite / sum;
 
-  // Backfire ember flash on turbo high-boost shift / lift surge, rotary overrun, or V8 high-RPM upshift
-  const backfireFlash =
-    (isTurboPetrol && state.turboFlutterAmount > 0.46 && state.rpm > 3400) ||
-    ((isTurboPetrol || isRotary || isV8Petrol || spec.isItb) && state.shiftShock > 0.24 && state.rpm > spec.redlineRpm * 0.66)
-      ? Math.min(1, Math.max(state.turboFlutterAmount * 0.92, state.shiftShock * 0.85))
+  // Backfire ember flash on turbo high-boost shift / lift surge, rotary overrun, V8 high-RPM upshift, or misfire pops
+  const misfireFlash =
+    state.misfireActive && (state.misfireIntensity || 0) > 0.38 && state.rpm > 1350
+      ? Math.min(0.85, state.misfireIntensity * 0.78)
       : 0;
+  const backfireFlash = Math.max(
+    misfireFlash,
+    crackleFlamePulse,
+    (isTurboPetrol && state.turboFlutterAmount > 0.46 && state.rpm > 3400) ||
+      ((isTurboPetrol || isRotary || isV8Petrol || spec.isItb) && state.shiftShock > 0.24 && state.rpm > spec.redlineRpm * 0.66)
+      ? Math.min(1, Math.max(state.turboFlutterAmount * 0.92, state.shiftShock * 0.85))
+      : 0
+  );
 
   let label = 'Clean Warm Exhaust';
   let shortLabel = 'Clean';
   let tone: ExhaustCondition['tone'] = 'clean';
-  if (state.engineHealth === 'MONEY_SHIFTED') {
+  if (state.engineBoilActive || state.engineHealth === 'OVERHEATED') {
+    label = state.engineBoilActive ? 'Cooling Boil · Heavy White Steam' : 'Overheated · Coolant & Oil Haze';
+    shortLabel = state.engineBoilActive ? 'Boil Steam!' : 'Overheat!';
+    tone = 'critical';
+  } else if (state.engineHealth === 'MONEY_SHIFTED') {
     label = 'Blue Oil Smoke · Valve/Ring Wear';
     shortLabel = 'Oil Smoke';
     tone = 'oil';
-  } else if (state.engineHealth === 'OVERHEATED') {
-    label = 'Overheated · Coolant & Oil Haze';
-    shortLabel = 'Overheat!';
-    tone = 'critical';
+  } else if (state.misfireActive && (state.misfireIntensity || 0) > 0.35) {
+    label = 'Engine Misfire · Unburnt Fuel';
+    shortLabel = 'Misfire';
+    tone = 'rich';
+  } else if ((state.oilSmokeIntensity || 0) > 0.32) {
+    label = 'Degraded Oil · Blue Exhaust Haze';
+    shortLabel = 'Oil Burn';
+    tone = 'oil';
+  } else if ((state.combustionRichness || 0) > 0.34) {
+    label = 'Clogged Intake · Rich Carbon Soot';
+    shortLabel = 'Rich Soot';
+    tone = 'rich';
   } else if (backfireFlash > 0.25) {
     label = isRotary ? '13B Rotor Overrun Flame' : 'Exhaust Pop / Rich Cut';
     shortLabel = 'Flame/Pop';
@@ -229,27 +259,38 @@ export const ExhaustSmokeWidget: React.FC<ExhaustSmokeWidgetProps> = ({
   state,
   engineVariant,
   ambientTempC,
+  mods,
+  crackleFlamePulse = 0,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<SmokeParticle[]>([]);
   const spawnAccumRef = useRef(0);
-  const latestRef = useRef({ state, engineVariant, ambientTempC });
-  latestRef.current = { state, engineVariant, ambientTempC };
+  const latestRef = useRef({ state, engineVariant, ambientTempC, mods, crackleFlamePulse });
+  latestRef.current = { state, engineVariant, ambientTempC, mods, crackleFlamePulse };
 
-  const condNow = computeExhaustCondition(state, engineVariant, ambientTempC);
-  const isTurnDownTdi = engineVariant === '2.0-TDI';
+  const condNow = computeExhaustCondition(state, engineVariant, ambientTempC, mods, crackleFlamePulse);
+  const isTurnDownTdi = engineVariant === '2.0-TDI' && (!mods || mods.exhaust === 'STOCK');
   const isHeavyDieselTip = engineVariant === 'POWERSTROKE-V8';
+  const isTiExhaustMod = mods?.exhaust === 'TITANIUM_STRAIGHT';
+  const isSportExhaustMod = mods?.exhaust === 'CATBACK_DOWNPIPE' || mods?.exhaust === 'SPORT_AXLEBACK';
   const isQuadSport =
-    engineVariant === 'COYOTE-V8' ||
-    engineVariant === 'M156-V8' ||
-    engineVariant === 'VR38-V6TT' ||
-    engineVariant === 'S54-I6' ||
-    engineVariant === 'F20C-VTEC';
+    !isTiExhaustMod &&
+    (engineVariant === 'COYOTE-V8' ||
+      engineVariant === 'M156-V8' ||
+      engineVariant === 'VR38-V6TT' ||
+      engineVariant === 'S54-I6' ||
+      engineVariant === 'F20C-VTEC' ||
+      engineVariant === '1LR-V10' ||
+      engineVariant === 'F140-V12');
   const isCannon =
+    isTiExhaustMod ||
+    isSportExhaustMod ||
     engineVariant === '2JZ-GTE' ||
     engineVariant === 'B16B-VTEC' ||
     engineVariant === 'EJ257-BOXER' ||
     engineVariant === '13B-ROTARY';
+
+  const wakeAnimRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -257,34 +298,91 @@ export const ExhaustSmokeWidget: React.FC<ExhaustSmokeWidgetProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    // Pre-bake offscreen radial smoke & flame sprites once (eliminates up to 180 createRadialGradient allocations/frame)
+    const makePuffSprite = (r: number, g: number, b: number, innerA: number, midA: number) => {
+      const c = document.createElement('canvas');
+      c.width = 96;
+      c.height = 96;
+      const sctx = c.getContext('2d');
+      if (sctx) {
+        const grad = sctx.createRadialGradient(48, 48, 4, 48, 48, 46);
+        grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${innerA})`);
+        grad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, ${midA})`);
+        grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+        sctx.fillStyle = grad;
+        sctx.fillRect(0, 0, 96, 96);
+      }
+      return c;
+    };
+
+    const whiteSprite = makePuffSprite(226, 234, 244, 1, 0.52);
+    const blackSprite = makePuffSprite(22, 24, 29, 1, 0.56);
+    const blueSprite = makePuffSprite(108, 148, 212, 1, 0.52);
+
+    const flameSprite = document.createElement('canvas');
+    flameSprite.width = 128;
+    flameSprite.height = 64;
+    const fctx = flameSprite.getContext('2d');
+    if (fctx) {
+      fctx.save();
+      fctx.scale(1, 0.5);
+      const fg = fctx.createRadialGradient(54, 64, 3, 64, 64, 60);
+      fg.addColorStop(0, 'rgba(255, 244, 214, 0.92)');
+      fg.addColorStop(0.28, 'rgba(251, 146, 60, 0.72)');
+      fg.addColorStop(0.62, 'rgba(234, 88, 12, 0.32)');
+      fg.addColorStop(1, 'rgba(234, 88, 12, 0)');
+      fctx.fillStyle = fg;
+      fctx.fillRect(0, 0, 128, 128);
+      fctx.restore();
+    }
+
+    let width = canvas.clientWidth || 600;
+    let height = canvas.clientHeight || 72;
     let rafId = 0;
     let lastTime = performance.now();
+    let lastDrawTime = 0;
 
-    const syncSize = () => {
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const targetW = Math.round(rect.width * dpr);
-      const targetH = Math.round(rect.height * dpr);
+    const applySize = (w: number, h: number) => {
+      if (w <= 0 || h <= 0) return;
+      width = w;
+      height = h;
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const targetW = Math.round(w * dpr);
+      const targetH = Math.round(h * dpr);
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
+    applySize(width, height);
+
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      applySize(entry.contentRect.width, entry.contentRect.height);
+    });
+    ro.observe(canvas);
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      if (now - lastDrawTime < 27) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      lastDrawTime = now;
+
+      const dt = Math.min(0.055, Math.max(0.008, (now - lastTime) / 1000));
       lastTime = now;
 
-      syncSize();
-      const width = canvas.clientWidth || 600;
-      const height = canvas.clientHeight || 72;
+      const {
+        state: s,
+        engineVariant: variant,
+        ambientTempC: ambC,
+        mods: activeMods,
+        crackleFlamePulse: cPulse,
+      } = latestRef.current;
+      const cond = computeExhaustCondition(s, variant, ambC, activeMods, cPulse);
 
-      const { state: s, engineVariant: variant, ambientTempC: ambC } = latestRef.current;
-      const cond = computeExhaustCondition(s, variant, ambC);
-
-      // Tailpipe exit origin dynamically matched to SVG viewBox (0 0 78 86) with preserveAspectRatio="xMinYMid meet"
       const svgScale = height / 86;
       const heightScale = Math.min(1, height / 70);
       const rawTipX = variant === '2.0-TDI' ? 60 : variant === 'POWERSTROKE-V8' ? 66 : 64;
@@ -292,31 +390,25 @@ export const ExhaustSmokeWidget: React.FC<ExhaustSmokeWidgetProps> = ({
       const nozzleX = Math.min(width * 0.42, rawTipX * svgScale);
       const nozzleY = rawTipY * svgScale;
 
-      // Exhaust pulse modulation during cranking compression strokes
       const crankPulse = s.isCranking
         ? Math.max(0.15, 0.5 + 0.5 * Math.sin(s.crankPhase * 2))
         : 1.0;
 
-      // Emission rate (particles/sec): scales with RPM + smoke density
       const activeEngine = s.isRunning || s.isCranking;
       const baseRate = activeEngine
         ? (10 + (s.rpm / 6500) * 34 + s.throttle * 26) * (0.25 + cond.density * 1.15) * crankPulse
-        : cond.density > 0.02
+        : cond.density > 0.03
         ? 4.5
         : 0;
 
       spawnAccumRef.current += baseRate * dt;
 
       const particles = particlesRef.current;
-      const maxParticles = 180;
+      const maxParticles = 140;
 
       while (spawnAccumRef.current >= 1 && particles.length < maxParticles) {
         spawnAccumRef.current -= 1;
 
-        // Compute particle RGB from mixed chemistry weights
-        // White steam: ~(228, 236, 245)
-        // Black soot:  ~(22, 24, 29)
-        // Blue oil:    ~(112, 152, 214)
         const jitter = (Math.random() - 0.5) * 16;
         const r = Math.max(
           10,
@@ -362,7 +454,6 @@ export const ExhaustSmokeWidget: React.FC<ExhaustSmokeWidgetProps> = ({
 
       ctx.clearRect(0, 0, width, height);
 
-      // Update and render particles
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.life += dt;
@@ -372,11 +463,9 @@ export const ExhaustSmokeWidget: React.FC<ExhaustSmokeWidgetProps> = ({
         }
 
         const t = p.life / p.maxLife;
-        // Decelerate horizontal jet into ambient air drift + vehicle slipstream
         const ambientWindVx = 18 + s.speedKmh * 1.35;
         p.vx += (ambientWindVx - p.vx) * Math.min(1, 2.4 * dt);
 
-        // Thermal buoyancy lifts plume gently upward (after TDI initial downward bounce)
         const buoyancy = t < 0.18 && variant === '2.0-TDI' ? 18 : -16 - (1 - cond.blackWeight) * 10;
         const curl = Math.sin(p.life * p.turbulenceFreq + p.turbulenceSeed) * 14;
         p.vy += (buoyancy + curl - p.vy * 1.6) * Math.min(1, 2.8 * dt);
@@ -384,7 +473,6 @@ export const ExhaustSmokeWidget: React.FC<ExhaustSmokeWidgetProps> = ({
         p.x += p.vx * dt;
         p.y += p.vy * dt;
 
-        // Soft bounce off ground bottom edge so TDI downward exhaust curls along road surface!
         const floorY = height < 52 ? height - 4 : height - 6;
         if (p.y + p.radius * 0.35 > floorY) {
           p.y = floorY - p.radius * 0.35;
@@ -397,25 +485,82 @@ export const ExhaustSmokeWidget: React.FC<ExhaustSmokeWidgetProps> = ({
         const fadeOut = Math.pow(Math.max(0, 1 - t), 1.35);
         const a = p.alpha * fadeIn * fadeOut;
 
-        if (a <= 0.004) continue;
+        if (a <= 0.006) continue;
 
-        const grad = ctx.createRadialGradient(p.x, p.y, currentRadius * 0.1, p.x, p.y, currentRadius);
-        grad.addColorStop(0, `rgba(${p.r | 0}, ${p.g | 0}, ${p.b | 0}, ${a.toFixed(3)})`);
-        grad.addColorStop(0.55, `rgba(${p.r | 0}, ${p.g | 0}, ${p.b | 0}, ${(a * 0.52).toFixed(3)})`);
-        grad.addColorStop(1, `rgba(${p.r | 0}, ${p.g | 0}, ${p.b | 0}, 0)`);
+        const speedStretch = 1 + Math.min(1.65, Math.max(0, p.vx - 55) / 210);
+        const angle = Math.atan2(p.vy, Math.max(25, p.vx)) * 0.45;
+        // Pick closest pre-baked puff sprite based on particle RGB brightness/tint
+        const sprite = p.r < 95 ? blackSprite : p.b - p.r > 22 ? blueSprite : whiteSprite;
 
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, currentRadius, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(angle);
+        ctx.scale(speedStretch, 1 / Math.sqrt(speedStretch));
+        ctx.globalAlpha = a;
+        ctx.drawImage(sprite, -currentRadius, -currentRadius, currentRadius * 2, currentRadius * 2);
+        ctx.restore();
+      }
+
+      if (cond.backfireFlash > 0.1) {
+        const bf = Math.min(1.2, cond.backfireFlash);
+        const plumeLen = (24 + bf * 46) * Math.max(0.65, heightScale);
+        const plumeRad = (10 + bf * 14) * Math.max(0.65, heightScale);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.min(1, bf * 0.9);
+        ctx.drawImage(
+          flameSprite,
+          nozzleX + plumeLen * 0.38 - plumeLen,
+          nozzleY - plumeRad,
+          plumeLen * 2,
+          plumeRad * 2
+        );
+        ctx.restore();
+      }
+
+      // Sleep rAF completely when exhaust is off & all particles dissipated
+      if (!activeEngine && baseRate <= 0 && particles.length === 0 && cond.backfireFlash <= 0.1) {
+        rafId = 0;
+        return;
       }
 
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const wake = () => {
+      if (!rafId) {
+        lastTime = performance.now();
+        lastDrawTime = 0;
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    wakeAnimRef.current = wake;
+    wake();
+
+    return () => {
+      wakeAnimRef.current = null;
+      ro.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
+
+  useEffect(() => {
+    if (
+      state.isRunning ||
+      state.isCranking ||
+      state.engineBoilActive ||
+      state.engineSteamIntensity > 0.03 ||
+      crackleFlamePulse > 0.1
+    ) {
+      wakeAnimRef.current?.();
+    }
+  }, [
+    state.isRunning,
+    state.isCranking,
+    state.engineBoilActive,
+    state.engineSteamIntensity,
+    crackleFlamePulse,
+  ]);
 
 
   const badgeColorClass =
@@ -461,6 +606,15 @@ export const ExhaustSmokeWidget: React.FC<ExhaustSmokeWidgetProps> = ({
                 <stop offset="88%" stopColor="#6366f1" />
                 <stop offset="100%" stopColor="#f59e0b" />
               </linearGradient>
+              <filter id="exhFlameBloom" x="-80%" y="-120%" width="320%" height="340%">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="2.2" result="fCore" />
+                <feGaussianBlur in="SourceGraphic" stdDeviation="6.2" result="fHalo" />
+                <feMerge>
+                  <feMergeNode in="fHalo" />
+                  <feMergeNode in="fCore" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
             </defs>
 
             {/* Dark lower bumper diffuser apron */}
@@ -491,24 +645,40 @@ export const ExhaustSmokeWidget: React.FC<ExhaustSmokeWidgetProps> = ({
                 <rect x="0" y="19" width="38" height="13" rx="2.5" fill="url(#chromeTip)" stroke="#334155" strokeWidth="0.9" />
                 <ellipse cx="37.5" cy="25.5" rx="2.6" ry="6" fill="#06070a" stroke="#cbd5e1" strokeWidth="0.9" />
                 {condNow.backfireFlash > 0.08 && (
-                  <>
+                  <g filter="url(#exhFlameBloom)">
                     <ellipse
-                      cx="39"
+                      cx="40.5"
                       cy="9.5"
-                      rx={5 + condNow.backfireFlash * 8}
-                      ry={4.5 + condNow.backfireFlash * 3.5}
+                      rx={6 + condNow.backfireFlash * 11}
+                      ry={4.5 + condNow.backfireFlash * 3.8}
                       fill="#fb923c"
-                      fillOpacity={condNow.backfireFlash * 0.85}
+                      fillOpacity={Math.min(1, condNow.backfireFlash * 0.92)}
                     />
                     <ellipse
-                      cx="39"
-                      cy="25.5"
-                      rx={5 + condNow.backfireFlash * 8}
-                      ry={4.5 + condNow.backfireFlash * 3.5}
-                      fill="#fb923c"
-                      fillOpacity={condNow.backfireFlash * 0.85}
+                      cx="38.5"
+                      cy="9.5"
+                      rx={3 + condNow.backfireFlash * 5}
+                      ry={2.2 + condNow.backfireFlash * 1.8}
+                      fill="#fef3c7"
+                      fillOpacity={Math.min(1, condNow.backfireFlash)}
                     />
-                  </>
+                    <ellipse
+                      cx="40.5"
+                      cy="25.5"
+                      rx={6 + condNow.backfireFlash * 11}
+                      ry={4.5 + condNow.backfireFlash * 3.8}
+                      fill="#fb923c"
+                      fillOpacity={Math.min(1, condNow.backfireFlash * 0.92)}
+                    />
+                    <ellipse
+                      cx="38.5"
+                      cy="25.5"
+                      rx={3 + condNow.backfireFlash * 5}
+                      ry={2.2 + condNow.backfireFlash * 1.8}
+                      fill="#fef3c7"
+                      fillOpacity={Math.min(1, condNow.backfireFlash)}
+                    />
+                  </g>
                 )}
               </g>
             ) : isCannon ? (
@@ -517,14 +687,24 @@ export const ExhaustSmokeWidget: React.FC<ExhaustSmokeWidgetProps> = ({
                 <rect x="0" y="6" width="38" height="20" rx="3" fill="url(#tiTip)" stroke="#334155" strokeWidth="1" />
                 <ellipse cx="37.5" cy="16" rx="3.2" ry="9.5" fill="#06070a" stroke="#93c5fd" strokeWidth="1" />
                 {condNow.backfireFlash > 0.08 && (
-                  <ellipse
-                    cx="39"
-                    cy="16"
-                    rx={6 + condNow.backfireFlash * 8}
-                    ry={6 + condNow.backfireFlash * 4}
-                    fill="#fb923c"
-                    fillOpacity={condNow.backfireFlash * 0.85}
-                  />
+                  <g filter="url(#exhFlameBloom)">
+                    <ellipse
+                      cx="41"
+                      cy="16"
+                      rx={7 + condNow.backfireFlash * 12}
+                      ry={6 + condNow.backfireFlash * 4.5}
+                      fill="#fb923c"
+                      fillOpacity={Math.min(1, condNow.backfireFlash * 0.92)}
+                    />
+                    <ellipse
+                      cx="38.5"
+                      cy="16"
+                      rx={3.5 + condNow.backfireFlash * 5.5}
+                      ry={3 + condNow.backfireFlash * 2.2}
+                      fill="#e0f2fe"
+                      fillOpacity={Math.min(1, condNow.backfireFlash)}
+                    />
+                  </g>
                 )}
               </g>
             ) : (
@@ -532,6 +712,26 @@ export const ExhaustSmokeWidget: React.FC<ExhaustSmokeWidgetProps> = ({
               <g transform="translate(28, 33)">
                 <rect x="0" y="6" width="35" height="15" rx="2.5" fill="url(#chromeTip)" stroke="#475569" strokeWidth="0.9" />
                 <ellipse cx="34.5" cy="13.5" rx="2.8" ry="7.2" fill="#07090d" stroke="#94a3b8" strokeWidth="0.9" />
+                {condNow.backfireFlash > 0.08 && (
+                  <g filter="url(#exhFlameBloom)">
+                    <ellipse
+                      cx="38"
+                      cy="13.5"
+                      rx={6 + condNow.backfireFlash * 10}
+                      ry={4.5 + condNow.backfireFlash * 3.8}
+                      fill="#fb923c"
+                      fillOpacity={Math.min(1, condNow.backfireFlash * 0.9)}
+                    />
+                    <ellipse
+                      cx="36"
+                      cy="13.5"
+                      rx={3 + condNow.backfireFlash * 4.5}
+                      ry={2.4 + condNow.backfireFlash * 1.8}
+                      fill="#fef3c7"
+                      fillOpacity={Math.min(1, condNow.backfireFlash)}
+                    />
+                  </g>
+                )}
               </g>
             )}
           </svg>

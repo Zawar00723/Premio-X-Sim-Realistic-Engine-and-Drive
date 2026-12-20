@@ -8,6 +8,7 @@ import {
   renderArcNumbers,
   renderArcTicks,
   renderClusterNeedle,
+  renderNeedleMotionTrails,
   ringBandPath,
 } from './ClusterPrimitives';
 
@@ -37,29 +38,44 @@ function renderAmgNeedle(
   outerR: number,
   innerStartR: number,
   showCap: boolean,
-  glow: boolean
+  glow: boolean,
+  velDegPerSec = 0
 ) {
   return (
-    <g transform={`rotate(${angle} ${cx} ${cy})`}>
-      <polygon
-        points={`${cx + innerStartR},${cy - 2.6} ${cx + outerR},${cy - 0.85} ${cx + outerR},${cy + 0.85} ${cx + innerStartR},${cy + 2.6}`}
-        fill="#f8fafc"
-        filter={glow ? 'url(#redNeedleGlow)' : undefined}
-      />
-      <line
-        x1={cx + Math.max(innerStartR + 1, 8)}
-        y1={cy}
-        x2={cx + outerR - 1}
-        y2={cy}
-        stroke="#ef4444"
-        strokeWidth="1.25"
-      />
-      {showCap && (
-        <>
-          <circle cx={cx} cy={cy} r="10.5" fill="#181a20" stroke="#94a3b8" strokeWidth="1.2" />
-          <circle cx={cx} cy={cy} r="4.5" fill="#090b0f" />
-        </>
+    <g>
+      {renderNeedleMotionTrails(
+        cx,
+        cy,
+        angle,
+        Math.max(8, innerStartR),
+        outerR,
+        velDegPerSec,
+        '#f8fafc',
+        2.6,
+        0.85
       )}
+      <g transform={`rotate(${angle} ${cx} ${cy})`}>
+        <polygon
+          points={`${cx + innerStartR},${cy - 2.6} ${cx + outerR},${cy - 0.85} ${cx + outerR},${cy + 0.85} ${cx + innerStartR},${cy + 2.6}`}
+          fill="#f8fafc"
+          filter={glow ? 'url(#dashGlowWhite)' : undefined}
+        />
+        <line
+          x1={cx + Math.max(innerStartR + 1, 8)}
+          y1={cy}
+          x2={cx + outerR - 1}
+          y2={cy}
+          stroke="#ef4444"
+          strokeWidth="1.25"
+          filter={glow ? 'url(#redNeedleGlow)' : undefined}
+        />
+        {showCap && (
+          <>
+            <circle cx={cx} cy={cy} r="10.5" fill="#181a20" stroke="#94a3b8" strokeWidth="1.2" />
+            <circle cx={cx} cy={cy} r="4.5" fill="#090b0f" />
+          </>
+        )}
+      </g>
     </g>
   );
 }
@@ -118,7 +134,9 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
     ? Math.min(1, effMfdOpacity / Math.max(0.05, effDialOpacity))
     : 1;
   const isMph = speedUnit === 'MPH';
+  const nm = props.needleMotion ?? { rpmPerSec: 0, speedKmhPerSec: 0, boostPsiPerSec: 0 };
   const speedInUnit = isMph ? Math.max(0, displaySpeedKmh) * 0.621371 : Math.max(0, displaySpeedKmh);
+  const speedUnitPerSec = isMph ? nm.speedKmhPerSec * 0.621371 : nm.speedKmhPerSec;
 
   // ===========================================================================
   // 1. FORD MUSTANG (COYOTE 5.0 V8) — PHOTO-EXACT ALL-DIGITAL SWEEP BARS
@@ -133,6 +151,8 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
     const sweepDeg = 252;
     const rpmAngle = startDeg + rpmFrac * sweepDeg;
     const spdAngle = startDeg + spdFrac * sweepDeg;
+    const rpmVelDeg = (nm.rpmPerSec / 8000) * sweepDeg;
+    const spdVelDeg = (speedUnitPerSec / maxStangSpd) * sweepDeg;
 
     const isWarningZone = displayRpm >= 6200;
     const isRedlineZone = displayRpm >= 7200;
@@ -140,7 +160,7 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
     const edgeRgb = isRedlineZone ? '#fef08a' : isWarningZone ? '#fef9c3' : '#e0f2fe';
     const trailGradId = isWarningZone ? 'url(#stangYellowTrail)' : 'url(#stangBlueTrail)';
 
-    const tempArcStart = 114 - tempFrac * 48;
+    const tempArcStart = 114 - Math.max(isPowered ? 0.04 : 0, tempFrac) * 48;
     const fuelArcStart = 114 - effectiveFuel * 48;
 
     const renderDigitalSweepBar = (
@@ -150,7 +170,8 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
       frac: number,
       color: string,
       edgeColor: string,
-      trailFill: string
+      trailFill: string,
+      velDegPerSec = 0
     ) => {
       if (!isPowered && gaugePowerFrac <= 0.05) return null;
       const totalSpan = Math.min(44, Math.max(4, frac * sweepDeg));
@@ -164,12 +185,14 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
       return (
         <g style={{ opacity: Math.max(0.12, effMfdOpacity) }}>
           {angle > trailStart + 0.8 && (
-            <path d={ringBandPath(cx, cy, 58, 114, trailStart, angle)} fill={trailFill} opacity="0.78" />
+            <path d={ringBandPath(cx, cy, 58, 114, trailStart, angle)} fill={trailFill} opacity="0.8" />
           )}
+          {renderNeedleMotionTrails(cx, cy, angle, 58, 114, velDegPerSec, edgeColor, 3.2, 2.2)}
           <path
             d={ringBandPath(cx, cy, 58, 114, barStart, Math.max(barStart + 1.4, barEnd))}
             fill={color}
-            fillOpacity="0.68"
+            fillOpacity="0.72"
+            filter={isWarningZone ? 'url(#dashGlowAmber)' : 'url(#dashGlowBlue)'}
           />
           <line
             x1={pIn.x}
@@ -179,6 +202,7 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
             stroke={edgeColor}
             strokeWidth="3.4"
             strokeLinecap="butt"
+            filter={isWarningZone ? 'url(#dashGlowAmber)' : 'url(#dashGlowBlue)'}
           />
         </g>
       );
@@ -349,7 +373,7 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
           <circle cx="206" cy="164" r="115" fill="none" stroke="#64748b" strokeWidth="1" />
 
           <g clipPath="url(#stangTachClip)">
-            {renderDigitalSweepBar(206, 164, rpmAngle, rpmFrac, barRgb, edgeRgb, trailGradId)}
+            {renderDigitalSweepBar(206, 164, rpmAngle, rpmFrac, barRgb, edgeRgb, trailGradId, rpmVelDeg)}
           </g>
 
           <path d={arcPath(206, 164, 110, 144 + (6.5 / 8) * 252, 396)} fill="none" stroke="#ef4444" strokeWidth="3.2" />
@@ -360,7 +384,7 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
           <text x="206" y="130" fill="#e2e8f0" fontSize="10" fontWeight="700" textAnchor="middle" letterSpacing="0.06em">
             GEAR
           </text>
-          <text x="206" y="180" fill="#ffffff" fontSize="42" fontWeight="800" fontFamily="Outfit, sans-serif" textAnchor="middle">
+          <text x="206" y="180" fill="#ffffff" fontSize={gearLabel.length > 1 ? 33 : 42} fontWeight="800" fontFamily="Outfit, sans-serif" textAnchor="middle" filter={isPowered ? 'url(#dashGlowBlue)' : undefined}>
             {isPowered ? gearLabel : ''}
           </text>
           <rect x="199" y="194" width="14" height="7" rx="2" fill="none" stroke="#cbd5e1" strokeWidth="1.1" />
@@ -385,7 +409,7 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
           <circle cx="714" cy="164" r="115" fill="none" stroke="#64748b" strokeWidth="1" />
 
           <g clipPath="url(#stangSpdClip)">
-            {renderDigitalSweepBar(714, 164, spdAngle, spdFrac, '#2563eb', '#e0f2fe', 'url(#stangBlueTrail)')}
+            {renderDigitalSweepBar(714, 164, spdAngle, spdFrac, '#2563eb', '#e0f2fe', 'url(#stangBlueTrail)', spdVelDeg)}
           </g>
 
           {renderArcTicks(714, 164, 113, maxStangSpd, isMph ? 5 : 10, isMph ? 4 : 2, maxStangSpd + 10, 144, 252, '#f8fafc', '#ef4444', 11, 5.5, 'stangSpd')}
@@ -418,8 +442,10 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
   // ===========================================================================
   if (variant === 'POWERSTROKE-V8') {
     const maxF250Spd = isMph ? 100 : 180;
-    const rpmAngle = 140 + (Math.min(4500, displayRpm) / 4500) * 260;
-    const spdAngle = 140 + Math.min(350, (speedInUnit / maxF250Spd) * 260);
+    const rpmAngle = 140 + (Math.max(0, displayRpm) / 4500) * 260;
+    const rpmVelDeg = (nm.rpmPerSec / 4500) * 260;
+    const spdAngle = 140 + (speedInUnit / maxF250Spd) * 260;
+    const spdVelDeg = (speedUnitPerSec / maxF250Spd) * 260;
     const glowBlink = Math.floor(performance.now() / 260) % 2 === 0;
     const glowLit =
       isPowered &&
@@ -560,8 +586,8 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
         </g>
 
         <g style={{ opacity: effNeedleOpacity }}>
-          {renderClusterNeedle(194, 180, rpmAngle, 78, '#38bdf8', '#1e293b', '#cbd5e1', 16, isPowered, 2.6, 0.9)}
-          {renderClusterNeedle(726, 180, spdAngle, 78, '#38bdf8', '#1e293b', '#cbd5e1', 16, isPowered, 2.6, 0.9)}
+          {renderClusterNeedle(194, 180, rpmAngle, 78, '#38bdf8', '#1e293b', '#cbd5e1', 16, isPowered, 2.6, 0.9, rpmVelDeg)}
+          {renderClusterNeedle(726, 180, spdAngle, 78, '#38bdf8', '#1e293b', '#cbd5e1', 16, isPowered, 2.6, 0.9, spdVelDeg)}
         </g>
 
         {/* CENTER PANEL (x=304..616) — CLEAN 18px CLEARANCE ON BOTH SIDES */}
@@ -639,16 +665,18 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
             {Math.floor(state.odometerKm)} km
           </text>
           <g transform="translate(460, 252)" textAnchor="middle" fontSize="12" fontWeight="800" fontFamily="Outfit, sans-serif">
-            {['P', 'R', 'N', 'D', 'M'].map((g, i) => {
-              const active = state.gearSelector === g || (g === 'M' && state.manualLockGear !== null);
+            {['P', 'R', 'N', 'D', 'S'].map((g, i) => {
+              const isManualSlot = g === 'S' && state.manualLockGear !== null;
+              const active = state.gearSelector === g || isManualSlot;
+              const label = isManualSlot ? 'M' : g;
               return (
                 <text
                   key={`f250-g-${g}`}
-                  x={(i - 2) * 16}
+                  x={(i - 2) * 15}
                   y="0"
                   fill={active ? '#f97316' : '#94a3b8'}
                 >
-                  {g}
+                  {label}
                 </text>
               );
             })}
@@ -677,10 +705,13 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
   // ===========================================================================
   if (variant === 'M156-V8') {
     const maxAmgSpd = isMph ? 200 : 320;
-    const spdAngle = 135 + Math.min(360, (speedInUnit / maxAmgSpd) * 270);
-    const rpmAngle = 135 + (Math.min(8000, displayRpm) / 8000) * 270;
+    const spdAngle = 135 + (speedInUnit / maxAmgSpd) * 270;
+    const spdVelDeg = (speedUnitPerSec / maxAmgSpd) * 270;
+    const rpmAngle = 135 + (Math.max(0, displayRpm) / 8000) * 270;
+    const rpmVelDeg = (nm.rpmPerSec / 8000) * 270;
     const fuelAngle = 135 + effectiveFuel * 90;
-    const tempAngle = 45 - tempFrac * 90;
+    const amgTempFrac = Math.max(0, Math.min(1, (props.tempClamped - 40) / 80));
+    const tempAngle = 45 - amgTempFrac * 90;
     const amgScaleNums = isMph
       ? [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 140, 160, 180, 200]
       : [0, 20, 40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300, 320];
@@ -753,7 +784,7 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
           <g style={{ opacity: effNeedleOpacity }}>
             {renderAmgNeedle(126, 180, fuelAngle, 56, 0, true, isPowered)}
             {renderAmgNeedle(158, 180, tempAngle, 56, 0, true, isPowered)}
-            {renderAmgNeedle(778, 180, rpmAngle, 76, 0, true, isPowered)}
+            {renderAmgNeedle(778, 180, rpmAngle, 76, 0, true, isPowered, rpmVelDeg)}
           </g>
 
           {/* CENTER HERO POD */}
@@ -784,7 +815,7 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
 
         {/* CENTER SPEEDOMETER NEEDLE — RENDERED BEHIND CENTER MFD SO ONLY OUTER TIP SHOWS */}
         <g style={{ opacity: effNeedleOpacity }}>
-          {renderAmgNeedle(460, 166, spdAngle, 124, 86, false, isPowered)}
+          {renderAmgNeedle(460, 166, spdAngle, 124, 86, false, isPowered, spdVelDeg)}
         </g>
 
         {/* CENTER CIRCULAR MFD OVERLAY */}
@@ -815,22 +846,51 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
               {ambientTempC.toFixed(1)}°C
             </text>
 
-            <g transform="translate(446, 204)" textAnchor="middle" fontSize="11.5" fontWeight="800" fontFamily="Outfit, sans-serif">
-              {['P', 'R', 'N', 'D'].map((g, i) => {
-                const active = state.gearSelector === g;
-                return (
-                  <g key={`amg-g-${g}`}>
-                    {active && <rect x={(i - 1.5) * 14 - 6.5} y="-10.5" width="13" height="14" rx="2" fill="#ffffff" />}
-                    <text x={(i - 1.5) * 14} y="0" fill={active ? '#0b0d11' : '#fef3c7'}>
-                      {g}
-                    </text>
-                  </g>
-                );
-              })}
-            </g>
-            <rect x="480" y="192" width="16" height="16" rx="2.5" fill="#16a34a" stroke="#dcfce7" strokeWidth="0.9" />
-            <text x="488" y="204" fill="#ffffff" fontSize="11" fontWeight="900" textAnchor="middle">
-              {state.manualLockGear !== null ? 'M' : state.brandModeActive ? 'S' : 'C'}
+            {(() => {
+              const amgGears =
+                state.transmissionType === '4AT'
+                  ? ['P', 'R', 'N', 'D', '3', '2', 'L']
+                  : state.transmissionType === 'CVT'
+                  ? ['P', 'R', 'N', 'D', 'S', 'B']
+                  : state.transmissionType === '5MT' || state.transmissionType === '6MT'
+                  ? ['R', 'N', '1', '2', '3', '4', '5', ...(state.transmissionType === '6MT' ? ['6'] : [])]
+                  : ['P', 'R', 'N', 'D', 'S'];
+              const step = amgGears.length >= 7 ? 10 : amgGears.length === 6 ? 11.5 : 13;
+              const mid = (amgGears.length - 1) / 2;
+              const pillW = amgGears.length >= 7 ? 9.5 : 12;
+              return (
+                <g transform="translate(444, 204)" textAnchor="middle" fontSize={amgGears.length >= 7 ? '10' : '11.2'} fontWeight="800" fontFamily="Outfit, sans-serif">
+                  {amgGears.map((g, i) => {
+                    const active = isPowered && state.gearSelector === g;
+                    const gx = (i - mid) * step;
+                    return (
+                      <g key={`amg-g-${g}`}>
+                        {active && (
+                          <rect
+                            x={gx - pillW / 2}
+                            y="-10"
+                            width={pillW}
+                            height="13.5"
+                            rx="2"
+                            fill="#ffffff"
+                          />
+                        )}
+                        <text x={gx} y="0" fill={active ? '#0b0d11' : '#fef3c7'}>
+                          {g}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            })()}
+            <rect x="484" y="192" width="16" height="16" rx="2.5" fill="#16a34a" stroke="#dcfce7" strokeWidth="0.9" />
+            <text x="492" y="204" fill="#ffffff" fontSize="11" fontWeight="900" textAnchor="middle">
+              {state.manualLockGear !== null
+                ? 'M'
+                : state.gearSelector === 'S' || state.brandModeActive
+                ? 'S'
+                : 'C'}
             </text>
 
             <text x="460" y="228" fill="#ffffff" fontSize="13" fontWeight="800" fontFamily="JetBrains Mono, monospace" textAnchor="middle">
@@ -884,9 +944,12 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
   // ===========================================================================
   if (variant === '2.0-TDI') {
     const maxVwSpd = isMph ? 160 : 260;
-    const rpmAngle = 135 + (Math.min(6000, displayRpm) / 6000) * 270;
-    const spdAngle = 135 + Math.min(360, (speedInUnit / maxVwSpd) * 270);
-    const tempAngle = 210 + tempFrac * 120;
+    const rpmAngle = 135 + (Math.max(0, displayRpm) / 6000) * 270;
+    const rpmVelDeg = (nm.rpmPerSec / 6000) * 270;
+    const spdAngle = 135 + (speedInUnit / maxVwSpd) * 270;
+    const spdVelDeg = (speedUnitPerSec / maxVwSpd) * 270;
+    const vwTempFrac = Math.max(0, Math.min(1, (props.tempClamped - 50) / 80));
+    const tempAngle = 210 + vwTempFrac * 120;
     const fuelAngle = 210 + effectiveFuel * 120;
     const glowBlink = Math.floor(performance.now() / 260) % 2 === 0;
     const glowLit =
@@ -1077,10 +1140,10 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
         </g>
 
         <g style={{ opacity: effNeedleOpacity }}>
-          {renderClusterNeedle(242, 176, rpmAngle, 92, '#ef4444', '#181a20', '#52525b', 20, isPowered || dashLightsOn, 2.8, 1.0)}
+          {renderClusterNeedle(242, 176, rpmAngle, 92, '#ef4444', '#181a20', '#52525b', 20, isPowered || dashLightsOn, 2.8, 1.0, rpmVelDeg)}
           {renderClusterNeedle(418, 226, tempAngle, 29, '#ef4444', '#181a20', '#52525b', 6, isPowered || dashLightsOn, 1.8, 0.7)}
           {renderClusterNeedle(502, 226, fuelAngle, 29, '#ef4444', '#181a20', '#52525b', 6, isPowered || dashLightsOn, 1.8, 0.7)}
-          {renderClusterNeedle(678, 176, spdAngle, 92, '#ef4444', '#181a20', '#52525b', 20, isPowered || dashLightsOn, 2.8, 1.0)}
+          {renderClusterNeedle(678, 176, spdAngle, 92, '#ef4444', '#181a20', '#52525b', 20, isPowered || dashLightsOn, 2.8, 1.0, spdVelDeg)}
         </g>
 
         <ClusterOemTelltales props={props} y={310} />
@@ -1092,10 +1155,12 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
   // 5. BMW E46 M3 (S54 INLINE-6) — METALLIC GREY D-DIALS -> BMW AMBER NIGHT BACKLIGHT
   // ===========================================================================
   const maxM3Spd = isMph ? 180 : 300;
-  const spdAngle = 148 + Math.min(360, (speedInUnit / maxM3Spd) * 244);
+  const spdAngle = 148 + (speedInUnit / maxM3Spd) * 244;
+  const spdVelDeg = (speedUnitPerSec / maxM3Spd) * 244;
   const rpmStart = 152;
   const rpmSweep = 236;
-  const rpmAngle = rpmStart + (Math.min(9000, displayRpm) / 9000) * rpmSweep;
+  const rpmAngle = rpmStart + (Math.max(0, displayRpm) / 9000) * rpmSweep;
+  const rpmVelDeg = (nm.rpmPerSec / 9000) * rpmSweep;
   const fuelAngle = 232 + effectiveFuel * 76;
   const tempAngle = 232 + tempFrac * 76;
   const rawOilClamped = Math.max(50, Math.min(150, state.oilTempC));
@@ -1303,8 +1368,8 @@ export const EuroMuscleClusters: React.FC<BrandClusterProps> = (props) => {
 
       <g style={{ opacity: effNeedleOpacity }}>
         {renderClusterNeedle(106, 234, fuelAngle, 71, '#ff4500', '#181b22', '#475569', 10, isPowered || dashLightsOn, 2.3, 0.85)}
-        {renderClusterNeedle(314, 170, spdAngle, 92, '#ff4500', '#181b22', '#475569', 20, isPowered || dashLightsOn, 2.8, 1.0)}
-        {renderClusterNeedle(598, 170, rpmAngle, 92, '#ff4500', '#181b22', '#475569', 20, isPowered || dashLightsOn, 2.8, 1.0)}
+        {renderClusterNeedle(314, 170, spdAngle, 92, '#ff4500', '#181b22', '#475569', 20, isPowered || dashLightsOn, 2.8, 1.0, spdVelDeg)}
+        {renderClusterNeedle(598, 170, rpmAngle, 92, '#ff4500', '#181b22', '#475569', 20, isPowered || dashLightsOn, 2.8, 1.0, rpmVelDeg)}
         {renderClusterNeedle(598, 240, oilAngle, 34, '#ff4500', '#181b22', '#475569', 7, isPowered || dashLightsOn, 1.9, 0.7)}
         {renderClusterNeedle(810, 234, tempAngle, 71, '#ff4500', '#181b22', '#475569', 10, isPowered || dashLightsOn, 2.3, 0.85)}
       </g>

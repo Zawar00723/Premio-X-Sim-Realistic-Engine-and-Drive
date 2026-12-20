@@ -11,10 +11,14 @@ export type WorkletEngineType =
   | 5 // V8 Turbo Diesel (POWERSTROKE-V8)
   | 6 // V6 Twin Turbo (VR38-V6TT)
   | 7 // Boxer Flat-4 Turbo (EJ257-BOXER)
-  | 8; // Twin-Rotor Wankel Rotary Turbo (13B-ROTARY)
+  | 8 // Twin-Rotor Wankel Rotary Turbo (13B-ROTARY)
+  | 10 // 1.3L 2NZ-FE Corolla XLi VVT-i + Resonant Exhaust
+  | 11 // 4.8L 1LR-GUE 72-deg V10 NA (Lexus LFA)
+  | 12; // 6.5L F140GA 65-deg V12 NA (Ferrari 812 Superfast)
 
 export type ClimateUiTheme =
   | 'premio-green'
+  | 'toyota-corolla-orange'
   | 'supra-amber'
   | 'ek9-lever'
   | 's2000-pod'
@@ -24,7 +28,9 @@ export type ClimateUiTheme =
   | 'gtr-mfd'
   | 'bmw-ihka'
   | 'sti-crimson'
-  | 'rx7-rotary';
+  | 'rx7-rotary'
+  | 'lfa-titanium'
+  | 'ferrari-scuderia';
 
 export interface ClimateSpec {
   theme: ClimateUiTheme;
@@ -448,6 +454,90 @@ export const ENGINE_CATALOG: Record<EngineVariant, EngineSpec> = {
       compressorDragNm: 5.9,
       idleRpmBump: 115,
       coolingCapacityKw: 4.5,
+    },
+  },
+  '2NZ-FE': {
+    id: '2NZ-FE',
+    category: 'Toyota',
+    vehicleTitle: '2012 Toyota Corolla 1.3 XLi',
+    modelLabel: 'Corolla 1.3 XLi',
+    subtitle: '85 HP · 121 Nm · 5MT · Amber-Orange Dash',
+    layoutBadge: '2NZ-FE 5MT',
+    driveLayout: 'FWD',
+    tireSizeLabel: '195/65R15',
+    tireCompoundMu: 0.95,
+    hasAbs: true,
+    hasTcs: false,
+    hasEsp: false,
+    diffTypeLabel: 'Open Diff',
+    hasLsd: false,
+    brandFeatureName: 'ECO DRIVE',
+    brandFeatureDesc: 'Corolla VVT-i ECO throttle map — smooth city response & gentle low-gear fueling',
+    displacementL: 1.3,
+    transmissionLabel: '5MT C50',
+    transmissionType: '5MT',
+    peakTorqueNm: 121,
+    peakHp: 85,
+    redlineRpm: 6400,
+    fuelCutRpm: 6600,
+    warmIdleRpm: 720,
+    finalDrive: 4.312,
+    stallRpm: 0,
+    vehicleMassKg: 1185,
+    topSpeedKmh: 175,
+    tireCircumferenceM: 1.997,
+    gearRatios: {
+      [-1]: 3.25,
+      0: 0,
+      1: 3.545,
+      2: 1.904,
+      3: 1.31,
+      4: 0.969,
+      5: 0.815,
+    },
+    isDiesel: false,
+    hasGlowPlugs: false,
+    hasTurbo: false,
+    isTwinTurbo: false,
+    maxBoostPsi: 0,
+    offThrottleFlutter: false,
+    isVtec: false,
+    vtecCrossoverRpm: 0,
+    isRotary: false,
+    isBoxer: false,
+    isV8: false,
+    isV6: false,
+    isItb: false,
+    workletEngineType: 10,
+    workletPitchScale: 1.035,
+    cylinders: 4,
+    aeroCdA: 0.29 * 2.22,
+    maxBrakeN: 8300,
+    shiftBuzzerRpm: null,
+    torqueCurveBase: [
+      [600, 86],
+      [1500, 98],
+      [2500, 108],
+      [3500, 116],
+      [4400, 121],
+      [5200, 115],
+      [6000, 100.8], // 85 HP @ 6,000 RPM
+      [6400, 91],
+      [6750, 76],
+    ],
+    boostTorqueGainAtMax: 0,
+    accentColor: 'orange',
+    climate: {
+      theme: 'toyota-corolla-orange',
+      unitLabel: 'COROLLA MANUAL HVAC',
+      hasAuto: false,
+      isDualZone: false,
+      hasClockCompass: false,
+      hasOutsideTempButton: false,
+      maxFanSteps: 4,
+      compressorDragNm: 5.5,
+      idleRpmBump: 115,
+      coolingCapacityKw: 4.4,
     },
   },
   'B16B-VTEC': {
@@ -1382,6 +1472,184 @@ export const ENGINE_CATALOG: Record<EngineVariant, EngineSpec> = {
       coolingCapacityKw: 4.4,
     },
   },
+  '1LR-V10': {
+    id: '1LR-V10',
+    category: 'Turbo & Icons',
+    vehicleTitle: '2011 Lexus LFA (LFA10)',
+    modelLabel: 'Lexus LFA 1LR-GUE V10',
+    subtitle: '560 PS · 480 Nm · 4.8L NA V10 · 6-ASG',
+    layoutBadge: '4.8L V10 · 9.5k',
+    driveLayout: 'RWD',
+    tireSizeLabel: '305/30ZR20 RE070',
+    tireCompoundMu: 1.24,
+    hasAbs: true,
+    hasTcs: true,
+    hasEsp: true,
+    tcsName: 'TRC',
+    espName: 'VDIM',
+    diffTypeLabel: 'Torsen LSD',
+    hasLsd: true,
+    brandFeatureName: 'SPORT',
+    brandFeatureDesc: 'Yamaha-tuned high-rev shift response & redline TFT flash',
+    displacementL: 4.8,
+    transmissionLabel: '6-ASG Paddle',
+    transmissionType: 'DSG6',
+    peakTorqueNm: 480,
+    peakHp: 552,
+    redlineRpm: 9000,
+    fuelCutRpm: 9500,
+    warmIdleRpm: 850,
+    finalDrive: 3.82,
+    stallRpm: 0,
+    vehicleMassKg: 1480,
+    topSpeedKmh: 325,
+    tireCircumferenceM: 2.17,
+    gearRatios: {
+      [-1]: 3.231,
+      0: 0,
+      1: 3.231,
+      2: 2.188,
+      3: 1.609,
+      4: 1.233,
+      5: 0.97,
+      6: 0.793,
+    },
+    isDiesel: false,
+    hasGlowPlugs: false,
+    hasTurbo: false,
+    isTwinTurbo: false,
+    maxBoostPsi: 0,
+    offThrottleFlutter: false,
+    isVtec: false,
+    vtecCrossoverRpm: 0,
+    isRotary: false,
+    isBoxer: false,
+    isV8: false,
+    isV6: false,
+    isItb: true,
+    workletEngineType: 11,
+    workletPitchScale: 1.0,
+    cylinders: 10,
+    aeroCdA: 0.31 * 1.82,
+    maxBrakeN: 16200,
+    shiftBuzzerRpm: 8800,
+    torqueCurveBase: [
+      [850, 265],
+      [2500, 360],
+      [3700, 432], // 90% of peak torque available from 3,700 RPM
+      [5000, 462],
+      [6800, 480], // 480 Nm peak
+      [8000, 468],
+      [8700, 452], // 560 PS (412 kW) @ 8,700 RPM
+      [9000, 438],
+      [9500, 395],
+    ],
+    boostTorqueGainAtMax: 0,
+    accentColor: 'red',
+    climate: {
+      theme: 'lfa-titanium',
+      unitLabel: 'LFA V10 CLIMATE',
+      hasAuto: true,
+      isDualZone: true,
+      hasClockCompass: false,
+      hasOutsideTempButton: true,
+      hasEcoButton: false,
+      hasMaxAc: true,
+      maxFanSteps: 7,
+      compressorDragNm: 5.5,
+      idleRpmBump: 80,
+      coolingCapacityKw: 5.8,
+    },
+  },
+  'F140-V12': {
+    id: 'F140-V12',
+    category: 'Turbo & Icons',
+    vehicleTitle: '2018 Ferrari 812 Superfast',
+    modelLabel: 'Ferrari 812 F140GA V12',
+    subtitle: '800 PS · 718 Nm · 6.5L NA V12 · 7-DCT',
+    layoutBadge: '6.5L V12 · 9k',
+    driveLayout: 'RWD',
+    tireSizeLabel: '315/35ZR20 PZero',
+    tireCompoundMu: 1.26,
+    hasAbs: true,
+    hasTcs: true,
+    hasEsp: true,
+    tcsName: 'F1-Trac',
+    espName: 'ESC',
+    diffTypeLabel: 'E-Diff 3',
+    hasLsd: true,
+    brandFeatureName: 'RACE',
+    brandFeatureDesc: 'Manettino RACE map — instant F1 shiftlights & crisp throttle bark',
+    displacementL: 6.5,
+    transmissionLabel: 'F1 Dual-Clutch',
+    transmissionType: 'DSG6',
+    peakTorqueNm: 718,
+    peakHp: 789,
+    redlineRpm: 8900,
+    fuelCutRpm: 9000,
+    warmIdleRpm: 820,
+    finalDrive: 4.18,
+    stallRpm: 0,
+    vehicleMassKg: 1630,
+    topSpeedKmh: 340,
+    tireCircumferenceM: 2.285,
+    gearRatios: {
+      [-1]: 3.08,
+      0: 0,
+      1: 3.08,
+      2: 2.18,
+      3: 1.63,
+      4: 1.29,
+      5: 1.03,
+      6: 0.81,
+    },
+    isDiesel: false,
+    hasGlowPlugs: false,
+    hasTurbo: false,
+    isTwinTurbo: false,
+    maxBoostPsi: 0,
+    offThrottleFlutter: false,
+    isVtec: false,
+    vtecCrossoverRpm: 0,
+    isRotary: false,
+    isBoxer: false,
+    isV8: false,
+    isV6: false,
+    isItb: true,
+    workletEngineType: 12,
+    workletPitchScale: 1.0,
+    cylinders: 12,
+    aeroCdA: 0.32 * 2.02,
+    maxBrakeN: 17500,
+    shiftBuzzerRpm: null,
+    torqueCurveBase: [
+      [820, 390],
+      [2500, 520],
+      [3500, 574], // 80% torque from 3,500 RPM
+      [5500, 675],
+      [7000, 718], // 718 Nm peak
+      [8000, 694],
+      [8500, 661], // 800 PS (588 kW) @ 8,500 RPM
+      [8900, 628],
+      [9100, 560],
+    ],
+    boostTorqueGainAtMax: 0,
+    accentColor: 'amber',
+    climate: {
+      theme: 'ferrari-scuderia',
+      unitLabel: '812 MANETTINO HVAC',
+      hasAuto: true,
+      isDualZone: true,
+      hasClockCompass: false,
+      hasOutsideTempButton: true,
+      hasEcoButton: false,
+      hasMaxAc: true,
+      maxFanSteps: 7,
+      compressorDragNm: 6.2,
+      idleRpmBump: 85,
+      coolingCapacityKw: 6.4,
+    },
+  },
 };
 
 export const ENGINE_LIST: EngineSpec[] = [
@@ -1389,6 +1657,7 @@ export const ENGINE_LIST: EngineSpec[] = [
   ENGINE_CATALOG['1ZZ-FE-4WD'],
   ENGINE_CATALOG['1AZ-FSE'],
   ENGINE_CATALOG['1NZ-FE'],
+  ENGINE_CATALOG['2NZ-FE'],
   ENGINE_CATALOG['B16B-VTEC'],
   ENGINE_CATALOG['F20C-VTEC'],
   ENGINE_CATALOG['COYOTE-V8'],
@@ -1399,6 +1668,8 @@ export const ENGINE_LIST: EngineSpec[] = [
   ENGINE_CATALOG['S54-I6'],
   ENGINE_CATALOG['EJ257-BOXER'],
   ENGINE_CATALOG['13B-ROTARY'],
+  ENGINE_CATALOG['1LR-V10'],
+  ENGINE_CATALOG['F140-V12'],
   ENGINE_CATALOG['2.0-TDI'],
 ];
 
@@ -1412,6 +1683,7 @@ export function getDefaultOdometerKm(variant: EngineVariant): number {
     '1ZZ-FE-4WD': 108450,
     '1AZ-FSE': 76890,
     '1NZ-FE': 84320,
+    '2NZ-FE': 25267, // Exact reference 2012 Corolla 1.3 XLi photo
     'B16B-VTEC': 118420,
     'F20C-VTEC': 68910,
     'COYOTE-V8': 28410,
@@ -1423,6 +1695,8 @@ export function getDefaultOdometerKm(variant: EngineVariant): number {
     'S54-I6': 94180,
     'EJ257-BOXER': 78530,
     '13B-ROTARY': 53920,
+    '1LR-V10': 4180,
+    'F140-V12': 6840,
   };
   return defaults[variant] ?? 92111;
 }
@@ -1442,14 +1716,17 @@ export interface VehicleOdoSnapshot {
 const ODO_STORAGE_KEY = 'premio_vehicle_odometers_v1';
 
 export function getDefaultOdoSnapshot(variant: EngineVariant): VehicleOdoSnapshot {
+  const tripAKm = 142.8;
+  const tripBKm = 18.4;
+  const baseKmL = variant === '1LR-V10' ? 5.4 : variant === 'F140-V12' ? 5.5 : 12.8;
   return {
     odometerKm: getDefaultOdometerKm(variant),
-    tripAKm: 142.8,
-    tripBKm: 18.4,
+    tripAKm,
+    tripBKm,
     tripATimeSec: 4620,
     tripBTimeSec: 615,
-    tripAFuelL: 11.15,
-    tripBFuelL: 1.44,
+    tripAFuelL: Math.round((tripAKm / baseKmL) * 100) / 100,
+    tripBFuelL: Math.round((tripBKm / baseKmL) * 100) / 100,
     serviceDueKm: 3840,
     odoMode: 'ODO',
   };

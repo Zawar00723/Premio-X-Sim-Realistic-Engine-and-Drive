@@ -8,6 +8,35 @@ export type Drive3DTimeOfDay = 'DAY' | 'DUSK' | 'NIGHT';
 
 export type Drive3DSteerStyle = 'WHEEL' | 'BUTTONS';
 
+export type Drive3DMapId = 'CIRCUIT' | 'MOUNTAIN' | 'HIGHWAY' | 'DRAG_STRIP';
+
+export interface FuelStationZone {
+  sampleIdx: number;
+  side: 1 | -1; // +1 right shoulder, -1 left shoulder
+  bayHalfLenM: number; // parking pad half-length along road tangent
+  bayCenterLatM: number; // lateral offset from centerline to pump bay pad center
+  bayHalfWidthM: number; // half width of fueling zone
+  taperLenM: number; // smooth guardrail widening ramp length
+  brandName: string;
+  priceLabel: string;
+}
+
+export interface Drive3DMapMeta {
+  id: Drive3DMapId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  lanesPerSide: number;
+  hasMedianDivider: boolean;
+  medianHalfWidth: number;
+  defaultTrafficCount: number;
+  speedLimitLtvKmh: number;
+  speedLimitHtvKmh: number;
+  fuelStation: FuelStationZone;
+  isDragStrip?: boolean;
+  isInfinite?: boolean;
+}
+
 export interface Drive3DCameraSettings {
   fovOffset: number;
   seatZOffset: number;
@@ -22,6 +51,7 @@ export interface Drive3DPreferences {
   timeOfDay: Drive3DTimeOfDay;
   trafficEnabled: boolean;
   steerStyle: Drive3DSteerStyle;
+  mapId: Drive3DMapId;
   cameraSettings: Drive3DCameraSettings;
 }
 
@@ -41,12 +71,25 @@ export type CabinTrimStyle =
 
 export type TrafficVehicleKind = 'SEDAN' | 'COUPE' | 'SUV' | 'PICKUP' | 'VAN';
 
+export type TrafficVehicleClass = 'LTV' | 'HTV';
+
+export type TrafficDriverBehavior =
+  | 'DISCIPLINED'
+  | 'SPEEDER'
+  | 'SLOW_CRUISER'
+  | 'STUBBORN'
+  | 'AGGRESSIVE';
+
 export interface TrafficVehicleState {
   id: number;
   kind: TrafficVehicleKind;
+  vehicleClass: TrafficVehicleClass;
+  behavior: TrafficDriverBehavior;
   colorHex: number;
   trackDistM: number; // position along track centerline (0..totalLengthM)
-  laneOffsetM: number; // + right lane (same dir), - left lane (oncoming)
+  laneOffsetM: number; // - LEFT lane (forward LHT), + RIGHT lane (oncoming LHT)
+  targetLaneOffsetM: number;
+  baseLaneOffsetM: number;
   direction: 1 | -1; // +1 forward around track, -1 oncoming
   speedMs: number;
   targetSpeedMs: number;
@@ -60,6 +103,14 @@ export interface TrafficVehicleState {
   wheelSpinRad: number;
   braking: boolean;
   hitCooldownSec: number;
+  yieldingTimerSec: number;
+  yieldCooldownSec: number;
+  signalSide: -1 | 0 | 1;
+  roadPitchRad?: number;
+  brakePitchRad?: number;
+  hazardOn?: boolean;
+  laneChangeCooldownSec?: number;
+  speedWobblePhase?: number;
 }
 
 export interface VehicleChassisProfile {
@@ -100,8 +151,14 @@ export interface TrackSample {
   nx: number;
   nz: number;
   halfWidth: number;
+  leftHalfWidth: number;
+  rightHalfWidth: number;
   curbWidth: number;
   barrierHalfWidth: number;
+  leftBarrierHalfWidth: number;
+  rightBarrierHalfWidth: number;
+  medianHalfWidth: number;
+  inFuelBay: boolean;
   distFromStartM: number;
   curvature: number;
 }
@@ -114,6 +171,10 @@ export interface TrackQueryResult {
   onAsphalt: boolean;
   onCurb: boolean;
   offRoad: boolean;
+  inFuelStationZone: boolean;
+  distToFuelStationM: number;
+  hitMedianDivider: boolean;
+  medianHalfWidth: number;
   tx: number;
   tz: number;
   nx: number;
@@ -167,4 +228,23 @@ export interface Drive3DState {
   bestLapTimeSec: number | null;
   wallImpactShock: number;
   trafficImpactShock: number;
+  drivenWheelOverspeedKmh?: number;
+  mapId?: Drive3DMapId;
+  inFuelStationZone?: boolean;
+  fuelingActive?: boolean;
+  distToFuelStationM?: number;
+  dragStatus?: 'READY' | 'RUNNING' | 'FINISHED';
+  dragRunTimeSec?: number;
+  dragRunDistM?: number;
+  dragZeroToHundredSec?: number | null;
+  dragQuarterMileSec?: number | null;
+  dragQuarterTrapKmh?: number | null;
+  dragHalfMileSec?: number | null;
+  dragHalfTrapKmh?: number | null;
+  roadPitchRad?: number;
+  roadSlopePercent?: number;
+  brakeTempC?: number;
+  brakeFadeFactor?: number;
+  roadChunkIdx?: number;
+  roadSeed?: number;
 }

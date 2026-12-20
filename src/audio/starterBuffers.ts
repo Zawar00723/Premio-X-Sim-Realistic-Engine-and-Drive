@@ -69,16 +69,16 @@ const STARTER_PROFILES: Record<StarterMotorClass, StarterSynthParams> = {
     brushNoiseGain: 0.26,
     rotaryFlutter: false,
   },
-  // Distinctive Mazda 13B twin-rotor cranking cadence (classic chug-chug-chug)
+  // Distinctive Mazda 13B twin-rotor cranking cadence (classic smooth ~6 Hz FD3S chug-chug-chug)
   ROTARY_13B: {
-    pulsesPerCycle: 12,
-    nominalPulseHz: 10.4,
-    gearHz: 365,
-    gearHarmMix: 0.23,
-    thumpHz: 86,
-    compressionDrag: 0.26,
-    airGulpGain: 0.32,
-    brushNoiseGain: 0.22,
+    pulsesPerCycle: 9,
+    nominalPulseHz: 6.2,
+    gearHz: 312,
+    gearHarmMix: 0.16,
+    thumpHz: 108,
+    compressionDrag: 0.27,
+    airGulpGain: 0.25,
+    brushNoiseGain: 0.13,
     rotaryFlutter: true,
   },
 };
@@ -190,8 +190,12 @@ function buildStarterAudioBuffer(
   let gearPhase = 0;
   let thumpState = 0;
   let thumpVel = 0;
+  let housingState = 0;
+  let housingVel = 0;
   const thumpOmega = (2 * Math.PI * params.thumpHz) / sr;
   const thumpDamp = 1 - Math.min(0.06, (28 / sr) * (params.thumpHz / 65));
+  const housingOmega = (2 * Math.PI * 198) / sr;
+  const housingDamp = 1 - Math.min(0.06, 44 / sr);
 
   for (let i = 0; i < length; i++) {
     const spd = speedCurve[i];
@@ -212,15 +216,27 @@ function buildStarterAudioBuffer(
         commHalf * 0.24) *
       (0.55 + 0.45 * spd);
 
-    // 2. Compression stroke TDC envelope (sharp intake-to-TDC resistance peak around strokeFrac ~ 0.12)
+    // 2. Compression stroke TDC envelope (smooth bell on rotary, crisp TDC punch on piston)
     const tdcDist = Math.min(strokeFrac, 1 - strokeFrac);
-    const tdcEnvelope = Math.exp(-Math.pow((strokeFrac - 0.14) / 0.17, 2));
-    const impactImpulse = strokeFrac < 0.04 ? Math.sin((strokeFrac / 0.04) * Math.PI) * 0.65 : 0;
+    const tdcEnvelope = Math.exp(-Math.pow((strokeFrac - 0.14) / (params.rotaryFlutter ? 0.22 : 0.17), 2));
+    const impactImpulse = params.rotaryFlutter
+      ? strokeFrac < 0.18
+        ? Math.pow(Math.sin((strokeFrac / 0.18) * Math.PI), 1.35) * 0.34
+        : 0
+      : strokeFrac < 0.04
+      ? Math.sin((strokeFrac / 0.04) * Math.PI) * 0.65
+      : 0;
 
-    // Excite damped crankcase cylinder thump resonator every compression stroke
+    // Excite damped crankcase/housing thump resonator every compression stroke
     const excitation = impactImpulse + tdcEnvelope * 0.045;
     thumpVel = thumpVel * thumpDamp - thumpOmega * thumpOmega * thumpState + excitation * 0.09;
     thumpState += thumpVel;
+
+    if (params.rotaryFlutter) {
+      const hExcite = tdcEnvelope * 0.032 + impactImpulse * 0.14;
+      housingVel = housingVel * housingDamp - housingOmega * housingOmega * housingState + hExcite * 0.075;
+      housingState += housingVel;
+    }
 
     // 3. Air compression "chuff / gulp" + DC brush rasp synced to stroke effort
     const strokeTorqueLoad = 0.48 + 0.85 * tdcEnvelope + 0.25 * Math.exp(-tdcDist * 14);
@@ -229,8 +245,9 @@ function buildStarterAudioBuffer(
     const lowRumble = rumbleNoise[i] * 0.72 * (0.65 + 0.8 * tdcEnvelope);
 
     const sample =
-      gearSignal * 0.24 +
-      thumpState * 0.62 +
+      gearSignal * (params.rotaryFlutter ? 0.26 : 0.24) +
+      thumpState * (params.rotaryFlutter ? 0.58 : 0.62) +
+      (params.rotaryFlutter ? housingState * 0.72 : 0) +
       airSignal +
       brushSignal +
       lowRumble;

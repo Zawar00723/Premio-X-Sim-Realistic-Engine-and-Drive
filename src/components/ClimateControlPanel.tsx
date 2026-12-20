@@ -101,6 +101,7 @@ interface ClimateControlPanelProps {
   onStepFan: (delta: number) => void;
   onSetFanExact?: (level: number) => void;
   onCycleVentMode: () => void;
+  onSetVentMode?: (mode: HvacVentMode) => void;
   onSetFrontDefrost?: () => void;
   onToggleRearDefrost?: () => void;
   onToggleRecirc: () => void;
@@ -228,6 +229,7 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
   onStepFan,
   onSetFanExact,
   onCycleVentMode,
+  onSetVentMode,
   onSetFrontDefrost,
   onToggleRearDefrost,
   onToggleRecirc,
@@ -404,6 +406,28 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
           btnActive: 'bg-red-500/25 border-red-400/70 text-red-100',
           btnIdle: 'tex-abs-switch border-red-500/20 text-slate-300 hover:text-white',
         };
+      case 'toyota-corolla-orange':
+        return {
+          bezel: mainLightsOn
+            ? 'bg-[#17181d] border-[#ff7b18]/50'
+            : 'bg-[#17181d] border-slate-400/25',
+          lcd: isPowered
+            ? mainLightsOn
+              ? 'bg-[#1e0d04] border-[#ff7b18]/55 text-[#ff8b30] shadow-[inset_0_0_12px_rgba(255,123,24,0.28)]'
+              : 'bg-[#11151d] border-slate-500/35 text-slate-200'
+            : mainLightsOn
+            ? 'bg-[#180b04] border-[#ff7b18]/35 text-[#ff7b18]/75'
+            : 'bg-[#0c0e13] border-white/[0.06] text-slate-600',
+          btnLegend: mainLightsOn
+            ? 'text-[#ff8b30] drop-shadow-[0_0_5px_rgba(255,123,24,0.65)]'
+            : 'text-slate-200',
+          btnActive: mainLightsOn
+            ? 'bg-orange-500/25 border-[#ff7b18]/75 text-orange-100'
+            : 'bg-sky-500/20 border-sky-400/60 text-sky-100',
+          btnIdle: mainLightsOn
+            ? 'tex-abs-switch border-[#ff7b18]/30 text-[#ffa154] hover:text-orange-100'
+            : 'tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white',
+        };
       case 'ek9-lever':
       case 's2000-pod':
       case 'rx7-rotary':
@@ -456,7 +480,7 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
                       : 'OFF'}
                   </span>
                 </span>
-              ) : isMechanicalHonda ? (
+              ) : isMechanicalHonda || climate.theme === 'toyota-corolla-orange' ? (
                 <span className="inline-flex items-center gap-1">
                   <span
                     key={`m-fan-${fanDialAnim.stepKey}`}
@@ -938,6 +962,491 @@ export const ClimateControlPanel: React.FC<ClimateControlPanelProps> = ({
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ===========================================================================
+  // 2012 TOYOTA COROLLA 1.3 XLi (E140) 3-DIAL METALLIC SILVER UNIT (PHOTO REPLICA)
+  // ===========================================================================
+  if (climate.theme === 'toyota-corolla-orange') {
+    // Rotary dial angles match physical photo arcs
+    const ventAngleMap: Record<HvacVentMode, number> = {
+      FACE: 0,
+      BI_LEVEL: -48,
+      FOOT: -102,
+      DEFROST: 96,
+    };
+    const ventAngleDeg = ventAngleMap[state.acVentMode] ?? 0;
+    const fanAngles = [-80, -40, 0, 40, 80];
+    const fanStep = Math.max(0, Math.min(4, Math.round(state.acFanSpeed)));
+    const fanAngleDeg = fanAngles[fanStep] ?? -80;
+    const tempAngleDeg = -108 + tempNorm * 216;
+
+    const corollaInk = mainLightsOn ? '#ff8b2b' : '#f1f5f9';
+    const corollaGlowClass = mainLightsOn
+      ? 'drop-shadow-[0_0_5px_rgba(255,123,24,0.85)]'
+      : '';
+    const corollaKnobRim =
+      'bg-gradient-to-b from-[#eef1f5] via-[#adb4be] to-[#6d747e] shadow-[0_6px_14px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.85)]';
+    const corollaWell =
+      'bg-gradient-to-b from-[#5e656f] via-[#838a94] to-[#b5bcc6] shadow-[inset_0_3px_7px_rgba(0,0,0,0.68),0_1px_0_rgba(255,255,255,0.45)]';
+    const selectVent = (mode: HvacVentMode) => {
+      if (onSetVentMode) onSetVentMode(mode);
+      else if (mode === 'DEFROST' && onSetFrontDefrost) onSetFrontDefrost();
+      else onCycleVentMode();
+    };
+
+    return (
+      <div className="w-full flex flex-col gap-1.5 select-none">
+        {/* Driver Comfort & A/C Compressor Telemetry Hairline */}
+        <div className="flex items-center justify-between gap-1 text-[9px] font-mono-tabular px-0.5 min-w-0">
+          <span
+            className={`px-1.5 py-[1px] rounded border text-[9px] font-semibold truncate min-w-0 ${driverBadgeClass}`}
+            title={`Driver Comfort Score: ${state.driverComfortScore}%`}
+          >
+            {state.driverNeedMsg}
+          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            <span
+              className={`px-1 py-[1px] rounded text-[9px] font-semibold ${hvacRightChip.cls}`}
+              title={hvacRightChip.title}
+            >
+              {hvacRightChip.text}
+            </span>
+            {compactMobile && (
+              <button
+                type="button"
+                {...instantPointerButton(() => setMobileExpanded(false))}
+                className="touch-none px-1.5 py-[1px] rounded border border-white/15 text-[9px] text-slate-300 cursor-pointer"
+              >
+                ▴
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* BRUSHED METALLIC SILVER E140 FASCIA */}
+        <div
+          className="relative w-full rounded-2xl border border-[#565c66] overflow-hidden shadow-[0_10px_28px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(255,255,255,0.65)]"
+          style={{
+            background:
+              'linear-gradient(172deg, #d7dce2 0%, #b5bcc5 36%, #99a0aa 72%, #868d97 100%)',
+          }}
+        >
+          {/* Subtle upper trim bezel line */}
+          <div className="h-[3px] w-full bg-gradient-to-r from-[#2c3037] via-[#4a505a] to-[#2c3037] border-b border-white/40" />
+
+          {/* 3-DIAL HORIZONTAL ROW */}
+          <div className="px-2 py-2.5 grid grid-cols-3 items-center gap-1.5">
+            {/* ------------------------------------------------------------- */}
+            {/* LEFT DIAL: VENTILATION MODE + CENTER RECIRCULATION PUSHBUTTON */}
+            {/* ------------------------------------------------------------- */}
+            <div className="flex flex-col items-center">
+              <div className={`relative w-[96px] h-[96px] rounded-full p-[5px] flex items-center justify-center ${corollaWell}`}>
+                {/* Silver knurled outer ring */}
+                <div
+                  className={`relative w-full h-full rounded-full p-[5px] flex items-center justify-center ${corollaKnobRim}`}
+                  style={{
+                    backgroundImage:
+                      'repeating-conic-gradient(from 0deg, rgba(255,255,255,0.22) 0deg 3deg, rgba(30,34,40,0.28) 3deg 6deg), linear-gradient(160deg, #eef1f5 0%, #aeb5bf 48%, #6d747e 100%)',
+                  }}
+                >
+                  {/* Rotating pointer notch */}
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      transform: `rotate(${ventAngleDeg}deg)`,
+                      transition: 'transform 190ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                  >
+                    <span
+                      className="block w-[4px] h-[7px] rounded-b-sm mx-auto mt-[1px]"
+                      style={{
+                        backgroundColor: mainLightsOn ? '#ff8b2b' : '#f8fafc',
+                        boxShadow: mainLightsOn
+                          ? '0 0 6px rgba(255,123,24,0.95)'
+                          : '0 0 3px rgba(0,0,0,0.65)',
+                      }}
+                    />
+                  </div>
+
+                  {/* Black dial face */}
+                  <div className="relative w-full h-full rounded-full bg-gradient-to-b from-[#23262c] via-[#191b20] to-[#121418] border border-black/80 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] flex items-center justify-center">
+                    {/* FACE (Top 12 o'clock) */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => selectVent('FACE'))}
+                      title="Face Vents"
+                      aria-label="Face Vents"
+                      className={`touch-none absolute top-[3px] left-1/2 -translate-x-1/2 w-6 h-5 flex items-center justify-center cursor-pointer transition-opacity ${
+                        state.acVentMode === 'FACE' ? 'opacity-100' : 'opacity-65 hover:opacity-100'
+                      } ${corollaGlowClass}`}
+                      style={{ color: state.acVentMode === 'FACE' ? (mainLightsOn ? '#ff9b3d' : '#ffffff') : corollaInk }}
+                    >
+                      <PremioAirflowIcon mode="FACE" />
+                    </button>
+
+                    {/* BI-LEVEL (Upper-Left ~10 o'clock) */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => selectVent('BI_LEVEL'))}
+                      title="Bi-Level (Face + Foot)"
+                      aria-label="Bi-Level Vents"
+                      className={`touch-none absolute top-[15px] left-[4px] w-6 h-5 flex items-center justify-center cursor-pointer transition-opacity ${
+                        state.acVentMode === 'BI_LEVEL' ? 'opacity-100' : 'opacity-65 hover:opacity-100'
+                      } ${corollaGlowClass}`}
+                      style={{ color: state.acVentMode === 'BI_LEVEL' ? (mainLightsOn ? '#ff9b3d' : '#ffffff') : corollaInk }}
+                    >
+                      <PremioAirflowIcon mode="BI_LEVEL" />
+                    </button>
+
+                    {/* FOOT (Lower-Left ~7:30) */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => selectVent('FOOT'))}
+                      title="Footwell Vents"
+                      aria-label="Footwell Vents"
+                      className={`touch-none absolute bottom-[12px] left-[6px] w-6 h-5 flex items-center justify-center cursor-pointer transition-opacity ${
+                        state.acVentMode === 'FOOT' ? 'opacity-100' : 'opacity-65 hover:opacity-100'
+                      } ${corollaGlowClass}`}
+                      style={{ color: state.acVentMode === 'FOOT' ? (mainLightsOn ? '#ff9b3d' : '#ffffff') : corollaInk }}
+                    >
+                      <PremioAirflowIcon mode="FOOT" />
+                    </button>
+
+                    {/* FRONT DEFROST (Upper/Lower-Right) */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => selectVent('DEFROST'))}
+                      title="Windshield Defrost + A/C"
+                      aria-label="Windshield Defrost"
+                      className={`touch-none absolute bottom-[12px] right-[5px] w-6 h-5 flex items-center justify-center cursor-pointer transition-opacity ${
+                        state.acVentMode === 'DEFROST' ? 'opacity-100' : 'opacity-65 hover:opacity-100'
+                      } ${corollaGlowClass}`}
+                      style={{ color: state.acVentMode === 'DEFROST' ? '#fb923c' : corollaInk }}
+                    >
+                      <svg viewBox="0 0 22 16" className="w-4 h-3" aria-hidden="true">
+                        <path
+                          d="M3 11 L6 4 L16 4 L19 11 Z"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinejoin="round"
+                        />
+                        <path
+                          d="M8.5 13.5 Q7.5 11 8.5 8.8 M11 13.5 Q10 11 11 8.8 M13.5 13.5 Q12.5 11 13.5 8.8"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.3"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </button>
+
+                    {/* Subtle Foot/Defrost upper-right glyph matching photo symmetry */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => selectVent('DEFROST'))}
+                      title="Foot + Windshield Defrost"
+                      aria-label="Foot and Defrost"
+                      className={`touch-none absolute top-[15px] right-[4px] w-6 h-5 flex items-center justify-center cursor-pointer transition-opacity ${
+                        state.acVentMode === 'DEFROST' ? 'opacity-100' : 'opacity-65 hover:opacity-100'
+                      } ${corollaGlowClass}`}
+                      style={{ color: state.acVentMode === 'DEFROST' ? '#fb923c' : corollaInk }}
+                    >
+                      <PremioAirflowIcon mode="DEFROST" />
+                    </button>
+
+                    {/* CENTER PUSH-BUTTON: RECIRCULATION */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(onToggleRecirc)}
+                      title={state.acRecirculate ? 'Recirculated Cabin Air ON' : 'Fresh Outside Intake ON'}
+                      aria-label="Toggle Air Recirculation"
+                      className={`touch-none relative w-[34px] h-[34px] rounded-full border border-black/85 bg-gradient-to-b from-[#2b2f37] to-[#17191f] shadow-[0_2px_5px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.14)] flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform ${corollaGlowClass}`}
+                      style={{ color: corollaInk }}
+                    >
+                      <PremioCarAirIcon recirculate={state.acRecirculate} className="w-[22px] h-[13px]" />
+                      <span
+                        className={`mt-[1px] w-2.5 h-[2.5px] rounded-full transition-all ${
+                          state.acRecirculate && isPowered
+                            ? 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.95)]'
+                            : 'bg-black/60'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* ------------------------------------------------------------- */}
+            {/* CENTER DIAL: FAN SPEED (0–4) + CENTER REAR DEFOGGER BUTTON    */}
+            {/* ------------------------------------------------------------- */}
+            <div className="flex flex-col items-center translate-y-[2px]">
+              <div className={`relative w-[84px] h-[84px] rounded-full p-[4.5px] flex items-center justify-center ${corollaWell}`}>
+                <div
+                  className={`relative w-full h-full rounded-full p-[4.5px] flex items-center justify-center ${corollaKnobRim}`}
+                  style={{
+                    backgroundImage:
+                      'repeating-conic-gradient(from 0deg, rgba(255,255,255,0.22) 0deg 3deg, rgba(30,34,40,0.28) 3deg 6deg), linear-gradient(160deg, #eef1f5 0%, #aeb5bf 48%, #6d747e 100%)',
+                  }}
+                >
+                  {/* Rotating pointer notch */}
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      transform: `rotate(${fanAngleDeg}deg)`,
+                      transition: 'transform 170ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                  >
+                    <span
+                      className="block w-[3.5px] h-[6.5px] rounded-b-sm mx-auto mt-[1px]"
+                      style={{
+                        backgroundColor: mainLightsOn ? '#ff8b2b' : '#f8fafc',
+                        boxShadow: mainLightsOn
+                          ? '0 0 6px rgba(255,123,24,0.95)'
+                          : '0 0 3px rgba(0,0,0,0.65)',
+                      }}
+                    />
+                  </div>
+
+                  {/* Black dial face with 0, 1, 2, 3, 4 arc */}
+                  <div className="relative w-full h-full rounded-full bg-gradient-to-b from-[#23262c] via-[#191b20] to-[#121418] border border-black/80 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] flex items-center justify-center font-mono-tabular">
+                    {/* Fan OFF / 0 */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => (onSetFanExact ? onSetFanExact(0) : onTurnOff()))}
+                      title="Blower OFF (0)"
+                      aria-label="Fan Speed 0 Off"
+                      className={`touch-none absolute left-[4px] bottom-[21px] w-4 h-4 flex items-center justify-center text-[9px] font-bold cursor-pointer ${corollaGlowClass}`}
+                      style={{ color: fanStep === 0 ? '#ffffff' : corollaInk, opacity: fanStep === 0 ? 1 : 0.72 }}
+                    >
+                      0
+                    </button>
+                    {/* Fan 1 */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => onSetFanExact?.(1))}
+                      title="Blower Speed 1"
+                      aria-label="Fan Speed 1"
+                      className={`touch-none absolute left-[10px] top-[12px] w-4 h-4 flex items-center justify-center text-[10px] font-bold cursor-pointer ${corollaGlowClass}`}
+                      style={{ color: fanStep === 1 ? (mainLightsOn ? '#ff9b3d' : '#ffffff') : corollaInk, opacity: fanStep === 1 ? 1 : 0.72 }}
+                    >
+                      1
+                    </button>
+                    {/* Fan 2 (Top) */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => onSetFanExact?.(2))}
+                      title="Blower Speed 2"
+                      aria-label="Fan Speed 2"
+                      className={`touch-none absolute top-[2px] left-1/2 -translate-x-1/2 w-4 h-4 flex items-center justify-center text-[10.5px] font-bold cursor-pointer ${corollaGlowClass}`}
+                      style={{ color: fanStep === 2 ? (mainLightsOn ? '#ff9b3d' : '#ffffff') : corollaInk, opacity: fanStep === 2 ? 1 : 0.72 }}
+                    >
+                      2
+                    </button>
+                    {/* Fan 3 */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => onSetFanExact?.(3))}
+                      title="Blower Speed 3"
+                      aria-label="Fan Speed 3"
+                      className={`touch-none absolute right-[10px] top-[12px] w-4 h-4 flex items-center justify-center text-[10px] font-bold cursor-pointer ${corollaGlowClass}`}
+                      style={{ color: fanStep === 3 ? (mainLightsOn ? '#ff9b3d' : '#ffffff') : corollaInk, opacity: fanStep === 3 ? 1 : 0.72 }}
+                    >
+                      3
+                    </button>
+                    {/* Fan 4 */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => onSetFanExact?.(4))}
+                      title="Blower Speed 4 (MAX)"
+                      aria-label="Fan Speed 4"
+                      className={`touch-none absolute right-[4px] bottom-[21px] w-4 h-4 flex items-center justify-center text-[10px] font-bold cursor-pointer ${corollaGlowClass}`}
+                      style={{ color: fanStep === 4 ? (mainLightsOn ? '#ff9b3d' : '#ffffff') : corollaInk, opacity: fanStep === 4 ? 1 : 0.72 }}
+                    >
+                      4
+                    </button>
+
+                    {/* Subtle fan icon below 0 matching photo */}
+                    <Fan
+                      className={`w-2.5 h-2.5 absolute bottom-[8px] left-[13px] opacity-75 pointer-events-none ${corollaGlowClass}`}
+                      style={{ color: corollaInk }}
+                    />
+
+                    {/* CENTER PUSH-BUTTON: REAR WINDOW DEFOGGER */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => onToggleRearDefrost?.())}
+                      title="Rear Window Defogger"
+                      aria-label="Toggle Rear Window Defogger"
+                      className={`touch-none relative w-[31px] h-[31px] rounded-full border border-black/85 bg-gradient-to-b from-[#2b2f37] to-[#17191f] shadow-[0_2px_5px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.14)] flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform ${corollaGlowClass}`}
+                      style={{ color: state.rearDefrost && isPowered ? '#fb923c' : corollaInk }}
+                    >
+                      <svg viewBox="0 0 22 16" className="w-[15px] h-[11px]" aria-hidden="true">
+                        <rect
+                          x="2.5"
+                          y="3"
+                          width="17"
+                          height="10"
+                          rx="1.2"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.4"
+                        />
+                        <path
+                          d="M7 14 Q6.2 8 7 2 M11 14 Q10.2 8 11 2 M15 14 Q14.2 8 15 2"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.25"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                      <span
+                        className={`mt-[1px] w-2.5 h-[2.5px] rounded-full transition-all ${
+                          state.rearDefrost && isPowered
+                            ? 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.95)]'
+                            : 'bg-black/60'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* ------------------------------------------------------------- */}
+            {/* RIGHT DIAL: TEMPERATURE BLUE-TO-RED ARC + CENTER A/C BUTTON   */}
+            {/* ------------------------------------------------------------- */}
+            <div className="flex flex-col items-center">
+              <div className={`relative w-[96px] h-[96px] rounded-full p-[5px] flex items-center justify-center ${corollaWell}`}>
+                <div
+                  className={`relative w-full h-full rounded-full p-[5px] flex items-center justify-center ${corollaKnobRim}`}
+                  style={{
+                    backgroundImage:
+                      'repeating-conic-gradient(from 0deg, rgba(255,255,255,0.22) 0deg 3deg, rgba(30,34,40,0.28) 3deg 6deg), linear-gradient(160deg, #eef1f5 0%, #aeb5bf 48%, #6d747e 100%)',
+                  }}
+                >
+                  {/* Rotating pointer notch */}
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      transform: `rotate(${tempAngleDeg}deg)`,
+                      transition: 'transform 170ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                  >
+                    <span
+                      className="block w-[4px] h-[7px] rounded-b-sm mx-auto mt-[1px]"
+                      style={{
+                        backgroundColor: mainLightsOn ? '#ff8b2b' : '#f8fafc',
+                        boxShadow: mainLightsOn
+                          ? '0 0 6px rgba(255,123,24,0.95)'
+                          : '0 0 3px rgba(0,0,0,0.65)',
+                      }}
+                    />
+                  </div>
+
+                  {/* Black dial face with SVG Blue->WhiteTicks->Red arc */}
+                  <div className="relative w-full h-full rounded-full bg-gradient-to-b from-[#23262c] via-[#191b20] to-[#121418] border border-black/80 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] flex items-center justify-center">
+                    <svg viewBox="0 0 80 80" className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
+                      {/* Blue Cold Arc (left) */}
+                      <path
+                        d="M 15.8 55 A 28 28 0 0 1 25 16.5"
+                        fill="none"
+                        stroke="#2ea3f2"
+                        strokeWidth="4.2"
+                        strokeLinecap="round"
+                      />
+                      {/* Neutral top ticks */}
+                      {[-24, -12, 0, 12, 24].map((deg) => (
+                        <line
+                          key={deg}
+                          x1="40"
+                          y1="9"
+                          x2="40"
+                          y2="13.5"
+                          stroke={corollaInk}
+                          strokeWidth="1.8"
+                          transform={`rotate(${deg} 40 40)`}
+                        />
+                      ))}
+                      {/* Red Hot Arc (right) */}
+                      <path
+                        d="M 55 16.5 A 28 28 0 0 1 64.2 55"
+                        fill="none"
+                        stroke="#ef3d2d"
+                        strokeWidth="4.2"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+
+                    {/* Left half tap -> Cooler (-2°C) */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => onStepTemp(-2))}
+                      title="Turn Temperature Cooler"
+                      aria-label="Turn Temperature Cooler"
+                      className="touch-none absolute left-0 top-0 bottom-0 w-1/2 rounded-l-full cursor-pointer"
+                    />
+                    {/* Right half tap -> Warmer (+2°C) */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => onStepTemp(2))}
+                      title="Turn Temperature Warmer"
+                      aria-label="Turn Temperature Warmer"
+                      className="touch-none absolute right-0 top-0 bottom-0 w-1/2 rounded-r-full cursor-pointer"
+                    />
+
+                    {/* CENTER PUSH-BUTTON: A/C */}
+                    <button
+                      type="button"
+                      {...instantPointerButton(onToggleAc)}
+                      title="Toggle A/C Compressor"
+                      aria-label="Toggle A/C"
+                      className={`touch-none relative z-10 w-[34px] h-[34px] rounded-full border border-black/85 bg-gradient-to-b from-[#2b2f37] to-[#17191f] shadow-[0_2px_5px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.14)] flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform ${corollaGlowClass}`}
+                    >
+                      <span
+                        className="text-[9.5px] font-bold tracking-tight leading-none"
+                        style={{ color: state.acEnabled && isPowered ? '#34d399' : corollaInk }}
+                      >
+                        A/C
+                      </span>
+                      <span
+                        className={`mt-[2px] w-2.5 h-[2.5px] rounded-full transition-all ${
+                          state.acEnabled && isPowered
+                            ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.95)]'
+                            : 'bg-black/60'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Lower contoured brushed-silver trim seam + fine temperature slider / status */}
+          <div className="border-t border-[#4b515a]/80 bg-gradient-to-b from-[#cbd1d8] to-[#aeb5bf] px-3 py-1.5 flex items-center justify-between gap-2 text-[9.5px] font-mono-tabular text-[#1e232b]">
+            <span className="font-bold">COLD</span>
+            <input
+              type="range"
+              min={16}
+              max={32}
+              step={1}
+              value={Math.round(state.acSetTempC)}
+              {...pointerRangeProps(16, 32, 1, (val) => onSetTempExact?.(val))}
+              onChange={(e) => onSetTempExact?.(Number(e.target.value))}
+              aria-label="Corolla Temperature Blend Dial"
+              className="touch-none flex-1 h-1.5 rounded-lg appearance-none cursor-pointer bg-gradient-to-r from-[#2ea3f2] via-[#7c838d] to-[#ef3d2d] accent-[#23262c]"
+            />
+            <span className="font-bold">HOT</span>
+            <span className="font-bold px-1.5 py-0.5 rounded bg-[#1d2128] text-[9px] text-[#ff9338] border border-black/60 min-w-[40px] text-center">
+              {formatTempReadout(state.acSetTempC, true)}
+            </span>
           </div>
         </div>
       </div>

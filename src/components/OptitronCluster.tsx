@@ -1,7 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { CVT_GEAR_ORDER, EngineVariant, GEAR_ORDER, SimulatorState, SpeedUnit } from '../types/simulator';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AT6_GEAR_ORDER,
+  CVT_GEAR_ORDER,
+  DSG_GEAR_ORDER,
+  EngineVariant,
+  GEAR_ORDER,
+  SimulatorState,
+  SpeedUnit,
+} from '../types/simulator';
 import { getEngineSpec } from '../engine/engineCatalog';
 import { BrandClusters } from './clusters/BrandClusters';
+import { computeCoolantNormCH, renderNeedleMotionTrails } from './clusters/ClusterPrimitives';
 
 interface OptitronClusterProps {
   state: SimulatorState;
@@ -9,6 +18,8 @@ interface OptitronClusterProps {
   redlineRpm: number;
   speedUnit?: SpeedUnit;
   ambientTempC?: number;
+  bloomIntensity?: number;
+  motionBlurIntensity?: number;
   onToggleOdoMode: () => void;
   onResetTrip: () => void;
   onToggleSeatbelt: () => void;
@@ -64,6 +75,8 @@ const STAGING_SWEEP_CONFIG: Partial<
   'COYOTE-V8': { maxRpm: 8000, maxKmh: 260, maxMph: 160, durationSec: 1.2 },
   'POWERSTROKE-V8': { maxRpm: 4500, maxKmh: 180, maxMph: 100, durationSec: 1.25 },
   'F20C-VTEC': { maxRpm: 9000, maxKmh: 0, maxMph: 0, durationSec: 1.18 },
+  '1LR-V10': { maxRpm: 10000, maxKmh: 0, maxMph: 0, durationSec: 1.15 },
+  'F140-V12': { maxRpm: 10000, maxKmh: 360, maxMph: 220, durationSec: 1.3 },
 };
 
 export const OptitronCluster: React.FC<OptitronClusterProps> = ({
@@ -72,6 +85,8 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
   redlineRpm,
   speedUnit = 'KMH',
   ambientTempC = 18,
+  bloomIntensity = 1.25,
+  motionBlurIntensity = 1.3,
   onToggleOdoMode,
   onResetTrip,
   onToggleSeatbelt,
@@ -80,6 +95,10 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
   onResetFuelAvg,
   compact = false,
 }) => {
+  const safeBloom = Math.max(0, Math.min(2.5, bloomIntensity));
+  const safeMotionBlur = Math.max(0, Math.min(2.5, motionBlurIntensity));
+  const blurScale = safeMotionBlur <= 0.02 ? 0 : safeMotionBlur;
+  const bloomActive = safeBloom > 0.02;
   const engineSpec = getEngineSpec(engineVariant);
   const isPremio =
     engineVariant === '1ZZ-FE' ||
@@ -94,6 +113,7 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
     state.headlightMode === 'LOW' ||
     (state.headlightMode === 'AUTO' && isPowered);
   const isClassicBacklit =
+    engineVariant === '2NZ-FE' ||
     engineVariant === 'B16B-VTEC' ||
     engineVariant === '2JZ-GTE' ||
     engineVariant === '13B-ROTARY' ||
@@ -148,9 +168,9 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
       brandDialOpacity = 0.36 * crankRipple;
       brandMfdOpacity = 0.14 * crankRipple;
       brandNeedleOpacity = 0.88;
-    } else if (engineVariant === 'M156-V8' || engineVariant === 'VR38-V6TT') {
-      // AMG & GT-R digital MFDs dim/blank on starter engagement while dial scales sag and needles stay lit
-      brandDialOpacity = 0.46 * crankRipple;
+    } else if (engineVariant === 'M156-V8' || engineVariant === 'VR38-V6TT' || engineVariant === '1LR-V10' || engineVariant === 'F140-V12') {
+      // AMG, GT-R, LFA TFT & Ferrari dual-TFT sag during heavy starter draw while primary needle/ring stays legible
+      brandDialOpacity = 0.44 * crankRipple;
       brandMfdOpacity = 0.16 * crankRipple;
       brandNeedleOpacity = 0.9;
     } else {
@@ -166,21 +186,27 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
     ? Math.max(-0.025, Math.min(0.025, (state.brake - state.throttle) * 0.02))
     : 0;
   const rawFuel = Math.max(0, Math.min(1, state.fuelLevel + fuelSlosh));
-  const rawTempClamped = Math.max(-20, Math.min(118, state.coolantTempC));
+  const rawTempClamped = Math.max(-20, Math.min(130, state.coolantTempC));
   const rawBoostPsi =
     state.turboBoostPsi + state.turboFlutterAmount * Math.sin(state.turboFlutterPhase) * 2.4;
 
-  // 60Hz physical stepper / air-core needle inertia + Key-ON OEM staging sweep
+  // 60Hz physical stepper / air-core needle inertia + Engine-Start OEM staging sweep + velocity tracking
   const needlePhysicsRef = useRef<{
     variant: EngineVariant;
     lastTime: number;
     prevPowered: boolean;
+    prevRunning: boolean;
     powerFrac: number;
     fuel: number;
     tempC: number;
     rpm: number;
     speedKmh: number;
     boostPsi: number;
+    rpmPerSec: number;
+    speedKmhPerSec: number;
+    boostPsiPerSec: number;
+    fuelPerSec: number;
+    tempPerSec: number;
     sweepTimer: number;
   } | null>(null);
 
@@ -189,12 +215,18 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
       variant: engineVariant,
       lastTime: now,
       prevPowered: isPowered,
+      prevRunning: state.isRunning,
       powerFrac: isPowered ? 1 : 0,
       fuel: isPowered ? rawFuel : 0,
       tempC: isPowered ? rawTempClamped : -20,
       rpm: isPowered ? Math.max(0, state.rpm) : 0,
       speedKmh: isPowered ? Math.max(0, state.speedKmh) : 0,
       boostPsi: isPowered ? rawBoostPsi : 0,
+      rpmPerSec: 0,
+      speedKmhPerSec: 0,
+      boostPsiPerSec: 0,
+      fuelPerSec: 0,
+      tempPerSec: 0,
       sweepTimer: -1,
     };
   }
@@ -203,13 +235,21 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
   const dt = Math.min(0.05, Math.max(0.0005, (now - np.lastTime) / 1000));
   np.lastTime = now;
 
-  const turnedOn = isPowered && !np.prevPowered;
+  const prevRpmVal = np.rpm;
+  const prevSpeedVal = np.speedKmh;
+  const prevBoostVal = np.boostPsi;
+  const prevFuelVal = np.fuel;
+  const prevTempVal = np.tempC;
+
   np.prevPowered = isPowered;
+  const justStartedRunning = state.isRunning && !np.prevRunning;
+  np.prevRunning = state.isRunning;
   const sweepSpec = STAGING_SWEEP_CONFIG[engineVariant];
 
-  if (turnedOn && !state.isRunning && !state.isCranking && sweepSpec) {
+  // Staging needle sweep triggers strictly once the engine is fully started & running (never on Key ON)
+  if (justStartedRunning && isPowered && sweepSpec) {
     np.sweepTimer = 0;
-  } else if (!isPowered || state.isCranking || state.isRunning) {
+  } else if (!isPowered || !state.isRunning) {
     np.sweepTimer = -1;
   }
 
@@ -228,6 +268,10 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
   const targetBoost = rawBoostPsi * np.powerFrac;
   np.boostPsi += (targetBoost - np.boostPsi) * (1 - Math.exp(-18 * dt));
 
+  const liveTargetRpm = Math.max(0, state.rpm) * (isPowered ? 1 : np.powerFrac);
+  const wheelSensorKmh = state.drivenWheelSpeedKmh ?? state.speedKmh;
+  const liveTargetSpeed = Math.max(0, wheelSensorKmh) * (isPowered ? 1 : np.powerFrac);
+
   let isStagingSweep = false;
   if (np.sweepTimer >= 0 && sweepSpec) {
     np.sweepTimer += dt;
@@ -241,19 +285,36 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
           ? 0.5 - 0.5 * Math.cos(Math.PI * (u / 0.45))
           : 0.5 + 0.5 * Math.cos(Math.PI * ((u - 0.45) / 0.55));
       const sweepMaxKmh = isMph ? sweepSpec.maxMph / 0.621371 : sweepSpec.maxKmh;
-      np.rpm = Math.max(np.rpm * Math.exp(-16 * dt), sweepSpec.maxRpm * sweepFactor);
-      np.speedKmh = Math.max(np.speedKmh * Math.exp(-16 * dt), sweepMaxKmh * sweepFactor);
+      np.rpm = Math.max(liveTargetRpm, sweepSpec.maxRpm * sweepFactor);
+      np.speedKmh =
+        sweepMaxKmh > 0
+          ? Math.max(liveTargetSpeed, sweepMaxKmh * sweepFactor)
+          : liveTargetSpeed;
     }
   }
 
   if (!isStagingSweep) {
-    const targetRpm = Math.max(0, state.rpm) * (isPowered ? 1 : np.powerFrac);
-    const targetSpeed = Math.max(0, state.speedKmh) * (isPowered ? 1 : np.powerFrac);
-    const rpmRate = isPowered ? 32 : 10;
-    const spdRate = isPowered ? 24 : 9;
-    np.rpm += (targetRpm - np.rpm) * (1 - Math.exp(-rpmRate * dt));
-    np.speedKmh += (targetSpeed - np.speedKmh) * (1 - Math.exp(-spdRate * dt));
+    const isManualGearbox = engineSpec.transmissionType === '5MT' || engineSpec.transmissionType === '6MT';
+    const rpmRate = isPowered
+      ? engineVariant === '1LR-V10'
+        ? 95 // Authentic zero-inertia Lexus LFA digital TFT tach response
+        : engineVariant === 'F140-V12'
+        ? 62 // Ultra-responsive Ferrari F140 V12 tachometer
+        : isManualGearbox
+        ? 48
+        : 32
+      : 10;
+    const spdRate = isPowered ? (engineVariant === '1LR-V10' ? 42 : 24) : 9;
+    np.rpm += (liveTargetRpm - np.rpm) * (1 - Math.exp(-rpmRate * dt));
+    np.speedKmh += (liveTargetSpeed - np.speedKmh) * (1 - Math.exp(-spdRate * dt));
   }
+
+  const velSmooth = 1 - Math.exp(-18 * dt);
+  np.rpmPerSec += ((np.rpm - prevRpmVal) / dt - np.rpmPerSec) * velSmooth;
+  np.speedKmhPerSec += ((np.speedKmh - prevSpeedVal) / dt - np.speedKmhPerSec) * velSmooth;
+  np.boostPsiPerSec += ((np.boostPsi - prevBoostVal) / dt - np.boostPsiPerSec) * velSmooth;
+  np.fuelPerSec += ((np.fuel - prevFuelVal) / dt - np.fuelPerSec) * velSmooth;
+  np.tempPerSec += ((np.tempC - prevTempVal) / dt - np.tempPerSec) * velSmooth;
 
   const gaugePowerFrac = np.powerFrac;
 
@@ -303,13 +364,13 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
 
   // Cluster remains rock-steady; pedal vibration is handled on brake/throttle pedals when in use
 
-  // Needle angles (return smoothly to zero/off rest stops when ignition is OFF; allow speedometer wrap past max when delimited)
+  // Needle angles (return smoothly to zero/off rest stops when ignition is OFF; allow speedometer & tach to sweep past dial max & past zero)
   const clampedSpeed = Math.max(0, np.speedKmh);
   const displaySpeedInUnit = isMph ? clampedSpeed * 0.621371 : clampedSpeed;
   const premioMaxDialSpeed = isMph ? 120 : 180;
-  const speedAngle = 135 + Math.min(360, (displaySpeedInUnit / premioMaxDialSpeed) * 270);
+  const speedAngle = 135 + (displaySpeedInUnit / premioMaxDialSpeed) * 270;
 
-  const clampedRpm = Math.max(0, Math.min(8400, np.rpm));
+  const clampedRpm = Math.max(0, np.rpm);
   const rpmAngle = 135 + (clampedRpm / 8000) * 270;
 
   const displayedBoostPsi = np.boostPsi;
@@ -318,104 +379,120 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
   const effectiveFuel = Math.max(0, Math.min(1, np.fuel));
   const fuelAngle = 136 + effectiveFuel * 128;
 
-  // Coolant temp gauge: C = 44 deg (-20C), normal 89C = 2 deg, H = -76 deg (glides smoothly to C when ignition OFF)
-  const tempClamped = Math.max(-20, Math.min(118, np.tempC));
-  const tempAngle =
-    tempClamped <= 89
-      ? 44 - ((tempClamped + 20) / 109) * 42
-      : 2 - ((tempClamped - 89) / 29) * 78;
+  // Coolant temp gauge: C = 44 deg (<=40C), normal 89-90C = -16 deg (center tick), H = -76 deg (>=125C)
+  const tempClamped = Math.max(-20, Math.min(130, np.tempC));
+  const tempCH = computeCoolantNormCH(tempClamped);
+  const tempAngle = 44 - tempCH * 120;
 
-  // Premio Speedometer ticks (0..180 every 5 km/h OR 0..120 every 5 mph)
-  const speedTicks = [];
-  for (let spd = 0; spd <= premioMaxDialSpeed; spd += 5) {
-    const angle = 135 + (spd / premioMaxDialSpeed) * 270;
-    const isMajor = spd % 20 === 0;
-    const isMed = spd % 10 === 0 && !isMajor;
-    const rOuter = 111;
-    const rInner = isMajor ? 95 : isMed ? 100 : 104;
-    const p1 = polarToCartesian(288, 178, rOuter, angle);
-    const p2 = polarToCartesian(288, 178, rInner, angle);
-    speedTicks.push(
-      <line
-        key={`sp-${spd}`}
-        x1={p1.x}
-        y1={p1.y}
-        x2={p2.x}
-        y2={p2.y}
-        stroke="#f8fafc"
-        strokeWidth={isMajor ? 2.4 : isMed ? 1.5 : 1.0}
-        strokeLinecap="butt"
-      />
-    );
-  }
+  // Rotational needle angular velocities (deg/sec) scaled by user motion blur headroom
+  const premioSpeedVelDeg =
+    ((np.speedKmhPerSec * (isMph ? 0.621371 : 1)) / premioMaxDialSpeed) * 270 * blurScale;
+  const premioRpmVelDeg = (np.rpmPerSec / 8000) * 270 * blurScale;
+  const premioFuelVelDeg = np.fuelPerSec * 128 * blurScale;
+  const premioTempSlope =
+    tempClamped <= 40 ? 0 : tempClamped <= 84 ? 0.47 / 44 : tempClamped <= 96 ? 0.06 / 12 : 0.47 / 29;
+  const premioTempVelDeg = -np.tempPerSec * (premioTempSlope * 120) * blurScale;
 
-  // Premio Tachometer ticks (0..8 every 0.2 -> 40 steps)
-  const tachTicks = [];
-  const redlineStartStep = Math.round((redlineRpm / 1000) * 5);
-  for (let step = 0; step <= 40; step++) {
-    const val = step / 5;
-    const angle = 135 + (val / 8) * 270;
-    const isMajor = step % 5 === 0;
-    const isRed = step >= redlineStartStep;
-    const rOuter = 111;
-    const rInner = isMajor ? 95 : 103;
-    const p1 = polarToCartesian(632, 178, rOuter, angle);
-    const p2 = polarToCartesian(632, 178, rInner, angle);
-    tachTicks.push(
-      <line
-        key={`tc-${step}`}
-        x1={p1.x}
-        y1={p1.y}
-        x2={p2.x}
-        y2={p2.y}
-        stroke={isRed ? '#ef4444' : '#f8fafc'}
-        strokeWidth={isMajor ? 2.4 : 1.15}
-      />
-    );
-  }
+  // Memoize static SVG tick arrays so 60fps needle renders skip rebuilding ~125 tick elements
+  const speedTicks = useMemo(() => {
+    const arr = [];
+    for (let spd = 0; spd <= premioMaxDialSpeed; spd += 5) {
+      const angle = 135 + (spd / premioMaxDialSpeed) * 270;
+      const isMajor = spd % 20 === 0;
+      const isMed = spd % 10 === 0 && !isMajor;
+      const rOuter = 111;
+      const rInner = isMajor ? 95 : isMed ? 100 : 104;
+      const p1 = polarToCartesian(288, 178, rOuter, angle);
+      const p2 = polarToCartesian(288, 178, rInner, angle);
+      arr.push(
+        <line
+          key={`sp-${spd}`}
+          x1={p1.x}
+          y1={p1.y}
+          x2={p2.x}
+          y2={p2.y}
+          stroke="#f8fafc"
+          strokeWidth={isMajor ? 2.4 : isMed ? 1.5 : 1.0}
+          strokeLinecap="butt"
+        />
+      );
+    }
+    return arr;
+  }, [premioMaxDialSpeed]);
 
-  // Fuel ticks (left arc 136..264)
-  const fuelTicks = [];
-  for (let i = 0; i <= 16; i++) {
-    const frac = i / 16;
-    const angle = 136 + frac * 128;
-    const isMajor = i === 0 || i === 4 || i === 8 || i === 12 || i === 16;
-    const p1 = polarToCartesian(120, 206, 78, angle);
-    const p2 = polarToCartesian(120, 206, isMajor ? 66 : 71, angle);
-    fuelTicks.push(
-      <line
-        key={`fl-${i}`}
-        x1={p1.x}
-        y1={p1.y}
-        x2={p2.x}
-        y2={p2.y}
-        stroke={i <= 1 ? '#ef4444' : '#e2e8f0'}
-        strokeWidth={isMajor ? 2.2 : 1.2}
-      />
-    );
-  }
+  const tachTicks = useMemo(() => {
+    const arr = [];
+    const redlineStartStep = Math.round((redlineRpm / 1000) * 5);
+    for (let step = 0; step <= 40; step++) {
+      const val = step / 5;
+      const angle = 135 + (val / 8) * 270;
+      const isMajor = step % 5 === 0;
+      const isRed = step >= redlineStartStep;
+      const rOuter = 111;
+      const rInner = isMajor ? 95 : 103;
+      const p1 = polarToCartesian(632, 178, rOuter, angle);
+      const p2 = polarToCartesian(632, 178, rInner, angle);
+      arr.push(
+        <line
+          key={`tc-${step}`}
+          x1={p1.x}
+          y1={p1.y}
+          x2={p2.x}
+          y2={p2.y}
+          stroke={isRed ? '#ef4444' : '#f8fafc'}
+          strokeWidth={isMajor ? 2.4 : 1.15}
+        />
+      );
+    }
+    return arr;
+  }, [redlineRpm]);
 
-  // Coolant temp ticks (right arc 44 down to -76)
-  const tempTicks = [];
-  for (let i = 0; i <= 16; i++) {
-    const frac = i / 16;
-    const angle = 44 - frac * 120;
-    const isMajor = i === 0 || i === 4 || i === 8 || i === 12 || i === 16;
-    const isHot = i >= 14;
-    const p1 = polarToCartesian(800, 206, 78, angle);
-    const p2 = polarToCartesian(800, 206, isMajor ? 66 : 71, angle);
-    tempTicks.push(
-      <line
-        key={`tp-${i}`}
-        x1={p1.x}
-        y1={p1.y}
-        x2={p2.x}
-        y2={p2.y}
-        stroke={isHot ? '#ef4444' : '#e2e8f0'}
-        strokeWidth={isMajor ? 2.2 : 1.2}
-      />
-    );
-  }
+  const fuelTicks = useMemo(() => {
+    const arr = [];
+    for (let i = 0; i <= 16; i++) {
+      const frac = i / 16;
+      const angle = 136 + frac * 128;
+      const isMajor = i === 0 || i === 4 || i === 8 || i === 12 || i === 16;
+      const p1 = polarToCartesian(120, 206, 78, angle);
+      const p2 = polarToCartesian(120, 206, isMajor ? 66 : 71, angle);
+      arr.push(
+        <line
+          key={`fl-${i}`}
+          x1={p1.x}
+          y1={p1.y}
+          x2={p2.x}
+          y2={p2.y}
+          stroke={i <= 1 ? '#ef4444' : '#e2e8f0'}
+          strokeWidth={isMajor ? 2.2 : 1.2}
+        />
+      );
+    }
+    return arr;
+  }, []);
+
+  const tempTicks = useMemo(() => {
+    const arr = [];
+    for (let i = 0; i <= 16; i++) {
+      const frac = i / 16;
+      const angle = 44 - frac * 120;
+      const isMajor = i === 0 || i === 4 || i === 8 || i === 12 || i === 16;
+      const isHot = i >= 14;
+      const p1 = polarToCartesian(800, 206, 78, angle);
+      const p2 = polarToCartesian(800, 206, isMajor ? 66 : 71, angle);
+      arr.push(
+        <line
+          key={`tp-${i}`}
+          x1={p1.x}
+          y1={p1.y}
+          x2={p2.x}
+          y2={p2.y}
+          stroke={isHot ? '#ef4444' : '#e2e8f0'}
+          strokeWidth={isMajor ? 2.2 : 1.2}
+        />
+      );
+    }
+    return arr;
+  }, []);
 
   // Warning lamp states
   const checkEngineOn =
@@ -423,10 +500,14 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
     (bulbCheck ||
       !state.isRunning ||
       state.engineHealth === 'MONEY_SHIFTED' ||
-      state.engineHealth === 'SEIZED');
+      state.engineHealth === 'OVERHEATED' ||
+      state.engineHealth === 'SEIZED' ||
+      state.misfireActive ||
+      state.idleInstability > 0.38 ||
+      state.transOverheated);
   const oilWarnOn =
     isPowered &&
-    (bulbCheck || !state.isRunning || state.engineHealth === 'MONEY_SHIFTED');
+    (bulbCheck || !state.isRunning || state.engineHealth === 'MONEY_SHIFTED' || state.oilPressureLow);
   const batteryWarnOn =
     isPowered &&
     (bulbCheck || !state.isRunning || state.batteryTooLow || state.batteryVoltage < 11.4);
@@ -438,7 +519,7 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
   const brandModeOn = isPowered && (bulbCheck || state.brandModeActive);
   const diffLockOn = isPowered && engineSpec.hasDiffLock && (bulbCheck || state.diffLocked);
   const doorWarnOn = bulbCheck || state.doorOpen;
-  const highTempOn = isPowered && (bulbCheck || state.coolantTempC >= 106);
+  const highTempOn = isPowered && (bulbCheck || state.coolantTempC >= 103 || state.engineBoilActive);
   const lowFuelOn = isPowered && (bulbCheck || state.fuelLevel < 0.12);
   const tailLampOn =
     bulbCheck ||
@@ -472,8 +553,27 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
 
   const redlineDegStart = 135 + (redlineRpm / 8000) * 270;
 
+  const clusterLugAmp =
+    (state.manualLugLevel || 0) * 2.3 +
+    Math.min(1.4, Math.abs(state.drivelineOscRpm || 0) / 190);
+  const clusterShakeX =
+    clusterLugAmp > 0.08
+      ? Math.sin(now * 0.048) * clusterLugAmp * 0.72 + Math.cos(now * 0.092) * clusterLugAmp * 0.36
+      : 0;
+  const clusterShakeY =
+    clusterLugAmp > 0.08
+      ? Math.cos(now * 0.064) * clusterLugAmp * 0.95
+      : 0;
+
   return (
-    <div className={compact ? 'relative w-full select-none' : 'relative w-full max-w-[1040px] mx-auto select-none'}>
+    <div
+      className={compact ? 'relative w-full select-none motion-shake' : 'relative w-full max-w-[1040px] mx-auto select-none motion-shake'}
+      style={
+        clusterLugAmp > 0.08
+          ? { transform: `translate3d(${clusterShakeX.toFixed(2)}px, ${clusterShakeY.toFixed(2)}px, 0)` }
+          : undefined
+      }
+    >
       {/* Outer Soft-Touch Pebble-Grained Dashboard Binnacle Hood */}
       <div
         className={
@@ -498,8 +598,8 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
           >
             <defs>
               <radialGradient id="optitronGlow" cx="50%" cy="48%" r="55%">
-                <stop offset="0%" stopColor="#16293d" stopOpacity="0.42" />
-                <stop offset="65%" stopColor="#09101a" stopOpacity="0.2" />
+                <stop offset="0%" stopColor="#1c3552" stopOpacity={Math.min(0.85, 0.3 + safeBloom * 0.24).toFixed(2)} />
+                <stop offset="65%" stopColor="#0b1524" stopOpacity={Math.min(0.55, 0.14 + safeBloom * 0.14).toFixed(2)} />
                 <stop offset="100%" stopColor="#040609" stopOpacity="0" />
               </radialGradient>
               <linearGradient id="glassReflection" x1="0" y1="0" x2="0.15" y2="1">
@@ -507,47 +607,115 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
                 <stop offset="32%" stopColor="#ffffff" stopOpacity="0.015" />
                 <stop offset="35%" stopColor="#ffffff" stopOpacity="0" />
               </linearGradient>
-              <filter id="redNeedleGlow" x="-40%" y="-40%" width="180%" height="180%">
-                <feGaussianBlur stdDeviation="2.6" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
+              <filter id="needleMotionBlur" x="-130%" y="-130%" width="360%" height="360%">
+                <feGaussianBlur stdDeviation={blurScale <= 0 ? 0 : (1.1 + blurScale * 2.1).toFixed(2)} />
               </filter>
-              <filter id="dashGlowBlue" x="-30%" y="-30%" width="160%" height="160%">
-                <feGaussianBlur stdDeviation="1.8" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
+              <filter id="redNeedleGlow" x="-110%" y="-110%" width="320%" height="320%">
+                {bloomActive ? (
+                  <>
+                    <feGaussianBlur stdDeviation={(1.1 + safeBloom * 1.45).toFixed(2)} in="SourceGraphic" result="innerBloom" />
+                    <feGaussianBlur stdDeviation={(2.6 + safeBloom * 5.0).toFixed(2)} in="SourceGraphic" result="outerBloom" />
+                    <feMerge>
+                      {safeBloom > 1.15 && <feMergeNode in="outerBloom" />}
+                      <feMergeNode in="outerBloom" />
+                      <feMergeNode in="innerBloom" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </>
+                ) : (
+                  <feMerge>
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                )}
               </filter>
-              <filter id="dashGlowAmber" x="-30%" y="-30%" width="160%" height="160%">
-                <feGaussianBlur stdDeviation="1.7" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
+              <filter id="dashGlowBlue" x="-100%" y="-100%" width="300%" height="300%">
+                {bloomActive ? (
+                  <>
+                    <feGaussianBlur stdDeviation={(0.9 + safeBloom * 1.25).toFixed(2)} in="SourceGraphic" result="b1" />
+                    <feGaussianBlur stdDeviation={(2.1 + safeBloom * 4.2).toFixed(2)} in="SourceGraphic" result="b2" />
+                    <feMerge>
+                      {safeBloom > 1.25 && <feMergeNode in="b2" />}
+                      <feMergeNode in="b2" />
+                      <feMergeNode in="b1" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </>
+                ) : (
+                  <feMerge>
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                )}
               </filter>
-              <filter id="dashGlowWhite" x="-25%" y="-25%" width="150%" height="150%">
-                <feGaussianBlur stdDeviation="1.3" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
+              <filter id="dashGlowAmber" x="-100%" y="-100%" width="300%" height="300%">
+                {bloomActive ? (
+                  <>
+                    <feGaussianBlur stdDeviation={(0.9 + safeBloom * 1.2).toFixed(2)} in="SourceGraphic" result="b1" />
+                    <feGaussianBlur stdDeviation={(2.0 + safeBloom * 4.0).toFixed(2)} in="SourceGraphic" result="b2" />
+                    <feMerge>
+                      {safeBloom > 1.25 && <feMergeNode in="b2" />}
+                      <feMergeNode in="b2" />
+                      <feMergeNode in="b1" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </>
+                ) : (
+                  <feMerge>
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                )}
               </filter>
-              <filter id="greenGearGlow" x="-60%" y="-60%" width="220%" height="220%">
-                <feGaussianBlur stdDeviation="3.2" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
+              <filter id="dashGlowWhite" x="-90%" y="-90%" width="280%" height="280%">
+                {bloomActive ? (
+                  <>
+                    <feGaussianBlur stdDeviation={(0.8 + safeBloom * 1.05).toFixed(2)} in="SourceGraphic" result="b1" />
+                    <feGaussianBlur stdDeviation={(1.8 + safeBloom * 3.5).toFixed(2)} in="SourceGraphic" result="b2" />
+                    <feMerge>
+                      {safeBloom > 1.35 && <feMergeNode in="b2" />}
+                      <feMergeNode in="b2" />
+                      <feMergeNode in="b1" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </>
+                ) : (
+                  <feMerge>
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                )}
               </filter>
-              <filter id="telltaleGlow" x="-60%" y="-60%" width="220%" height="220%">
-                <feGaussianBlur stdDeviation="2.4" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
+              <filter id="greenGearGlow" x="-100%" y="-100%" width="300%" height="300%">
+                {bloomActive ? (
+                  <>
+                    <feGaussianBlur stdDeviation={(1.2 + safeBloom * 1.5).toFixed(2)} in="SourceGraphic" result="b1" />
+                    <feGaussianBlur stdDeviation={(2.6 + safeBloom * 4.8).toFixed(2)} in="SourceGraphic" result="b2" />
+                    <feMerge>
+                      {safeBloom > 1.2 && <feMergeNode in="b2" />}
+                      <feMergeNode in="b2" />
+                      <feMergeNode in="b1" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </>
+                ) : (
+                  <feMerge>
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                )}
+              </filter>
+              <filter id="telltaleGlow" x="-95%" y="-95%" width="290%" height="290%">
+                {bloomActive ? (
+                  <>
+                    <feGaussianBlur stdDeviation={(0.9 + safeBloom * 1.2).toFixed(2)} in="SourceGraphic" result="b1" />
+                    <feGaussianBlur stdDeviation={(2.2 + safeBloom * 3.8).toFixed(2)} in="SourceGraphic" result="b2" />
+                    <feMerge>
+                      <feMergeNode in="b2" />
+                      <feMergeNode in="b1" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </>
+                ) : (
+                  <feMerge>
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                )}
               </filter>
             </defs>
 
@@ -567,6 +735,13 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
                 isStagingSweep={isStagingSweep}
                 displayRpm={Math.max(0, np.rpm)}
                 displaySpeedKmh={clampedSpeed}
+                needleMotion={{
+                  rpmPerSec: np.rpmPerSec * blurScale,
+                  speedKmhPerSec: np.speedKmhPerSec * blurScale,
+                  boostPsiPerSec: np.boostPsiPerSec * blurScale,
+                }}
+                bloomIntensity={safeBloom}
+                motionBlurIntensity={safeMotionBlur}
                 effectiveFuel={effectiveFuel}
                 tempClamped={tempClamped}
                 odoValueText={odoValueText}
@@ -609,8 +784,8 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
 
                 {/* Backlit Optitron Ambient Dial Glow */}
                 <g style={{ opacity: dialOpacity }}>
-                  <circle cx="288" cy="178" r="134" fill="url(#optitronGlow)" />
-                  <circle cx="632" cy="178" r="134" fill="url(#optitronGlow)" />
+                  <circle cx="288" cy="178" r={134 + safeBloom * 10} fill="url(#optitronGlow)" style={{ opacity: Math.min(1, 0.55 + safeBloom * 0.42) }} />
+                  <circle cx="632" cy="178" r={134 + safeBloom * 10} fill="url(#optitronGlow)" style={{ opacity: Math.min(1, 0.55 + safeBloom * 0.42) }} />
 
                   {/* FAR LEFT: FUEL GAUGE */}
                   <g>
@@ -665,11 +840,19 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
                     </text>
                   </g>
 
-                  {/* CENTER: VERTICAL GEAR INDICATOR (P R N D 3 2 L for 4AT, P R N D S B for Super CVT-i) */}
+                  {/* CENTER: VERTICAL GEAR INDICATOR (P R N D 3 2 L for 4AT, P R N D S B for CVT, P R N D S for 6AT/DSG6) */}
                   <g transform="translate(460, 0)">
-                    {(state.transmissionType === 'CVT' ? CVT_GEAR_ORDER : GEAR_ORDER).map((gear, idx) => {
-                      const isCvt = state.transmissionType === 'CVT';
-                      const y = isCvt ? 108 + idx * 28.5 : 104 + idx * 24;
+                    {(state.transmissionType === 'CVT'
+                      ? CVT_GEAR_ORDER
+                      : state.transmissionType === '6AT'
+                      ? AT6_GEAR_ORDER
+                      : state.transmissionType === 'DSG6'
+                      ? DSG_GEAR_ORDER
+                      : GEAR_ORDER
+                    ).map((gear, idx, arr) => {
+                      const stepY = arr.length === 5 ? 34 : arr.length === 6 ? 28.5 : 24;
+                      const startY = arr.length === 5 ? 112 : arr.length === 6 ? 108 : 104;
+                      const y = startY + idx * stepY;
                       const isActive = state.gearSelector === gear;
                       const isReverse = gear === 'R';
                       const activeColor = isReverse ? '#fb923c' : '#65e84d';
@@ -787,6 +970,8 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
                     <text x="17.5" y="36.5" textAnchor="middle" fontSize="6.4" fontWeight="700" fontFamily="JetBrains Mono, monospace" fill="#e0f2fe">
                       {state.engineHealth === 'SEIZED'
                         ? 'SEIZED'
+                        : state.engineHealth === 'OVERHEATED'
+                        ? 'OVERHT'
                         : state.engineHealth === 'MONEY_SHIFTED'
                         ? 'DAMAGE'
                         : state.isCranking
@@ -1072,28 +1257,44 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
                   </g>
                 </g>
 
-                {/* PHYSICAL NEEDLES */}
+                {/* PHYSICAL NEEDLES WITH ROTATIONAL MOTION BLUR + BLOOM */}
                 <g style={{ opacity: needleOpacity }}>
+                  {renderNeedleMotionTrails(120, 206, fuelAngle, 8, 72, premioFuelVelDeg, '#ff3b3b', 2.4, 0.9)}
                   <g transform={`rotate(${fuelAngle} 120 206)`}>
-                    <polygon points="106,203.4 192,204.9 192,207.1 106,208.6" fill="#ff3b3b" filter={isPowered ? 'url(#redNeedleGlow)' : undefined} />
+                    <polygon points="106,203.4 192,204.9 192,207.1 106,208.6" fill="#ff3b3b" filter={isPowered && bloomActive ? 'url(#redNeedleGlow)' : undefined} />
+                    {isPowered && bloomActive && (
+                      <line x1="128" y1="206" x2="191" y2="206" stroke="#fecaca" strokeWidth="0.9" strokeOpacity={Math.min(0.85, safeBloom * 0.45).toFixed(2)} />
+                    )}
                     <circle cx="120" cy="206" r="10" fill="#141820" stroke="#334155" strokeWidth="1.4" />
                     <circle cx="120" cy="206" r="4" fill="#090c10" />
                   </g>
 
+                  {renderNeedleMotionTrails(800, 206, tempAngle, 8, 72, premioTempVelDeg, '#ff3b3b', 2.4, 0.9)}
                   <g transform={`rotate(${tempAngle} 800 206)`}>
-                    <polygon points="786,203.4 872,204.9 872,207.1 786,208.6" fill="#ff3b3b" filter={isPowered ? 'url(#redNeedleGlow)' : undefined} />
+                    <polygon points="786,203.4 872,204.9 872,207.1 786,208.6" fill="#ff3b3b" filter={isPowered && bloomActive ? 'url(#redNeedleGlow)' : undefined} />
+                    {isPowered && bloomActive && (
+                      <line x1="808" y1="206" x2="871" y2="206" stroke="#fecaca" strokeWidth="0.9" strokeOpacity={Math.min(0.85, safeBloom * 0.45).toFixed(2)} />
+                    )}
                     <circle cx="800" cy="206" r="10" fill="#141820" stroke="#334155" strokeWidth="1.4" />
                     <circle cx="800" cy="206" r="4" fill="#090c10" />
                   </g>
 
+                  {renderNeedleMotionTrails(288, 178, speedAngle, 12, 106, premioSpeedVelDeg, '#ef4444', 2.5, 0.85)}
                   <g transform={`rotate(${speedAngle} 288 178)`}>
-                    <polygon points="266,175.5 394,177.2 394,178.8 266,180.5" fill="#ef4444" filter={isPowered ? 'url(#redNeedleGlow)' : undefined} />
+                    <polygon points="266,175.5 394,177.2 394,178.8 266,180.5" fill="#ef4444" filter={isPowered && bloomActive ? 'url(#redNeedleGlow)' : undefined} />
+                    {isPowered && bloomActive && (
+                      <line x1="300" y1="178" x2="392" y2="178" stroke="#fecaca" strokeWidth="1.05" strokeOpacity={Math.min(0.9, safeBloom * 0.5).toFixed(2)} />
+                    )}
                     <circle cx="288" cy="178" r="14" fill="#141820" stroke="#334155" strokeWidth="1.5" />
                     <circle cx="288" cy="178" r="5" fill="#090c10" />
                   </g>
 
+                  {renderNeedleMotionTrails(632, 178, rpmAngle, 12, 106, premioRpmVelDeg, '#ef4444', 2.5, 0.85)}
                   <g transform={`rotate(${rpmAngle} 632 178)`}>
-                    <polygon points="610,175.5 738,177.2 738,178.8 610,180.5" fill="#ef4444" filter={isPowered ? 'url(#redNeedleGlow)' : undefined} />
+                    <polygon points="610,175.5 738,177.2 738,178.8 610,180.5" fill="#ef4444" filter={isPowered && bloomActive ? 'url(#redNeedleGlow)' : undefined} />
+                    {isPowered && bloomActive && (
+                      <line x1="644" y1="178" x2="736" y2="178" stroke="#fecaca" strokeWidth="1.05" strokeOpacity={Math.min(0.9, safeBloom * 0.5).toFixed(2)} />
+                    )}
                     <circle cx="632" cy="178" r="14" fill="#141820" stroke="#334155" strokeWidth="1.5" />
                     <circle cx="632" cy="178" r="5" fill="#090c10" />
                   </g>

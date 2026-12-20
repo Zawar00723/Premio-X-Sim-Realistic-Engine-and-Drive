@@ -9,6 +9,7 @@ import {
   SimulatorState,
 } from '../types/simulator';
 import { getEngineSpec } from '../engine/engineCatalog';
+import { getTunedEngineSpec } from '../engine/garageMods';
 import {
   BrandChimeProfile,
   ChimeAlertType,
@@ -155,6 +156,7 @@ export class PremioAudioEngine {
   private relayReleaseBuffer: AudioBuffer | null = null;
   private isInitialized = false;
   private lastBuzzerOn = false;
+  private lastShiftBeepActive = false;
   private lastBuzzerMode: BuzzerMode = 'NONE';
   private nextKeyPairAudioTime = 0;
   private nextReverseBeepAudioTime = 0;
@@ -166,6 +168,12 @@ export class PremioAudioEngine {
   private lastContinuousUpdateAt = 0;
   private lastAudioProfile: AudioOutputProfile | null = null;
   private currentMix: AudioMixerSettings = { ...DEFAULT_AUDIO_MIXER_SETTINGS };
+  private hornNodes: {
+    osc1: OscillatorNode;
+    osc2: OscillatorNode;
+    bp: BiquadFilterNode;
+    gain: GainNode;
+  } | null = null;
 
   public unlock(): void {
     if (!this.ctx) {
@@ -500,13 +508,13 @@ export class PremioAudioEngine {
 
     // Fallback Web Audio 2JZ turbo spool + STUTUTUTU compressor surge (muted when AudioWorklet runs)
     this.fallbackSurgeSrc = ctx.createBufferSource();
-    this.fallbackSurgeSrc.buffer = this.whiteNoiseBuffer;
+    this.fallbackSurgeSrc.buffer = this.pinkNoiseBuffer;
     this.fallbackSurgeSrc.loop = true;
 
     this.fallbackSurgeBp = ctx.createBiquadFilter();
     this.fallbackSurgeBp.type = 'bandpass';
-    this.fallbackSurgeBp.frequency.value = 1400;
-    this.fallbackSurgeBp.Q.value = 3.8;
+    this.fallbackSurgeBp.frequency.value = 950;
+    this.fallbackSurgeBp.Q.value = 2.6;
 
     this.fallbackSurgeGain = ctx.createGain();
     this.fallbackSurgeGain.gain.value = 0;
@@ -918,7 +926,7 @@ export class PremioAudioEngine {
     if (!('audioWorklet' in ctx) || typeof AudioWorkletNode === 'undefined') return;
     this.workletLoading = true;
     try {
-      await ctx.audioWorklet.addModule('/audio/premio-worklet.js?v=multi_engine_v7');
+      await ctx.audioWorklet.addModule('/audio/premio-worklet.js?v=multi_engine_v14');
       if (this.ctx !== ctx || !this.workletGain) return;
       const node = new AudioWorkletNode(ctx, 'premio-engine-processor', {
         numberOfInputs: 0,
@@ -1093,7 +1101,8 @@ export class PremioAudioEngine {
         settings.engineVariant === '1ZZ-FE-4WD' ||
         settings.engineVariant === '1NZ-FE' ||
         settings.engineVariant === '1AZ-FSE';
-      const fuelCap = is2JZ ? 7150 : isVw ? 4950 : isPremio ? 6450 : spec.fuelCutRpm - 50;
+      const isCorollaXli = settings.engineVariant === '2NZ-FE';
+      const fuelCap = is2JZ ? 7150 : isVw ? 4950 : isPremio ? 6450 : isCorollaXli ? 6520 : spec.fuelCutRpm - 50;
       let limiter = 1.0;
       if (isEngineActive && state.rpm > fuelCap && (isPremio ? state.turbineRpm < fuelCap : true)) {
         limiter = Math.sin(performance.now() * 0.075) > -0.15 ? 1.0 : 0.38;
@@ -1103,20 +1112,45 @@ export class PremioAudioEngine {
         ? Math.max(0, Math.min(1, (65 - state.coolantTempC) / 115))
         : 0;
 
+      const tunedSpec = getTunedEngineSpec(
+        settings.engineVariant,
+        settings.transmissionOverride,
+        settings.mods
+      );
+      const tuning = tunedSpec.tuning;
       const isCoyote = settings.engineVariant === 'COYOTE-V8';
       const isAmgV8 = settings.engineVariant === 'M156-V8';
-      const turboStyle =
+      const baseTurboStyle =
         settings.engineVariant === 'VR38-V6TT'
           ? 1
-          : settings.engineVariant === 'EJ257-BOXER'
-          ? 2
           : settings.engineVariant === '13B-ROTARY'
           ? 3
           : settings.engineVariant === 'POWERSTROKE-V8'
           ? 4
           : settings.engineVariant === '2.0-TDI'
           ? 5
-          : 0;
+          : 2; // Default atmospheric blow-off valve ("PSSSH!"); stututu only when explicitly selected in Garage
+      const bovOverrideStyle =
+        tuning.bovStyleCode === 1
+          ? 0 // Explicit Surge Stututu
+          : tuning.bovStyleCode === 2
+          ? 2 // TiAL Pshhh
+          : tuning.bovStyleCode === 3
+          ? 1 // Dual Twin Chirp
+          : tuning.bovStyleCode === 4
+          ? 3 // Sequential Double Purge
+          : tuning.bovStyleCode === 5
+          ? 1 // Recirc quiet (matched cleanly)
+          : baseTurboStyle;
+
+      const misfireCutVal = state.misfireActive
+        ? Math.max(0.2, 1 - state.misfireIntensity * 0.68)
+        : 1;
+      const roughnessVal = Math.max(
+        0,
+        Math.min(1, Math.max(state.idleInstability, state.misfireIntensity * 0.7, (state.manualLugLevel || 0) * 0.92))
+      );
+      const effectiveItb = spec.isItb || settings.mods?.intake === 'ITB_STACKS';
 
       if (this.workletReady && this.workletNode) {
         const params = this.workletNode.parameters;
@@ -1129,18 +1163,26 @@ export class PremioAudioEngine {
         params.get('dfco')?.setTargetAtTime(dfcoCoast ? 1 : 0, now, 0.025);
         params.get('limiterCut')?.setTargetAtTime(limiter, now, 0.012);
         params.get('cylinders')?.setTargetAtTime(spec.cylinders, now, 0.015);
-        params.get('turboSpool')?.setTargetAtTime(spec.hasTurbo && isEngineActive ? state.turboSpool : 0, now, 0.014);
-        params.get('turboBoost')?.setTargetAtTime(spec.hasTurbo && isEngineActive ? state.turboBoostPsi : 0, now, 0.014);
-        params.get('flutterAmount')?.setTargetAtTime(spec.hasTurbo && isEngineActive ? state.turboFlutterAmount : 0, now, 0.006);
+        params.get('turboSpool')?.setTargetAtTime(tunedSpec.hasTurbo && isEngineActive ? state.turboSpool : 0, now, 0.014);
+        params.get('turboBoost')?.setTargetAtTime(tunedSpec.hasTurbo && isEngineActive ? state.turboBoostPsi : 0, now, 0.014);
+        params.get('flutterAmount')?.setTargetAtTime(tunedSpec.hasTurbo && isEngineActive ? state.turboFlutterAmount : 0, now, 0.006);
         params.get('dieselMode')?.setTargetAtTime(spec.isDiesel ? 1 : 0, now, 0.015);
         params.get('coldKnock')?.setTargetAtTime(coldKnock, now, 0.03);
         params.get('engineType')?.setTargetAtTime(spec.workletEngineType, now, 0.01);
         params.get('vtecEngaged')?.setTargetAtTime(spec.isVtec && state.vtecEngaged ? 1 : 0, now, 0.018);
-        params.get('itbMode')?.setTargetAtTime(spec.isItb ? 1 : 0, now, 0.01);
+        params.get('itbMode')?.setTargetAtTime(effectiveItb ? 1 : 0, now, 0.01);
         params.get('heavyV8')?.setTargetAtTime(isCoyote ? 1 : 0, now, 0.015);
-        params.get('turboStyle')?.setTargetAtTime(turboStyle, now, 0.01);
+        params.get('turboStyle')?.setTargetAtTime(bovOverrideStyle, now, 0.01);
         params.get('engineLevel')?.setTargetAtTime(mix.engine, now, 0.02);
         params.get('turboLevel')?.setTargetAtTime(mix.turbo, now, 0.02);
+        params.get('misfireCut')?.setTargetAtTime(misfireCutVal, now, 0.012);
+        params.get('roughness')?.setTargetAtTime(roughnessVal, now, 0.025);
+        params.get('turboEnabled')?.setTargetAtTime(tunedSpec.hasTurbo ? 1 : 0, now, 0.015);
+        params.get('superchargerMode')?.setTargetAtTime(tuning.isSupercharged ? 1 : 0, now, 0.015);
+        params.get('exhaustBark')?.setTargetAtTime(tuning.exhaustBark, now, 0.025);
+        params.get('intakeRoar')?.setTargetAtTime(tuning.intakeRoar, now, 0.025);
+        params.get('exhaustVolGain')?.setTargetAtTime(tuning.exhaustVolumeGain, now, 0.025);
+        params.get('camChop')?.setTargetAtTime(tuning.camChop, now, 0.025);
 
         // Mute fallback oscillators cleanly once the real-time AudioWorklet is active
         this.engineCombustLevelGain!.gain.setTargetAtTime(0, now, 0.035);
@@ -1152,7 +1194,7 @@ export class PremioAudioEngine {
 
       if (isEngineActive) {
         const rpm = Math.max(80, Math.min(9500, state.rpm * variantPitch));
-        const rpmNorm = Math.min(1.25, rpm / Math.max(4800, spec.redlineRpm));
+        const rpmNorm = Math.min(1.25, rpm / Math.max(4800, tunedSpec.redlineRpm));
 
         if (!this.workletReady) {
           const crankHz = Math.max(4.0, rpm / 60);
@@ -1170,11 +1212,19 @@ export class PremioAudioEngine {
           this.combust4thGain!.gain.setTargetAtTime((0.12 + rpmNorm * 0.10 + load * 0.05) * fourthScale, now, 0.032);
           this.combustHarmGain!.gain.setTargetAtTime(0.10 + rpmNorm * 0.09 + load * 0.04, now, 0.032);
 
-          const lfoDepth = Math.max(0, 1 - (rpm - 700) / 900) * (is1AZ || is2JZ ? 0.008 : 0.012);
+          const baseLfoDepth = Math.max(0, 1 - (rpm - 700) / 900) * (is1AZ || is2JZ ? 0.008 : 0.012);
+          const lfoDepth = Math.max(
+            baseLfoDepth,
+            state.idleInstability * 0.045 * Math.max(0.25, 1 - (rpm - 650) / 1400)
+          );
           this.idleLfoGain!.gain.setTargetAtTime(lfoDepth, now, 0.06);
 
           const camShiftThresh = spec.isVtec ? spec.vtecCrossoverRpm : 3950;
-          const vvtiBlend = Math.max(0, Math.min(1, (rpm - camShiftThresh) / 500));
+          const vvtiBlend = spec.isVtec
+            ? state.vtecEngaged
+              ? Math.max(0.55, Math.min(1, (rpm - camShiftThresh) / 450))
+              : 0
+            : Math.max(0, Math.min(1, (rpm - camShiftThresh) / 500));
           const vvtiDb = vvtiBlend * ((spec.isVtec ? 4.2 : 2.6) + state.throttle * 1.1);
           this.vvtiBoostFilter!.gain.setTargetAtTime(vvtiDb, now, 0.05);
           this.vvtiDryGain!.gain.setTargetAtTime(0.92 - vvtiBlend * 0.30, now, 0.045);
@@ -1185,21 +1235,23 @@ export class PremioAudioEngine {
             (dfcoCoast ? 0.22 + rpmNorm * 0.10 : 0.40 + rpmNorm * 0.15 + load * 0.14) *
             ectShiftDip *
             limiter *
+            misfireCutVal *
+            tuning.exhaustVolumeGain *
             mix.engine;
           this.engineCombustLevelGain!.gain.setTargetAtTime(combustAmp, now, 0.032);
 
-          if (spec.hasTurbo && !spec.isDiesel) {
+          if (tunedSpec.hasTurbo && !spec.isDiesel) {
             const chopPulse = Math.pow(Math.max(0, Math.sin(state.turboFlutterPhase)), 1.6);
             const intakeFallback = Math.pow(state.throttle, 0.8) * (0.04 + state.turboSpool * 0.14);
-            const surgeFallback = state.turboFlutterAmount * (0.12 + 0.42 * chopPulse);
+            const surgeFallback = state.turboFlutterAmount * (0.10 + 0.34 * chopPulse);
             this.fallbackSurgeBp?.frequency.setTargetAtTime(
               state.turboFlutterAmount > 0.02
-                ? 850 + state.turboFlutterAmount * 1100 + chopPulse * 450
-                : 700 + state.turboSpool * 1400,
+                ? 680 + state.turboFlutterAmount * 720 + chopPulse * 280
+                : 580 + state.turboSpool * 960,
               now,
-              0.012
+              0.015
             );
-            this.fallbackSurgeBp?.Q.setTargetAtTime(state.turboFlutterAmount > 0.02 ? 4.2 : 1.1, now, 0.02);
+            this.fallbackSurgeBp?.Q.setTargetAtTime(state.turboFlutterAmount > 0.02 ? 2.8 : 1.0, now, 0.02);
             this.fallbackSurgeGain?.gain.setTargetAtTime((surgeFallback + intakeFallback) * mix.turbo, now, 0.01);
             this.fallbackWhineOsc?.frequency.setTargetAtTime(1850 + state.turboSpool * 5200, now, 0.02);
             this.fallbackWhineGain?.gain.setTargetAtTime(
@@ -1228,10 +1280,26 @@ export class PremioAudioEngine {
           );
         }
 
-        if (state.engineHealth === 'MONEY_SHIFTED') {
-          const knockPulse = Math.sin(performance.now() * state.rpm * 0.0005) > 0.5 ? 1 : 0.1;
-          this.knockOsc!.frequency.setTargetAtTime(140 + rpmNorm * 120, now, 0.03);
-          this.knockGain!.gain.setTargetAtTime(0.14 * knockPulse * mix.engine, now, 0.025);
+        const hasMechanicalKnock =
+          state.engineHealth === 'MONEY_SHIFTED' ||
+          state.oilPressureLow ||
+          state.coolantTempC >= 118;
+        if (hasMechanicalKnock) {
+          const knockPulse = Math.sin(performance.now() * state.rpm * 0.0005) > 0.5 ? 1 : 0.12;
+          const knockLevel =
+            state.engineHealth === 'MONEY_SHIFTED'
+              ? 0.14
+              : state.oilPressureLow && state.coolantTempC >= 118
+              ? 0.12
+              : state.oilPressureLow
+              ? 0.085
+              : 0.07;
+          this.knockOsc!.frequency.setTargetAtTime(
+            (state.oilPressureLow ? 165 : 140) + rpmNorm * 120,
+            now,
+            0.03
+          );
+          this.knockGain!.gain.setTargetAtTime(knockLevel * knockPulse * mix.engine, now, 0.025);
         } else {
           this.knockGain!.gain.setTargetAtTime(0, now, 0.04);
         }
@@ -1245,50 +1313,83 @@ export class PremioAudioEngine {
       }
 
       // Dual-Path Cabin vs Open Window Split
+      const isRotary = spec.isRotary;
       const isSportsVoice =
         !spec.isDiesel &&
-        (is2JZ || spec.isV8 || spec.isVtec || spec.isRotary || spec.isItb || spec.isBoxer || spec.isV6);
+        !isRotary &&
+        (is2JZ ||
+          spec.isV8 ||
+          spec.isVtec ||
+          effectiveItb ||
+          spec.isBoxer ||
+          spec.isV6 ||
+          tuning.exhaustBark >= 0.3 ||
+          tunedSpec.hasTurbo);
       const winPos = state.windowPosition ?? settings.windowCrack;
       const effectiveCrack = state.doorOpen ? Math.max(winPos, 0.55) : winPos;
       // Curve acoustic aperture so 0% = quiet sealed cabin, 22% = crack bleed, 50-100% = full outdoor voice
       const acousticOpen = effectiveCrack <= 0.45 ? effectiveCrack : 0.45 + (effectiveCrack - 0.45) * 0.55;
+      const exhaustCabinBleed = tuning.exhaustBark * 0.14;
       const cabinWeight = isCoyote
         ? Math.max(0.45, 0.92 - acousticOpen * 0.6)
+        : isRotary
+        ? Math.max(0.40, 0.88 - acousticOpen * 0.64)
         : isSportsVoice
         ? Math.max(0.38, 0.88 - acousticOpen * 0.65)
+        : isCorollaXli
+        ? Math.max(0.42, 0.91 - acousticOpen * 0.66)
         : spec.isDiesel
         ? Math.max(0.44, 0.89 - acousticOpen * 0.62)
         : Math.max(0.4, 0.92 - acousticOpen * 0.68);
       const windowWeight = isCoyote
-        ? Math.min(1.0, Math.max(0.16, acousticOpen * 1.05))
+        ? Math.min(1.08, Math.max(0.16 + exhaustCabinBleed, acousticOpen * 1.05 + exhaustCabinBleed))
+        : isRotary
+        ? Math.min(1.12, Math.max(0.32 + exhaustCabinBleed, acousticOpen * 1.08 + exhaustCabinBleed) + state.turboSpool * 0.08 + state.turboFlutterAmount * 0.10)
         : isSportsVoice
-        ? Math.min(1.08, Math.max(0.34, acousticOpen * 1.12) + state.turboFlutterAmount * 0.28 + (state.vtecEngaged ? 0.14 : 0))
+        ? Math.min(1.12, Math.max(0.30 + exhaustCabinBleed, acousticOpen * 1.10 + exhaustCabinBleed) + state.turboSpool * 0.07 + state.turboFlutterAmount * 0.10 + (state.vtecEngaged ? 0.14 : 0))
+        : isCorollaXli
+        ? Math.min(1.0, Math.max(0.06 + exhaustCabinBleed, acousticOpen * 0.98 + exhaustCabinBleed))
         : spec.isDiesel
-        ? Math.min(1.02, Math.max(0.2, acousticOpen * 1.08))
-        : Math.min(0.98, acousticOpen * 1.02);
-      const rpmNormSafe = Math.min(1.25, (state.rpm * variantPitch) / Math.max(5000, spec.redlineRpm));
+        ? Math.min(1.06, Math.max(0.2 + exhaustCabinBleed, acousticOpen * 1.08 + exhaustCabinBleed))
+        : Math.min(0.98, acousticOpen * 1.02 + exhaustCabinBleed);
+      const rpmNormSafe = Math.min(1.25, (state.rpm * variantPitch) / Math.max(5000, tunedSpec.redlineRpm));
       const loadSafe = Math.max(state.throttle, state.torqueConverterSlip * 0.35);
 
-      const boomHz = isCoyote ? 86 : isAmgV8 ? 94 : spec.isDiesel && spec.isV8 ? 90 : 105;
-      const boomDb = isCoyote ? 5.8 : isAmgV8 ? 4.2 : spec.isDiesel && spec.isV8 ? 3.6 : 2.2;
+      const boomHz = isCoyote ? 86 : isRotary ? 82 : isAmgV8 ? 94 : isCorollaXli ? 112 : spec.isDiesel && spec.isV8 ? 90 : 105;
+      const boomDb = (isCoyote ? 5.8 : isRotary ? 3.2 : isAmgV8 ? 4.2 : isCorollaXli ? 2.5 : spec.isDiesel && spec.isV8 ? 3.6 : 2.2) + tuning.exhaustBark * 2.2;
       this.cabinBoomFilter!.frequency.setTargetAtTime(boomHz, now, 0.04);
       this.cabinBoomFilter!.gain.setTargetAtTime(boomDb, now, 0.04);
 
+      const exhaustOpenHzBoost = tuning.exhaustBark * 1250 + tuning.intakeRoar * 650;
       const cabinLpHz = isCoyote
-        ? 450 + Math.min(1.15, rpmNormSafe) * 620 + loadSafe * 180
+        ? 450 + Math.min(1.15, rpmNormSafe) * 620 + loadSafe * 180 + exhaustOpenHzBoost * 0.65
+        : isRotary
+        ? 580 + Math.min(1.15, rpmNormSafe) * 1650 + loadSafe * 460 + state.turboSpool * 1250 + state.turboFlutterAmount * 900 + exhaustOpenHzBoost * 0.55
         : isSportsVoice
-        ? 880 + Math.min(1.15, rpmNormSafe) * 1150 + state.turboSpool * 950 + state.turboFlutterAmount * 2400 + (state.vtecEngaged ? 520 : 0)
+        ? 880 + Math.min(1.15, rpmNormSafe) * 1150 + state.turboSpool * 1250 + state.turboFlutterAmount * 850 + (state.vtecEngaged ? 520 : 0) + exhaustOpenHzBoost * 0.5
+        : isCorollaXli
+        ? 315 + Math.min(1.15, rpmNormSafe) * 320 + loadSafe * 95 + exhaustOpenHzBoost * 0.55
         : spec.isDiesel
-        ? 540 + Math.min(1.1, rpmNormSafe) * 620 + loadSafe * 310 + state.turboSpool * 520
-        : 282 + Math.min(1, rpmNormSafe) * 42 + loadSafe * 26;
-      this.cabinLowpass1!.frequency.setTargetAtTime(cabinLpHz, now, 0.02);
+        ? 540 + Math.min(1.1, rpmNormSafe) * 620 + loadSafe * 310 + state.turboSpool * 720 + exhaustOpenHzBoost * 0.45
+        : 282 + Math.min(1, rpmNormSafe) * 42 + loadSafe * 26 + exhaustOpenHzBoost;
+      this.cabinLowpass1!.frequency.setTargetAtTime(cabinLpHz, now, 0.025);
       this.cabinLowpass2!.frequency.setTargetAtTime(
-        cabinLpHz + (isCoyote ? 180 : isSportsVoice ? 420 : spec.isDiesel ? 240 : 40),
+        cabinLpHz + (isCoyote ? 180 : isRotary ? 280 : isSportsVoice ? 460 : isCorollaXli ? 110 : spec.isDiesel ? 240 : 40 + tuning.exhaustBark * 320),
         now,
-        0.02
+        0.025
       );
       this.windowLowpass!.frequency.setTargetAtTime(
-        isCoyote ? 4400 + effectiveCrack * 1600 : isSportsVoice ? 8400 : spec.isDiesel ? 5000 + effectiveCrack * 1400 : 4200 + effectiveCrack * 1800,
+        isCoyote
+          ? 4400 + effectiveCrack * 1600 + tuning.exhaustBark * 1800
+          : isRotary
+          ? 3400 + effectiveCrack * 3600 + Math.min(1.1, rpmNormSafe) * 1400 + tuning.exhaustBark * 1200
+          : isSportsVoice
+          ? 3600 + effectiveCrack * 4400 + tuning.exhaustBark * 1200
+          : isCorollaXli
+          ? 2200 + effectiveCrack * 1600 + tuning.exhaustBark * 1500
+          : spec.isDiesel
+          ? 4200 + effectiveCrack * 1800 + tuning.exhaustBark * 1200
+          : 3600 + effectiveCrack * 2200 + tuning.exhaustBark * 1800,
         now,
         0.04
       );
@@ -1319,7 +1420,9 @@ export class PremioAudioEngine {
             ? 1 + Math.sin(state.crankPhase * 1.5) * (0.045 * Math.min(1, (6 - state.coolantTempC) / 28))
             : 1;
         const variantRateOffset =
-          settings.engineVariant === '1NZ-FE'
+          settings.engineVariant === '2NZ-FE'
+            ? 1.07
+            : settings.engineVariant === '1NZ-FE'
             ? 1.04
             : settings.engineVariant === '1AZ-FSE'
             ? 0.96
@@ -1335,7 +1438,9 @@ export class PremioAudioEngine {
           0.44,
           Math.min(1.12, tempFactor * voltFactor * variantRateOffset * coldStruggle)
         );
-        const cutoffHz = 960 + Math.max(0, Math.min(1, tempFactor * voltFactor)) * 1750;
+        const cutoffHz = spec.isRotary
+          ? 760 + Math.max(0, Math.min(1, tempFactor * voltFactor)) * 1050
+          : 960 + Math.max(0, Math.min(1, tempFactor * voltFactor)) * 1750;
 
         if (!this.starterCrankActive || this.starterActiveClass !== starterClass || !this.starterBufferSrc) {
           if (this.starterStopTimer !== null) {
@@ -1399,12 +1504,23 @@ export class PremioAudioEngine {
         this.starterGain.gain.setTargetAtTime(0, now, 0.03);
       }
 
-      // 3. Subtle low-frequency Reverse planetary gear hum only
+      // 3. Subtle Reverse planetary gear hum + worn/slipping transmission pump whine
       if (state.speedKmh > 1.5 && state.actualGear === -1) {
         const whineHz = Math.min(420, 170 + state.speedKmh * 7.5);
         const whineAmp = Math.min(0.014, state.speedKmh * 0.0008) * mix.mechanical;
         this.gearWhineOsc!.frequency.setTargetAtTime(whineHz, now, 0.04);
         this.gearWhineGain!.gain.setTargetAtTime(whineAmp, now, 0.05);
+      } else if (
+        state.isRunning &&
+        state.actualGear !== 0 &&
+        (state.transSlipAmount > 0.18 || state.transOverheated)
+      ) {
+        const wearWhineHz = Math.min(680, 220 + (state.rpm / 6000) * 340 + state.transSlipAmount * 140);
+        const wearWhineAmp =
+          Math.min(0.018, (state.transSlipAmount * 0.022 + (state.transOverheated ? 0.006 : 0))) *
+          mix.mechanical;
+        this.gearWhineOsc!.frequency.setTargetAtTime(wearWhineHz, now, 0.04);
+        this.gearWhineGain!.gain.setTargetAtTime(wearWhineAmp, now, 0.05);
       } else {
         this.gearWhineGain!.gain.setTargetAtTime(0, now, 0.05);
       }
@@ -1495,8 +1611,23 @@ export class PremioAudioEngine {
       } else {
         this.acCompGain?.gain.setTargetAtTime(0, now, 0.04);
       }
-      // Keep broadband whoosh/hiss silent
-      this.acCompHissGain?.gain.setTargetAtTime(0, now, 0.03);
+      // Radiator / coolant boil steam pressurised hiss when overheating past 103°C
+      if (state.engineSteamIntensity > 0.08 && this.acCompHissFilter && this.acCompHissGain) {
+        const boilBleed = 0.56 + (state.doorOpen ? 0.45 : curWinPos * 0.62);
+        this.acCompHissFilter.frequency.setTargetAtTime(
+          1950 + state.engineSteamIntensity * 1450,
+          now,
+          0.06
+        );
+        this.acCompHissFilter.Q.setTargetAtTime(1.5, now, 0.06);
+        this.acCompHissGain.gain.setTargetAtTime(
+          Math.min(0.075, state.engineSteamIntensity * 0.055 * boilBleed) * mix.mechanical,
+          now,
+          0.08
+        );
+      } else {
+        this.acCompHissGain?.gain.setTargetAtTime(0, now, 0.05);
+      }
     }
 
     // 4. Unified Brand Cluster Warning Chimes (Premio piezo buzzer kept untouched;
@@ -1514,11 +1645,12 @@ export class PremioAudioEngine {
       const g = this.seatbeltBuzzerGain!.gain;
 
       if (chimeProfile !== 'PREMIO' && !isRotaryShiftBeep) {
-        // Ensure continuous Premio piezo node is cleanly silenced
-        if (this.lastBuzzerOn || this.lastBuzzerMode !== 'NONE') {
+        // Ensure continuous Premio piezo node / shift-alert buzzer is cleanly silenced
+        if (this.lastBuzzerOn || this.lastBuzzerMode !== 'NONE' || this.lastShiftBeepActive) {
           g.cancelScheduledValues(now);
           g.setTargetAtTime(0, now, 0.012);
           this.lastBuzzerOn = false;
+          this.lastShiftBeepActive = false;
           this.lastBuzzerMode = 'NONE';
           this.nextKeyPairAudioTime = 0;
           this.nextReverseBeepAudioTime = 0;
@@ -1576,8 +1708,11 @@ export class PremioAudioEngine {
         }
         this.lastBrandChimeProfile = chimeProfile;
 
+        const isLfaShiftChime = settings.engineVariant === '1LR-V10';
         const targetToneHz = isRotaryShiftBeep
-          ? 2850
+          ? isLfaShiftChime
+            ? 2489
+            : 2850
           : state.buzzerMode === 'KEY_REMINDER'
           ? bz.keyReminder.toneHz
           : state.buzzerMode === 'REVERSE'
@@ -1587,17 +1722,28 @@ export class PremioAudioEngine {
           : state.buzzerMode === 'MONEY_SHIFT'
           ? bz.moneyShift.toneHz
           : bz.seatbelt.toneHz;
-        if (this.seatbeltBuzzerOsc!.type !== 'square') {
-          this.seatbeltBuzzerOsc!.type = 'square';
+        const desiredOscType = isRotaryShiftBeep && isLfaShiftChime ? 'triangle' : 'square';
+        if (this.seatbeltBuzzerOsc!.type !== desiredOscType) {
+          this.seatbeltBuzzerOsc!.type = desiredOscType;
         }
         this.seatbeltBuzzerOsc!.frequency.setTargetAtTime(targetToneHz, now, 0.015);
         this.seatbeltBuzzerHarmOsc!.frequency.setTargetAtTime(targetToneHz, now, 0.015);
 
         if (isRotaryShiftBeep) {
+          this.lastShiftBeepActive = true;
           this.lastBuzzerMode = 'NONE';
-          this.lastBuzzerOn = false;
+          this.lastBuzzerOn = true;
+          g.cancelScheduledValues(now);
           g.setTargetAtTime(0.085, now, 0.008);
-        } else if (state.buzzerMode === 'KEY_REMINDER') {
+        } else {
+          if (this.lastShiftBeepActive) {
+            this.lastShiftBeepActive = false;
+            this.lastBuzzerOn = false;
+            this.lastBuzzerMode = 'NONE';
+            g.cancelScheduledValues(now);
+            g.setTargetAtTime(0, now, 0.012);
+          }
+          if (state.buzzerMode === 'KEY_REMINDER') {
           this.nextReverseBeepAudioTime = 0;
           if (this.lastBuzzerMode !== 'KEY_REMINDER') {
             this.lastBuzzerMode = 'KEY_REMINDER';
@@ -1667,6 +1813,7 @@ export class PremioAudioEngine {
               g.linearRampToValueAtTime(0, now + 0.003);
             }
           }
+        }
         }
       }
 
@@ -2280,6 +2427,224 @@ export class PremioAudioEngine {
     motorOsc.stop(now + 0.28);
   }
 
+  public playMisfirePop(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const engVol = this.currentMix.engine;
+    if (engVol <= 0.005) return;
+    const now = this.ctx.currentTime;
+
+    // Low exhaust pressure thump
+    const thumpOsc = this.ctx.createOscillator();
+    const thumpGain = this.ctx.createGain();
+    thumpOsc.type = 'sine';
+    thumpOsc.frequency.setValueAtTime(112, now);
+    thumpOsc.frequency.exponentialRampToValueAtTime(36, now + 0.075);
+    thumpGain.gain.setValueAtTime(0.001, now);
+    thumpGain.gain.linearRampToValueAtTime(0.15 * engVol, now + 0.004);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+    thumpOsc.connect(thumpGain);
+    thumpGain.connect(this.masterGain);
+    thumpOsc.start(now);
+    thumpOsc.stop(now + 0.095);
+
+    // Unburned fuel exhaust crackle (warm pink burst avoids static fizz)
+    if (this.pinkNoiseBuffer) {
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this.pinkNoiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(420, now);
+      bp.frequency.exponentialRampToValueAtTime(140, now + 0.06);
+      bp.Q.value = 1.65;
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(0.001, now);
+      nGain.gain.linearRampToValueAtTime(0.11 * engVol, now + 0.003);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.068);
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(this.masterGain);
+      noise.start(now);
+      noise.stop(now + 0.075);
+    }
+  }
+
+  public playExhaustCracklePop(aggressive = false): void {
+    if (!this.ctx || !this.masterGain) return;
+    const engVol = this.currentMix.engine;
+    if (engVol <= 0.005) return;
+    const now = this.ctx.currentTime;
+    const level = aggressive ? 1.0 : 0.62;
+
+    const punchOsc = this.ctx.createOscillator();
+    const punchGain = this.ctx.createGain();
+    punchOsc.type = 'triangle';
+    punchOsc.frequency.setValueAtTime(aggressive ? 155 : 122, now);
+    punchOsc.frequency.exponentialRampToValueAtTime(42, now + 0.065);
+    punchGain.gain.setValueAtTime(0.001, now);
+    punchGain.gain.linearRampToValueAtTime(0.18 * level * engVol, now + 0.002);
+    punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+    punchOsc.connect(punchGain);
+    punchGain.connect(this.masterGain);
+    punchOsc.start(now);
+    punchOsc.stop(now + 0.082);
+
+    if (this.pinkNoiseBuffer) {
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this.pinkNoiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(aggressive ? 580 : 380, now);
+      bp.frequency.exponentialRampToValueAtTime(135, now + 0.06);
+      bp.Q.value = 1.65;
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(0.001, now);
+      nGain.gain.linearRampToValueAtTime((aggressive ? 0.14 : 0.085) * engVol, now + 0.002);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + (aggressive ? 0.078 : 0.052));
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(this.masterGain);
+      noise.start(now);
+      noise.stop(now + 0.085);
+    }
+  }
+
+  public playGearGrind(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const mech = this.currentMix.mechanical;
+    if (mech <= 0.005) return;
+    const now = this.ctx.currentTime;
+
+    // Harsh metallic synchro teeth clash + rapid chatter
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const lfo = this.ctx.createOscillator();
+    const lfoGain = this.ctx.createGain();
+    const bp = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc1.type = 'sawtooth';
+    osc2.type = 'square';
+    osc1.frequency.setValueAtTime(340, now);
+    osc1.frequency.linearRampToValueAtTime(230, now + 0.16);
+    osc2.frequency.setValueAtTime(515, now);
+    osc2.frequency.linearRampToValueAtTime(310, now + 0.16);
+
+    lfo.type = 'square';
+    lfo.frequency.value = 46;
+    lfoGain.gain.value = 0.08 * mech;
+
+    bp.type = 'bandpass';
+    bp.frequency.value = 1150;
+    bp.Q.value = 1.8;
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.14 * mech, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(gain.gain);
+    osc1.connect(bp);
+    osc2.connect(bp);
+    bp.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc1.start(now);
+    osc2.start(now);
+    lfo.start(now);
+    osc1.stop(now + 0.19);
+    osc2.stop(now + 0.19);
+    lfo.stop(now + 0.19);
+
+    if (this.whiteNoiseBuffer) {
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this.whiteNoiseBuffer;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.value = 2600;
+      hp.Q.value = 1.6;
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(0.001, now);
+      nGain.gain.linearRampToValueAtTime(0.12 * mech, now + 0.008);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      noise.connect(hp);
+      hp.connect(nGain);
+      nGain.connect(this.masterGain);
+      noise.start(now);
+      noise.stop(now + 0.16);
+    }
+  }
+
+  public startHorn(): void {
+    this.unlock();
+    if (!this.ctx || !this.masterGain) return;
+    if (this.hornNodes) return;
+    const now = this.ctx.currentTime;
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const bp = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    // Classic dual-tone Japanese/European automotive horn interval (major third ~410Hz + ~515Hz)
+    osc1.type = 'sawtooth';
+    osc2.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(410, now);
+    osc2.frequency.setValueAtTime(515, now);
+
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1060, now);
+    bp.Q.value = 1.35;
+
+    const targetGain = Math.max(0.06, Math.min(0.22, 0.17 * Math.max(0.5, this.currentMix.mechanical)));
+    gain.gain.setValueAtTime(0.0005, now);
+    gain.gain.linearRampToValueAtTime(targetGain, now + 0.014);
+
+    osc1.connect(bp);
+    osc2.connect(bp);
+    bp.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc1.start(now);
+    osc2.start(now);
+
+    this.hornNodes = { osc1, osc2, bp, gain };
+  }
+
+  public stopHorn(): void {
+    const nodes = this.hornNodes;
+    if (!nodes) return;
+    this.hornNodes = null;
+    try {
+      const ctx = this.ctx;
+      if (ctx && ctx.state !== 'closed') {
+        const now = ctx.currentTime;
+        nodes.gain.gain.cancelScheduledValues(now);
+        nodes.gain.gain.setValueAtTime(Math.max(0.0005, nodes.gain.gain.value), now);
+        nodes.gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.028);
+        nodes.osc1.stop(now + 0.036);
+        nodes.osc2.stop(now + 0.036);
+        window.setTimeout(() => {
+          try {
+            nodes.osc1.disconnect();
+            nodes.osc2.disconnect();
+            nodes.bp.disconnect();
+            nodes.gain.disconnect();
+          } catch {
+            // ignore cleanup
+          }
+        }, 60);
+      } else {
+        nodes.osc1.stop();
+        nodes.osc2.stop();
+        nodes.osc1.disconnect();
+        nodes.osc2.disconnect();
+        nodes.bp.disconnect();
+        nodes.gain.disconnect();
+      }
+    } catch {
+      // ignore cleanup
+    }
+  }
+
   public playBuzzerPreview(
     mode: Exclude<BuzzerMode, 'NONE'>,
     buzzers: BuzzerSettings,
@@ -2396,6 +2761,7 @@ export class PremioAudioEngine {
   }
 
   public dispose(): void {
+    this.stopHorn();
     if (this.starterStopTimer !== null) {
       window.clearTimeout(this.starterStopTimer);
       this.starterStopTimer = null;

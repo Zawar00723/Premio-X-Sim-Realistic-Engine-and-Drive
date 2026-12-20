@@ -28,6 +28,9 @@ interface GateStop {
   x: number;
   y: number;
   label: string;
+  tileX?: number;
+  tileW?: number;
+  tileGapAfter?: number;
 }
 
 interface ShifterGeometry {
@@ -46,6 +49,7 @@ interface ShifterGeometry {
   autoTopY: number;
   autoBotY: number;
   autoStops: GateStop[];
+  autoSpineStops: GateStop[];
   autoTrackD: string;
   autoTileX: number;
   autoTileW: number;
@@ -89,13 +93,17 @@ function buildShifterGeometry(
   const plateW = bezelW - 8;
   const plateH = bezelH - 8;
 
-  const knobScale = svgH < 225 ? 0.8 : svgH < 255 ? 0.88 : 1.0;
+  const knobScale = svgH < 200 ? 0.74 : svgH < 225 ? 0.8 : svgH < 255 ? 0.88 : 1.0;
 
-  // Auto / CVT / Linear stops
-  const autoTopY = Math.max(Math.round(44 * knobScale) + 6, plateY + (compact ? 22 : 24));
-  const autoBotY = Math.max(autoTopY + 60, plateY + plateH - (compact ? 14 : 16));
+  // Keep every stop tile & dust boot comfortably inside the inner well at all aspect ratios
+  const topFloor = plateY + (isLinearAuto ? (compact ? 29 : 31) : compact ? 26 : 28);
+  const autoTopY = Math.max(Math.round(46 * knobScale) + 2, topFloor);
+  const bottomInset = isLinearAuto ? (compact ? 19 : 21) : compact ? 18 : 20;
+  const safeMaxBotY = plateY + plateH - bottomInset;
+  const autoBotY = Math.min(safeMaxBotY, Math.max(autoTopY + 48, safeMaxBotY));
 
   let autoStops: GateStop[];
+  let autoSpineStops: GateStop[];
   let autoTrackD = '';
   let autoTileX: number;
   let autoTileW: number;
@@ -111,10 +119,11 @@ function buildShifterGeometry(
       y: Math.round(autoTopY + (span * i) / (gears.length - 1)),
       label: g,
     }));
+    autoSpineStops = autoStops;
     autoTrackD = `M ${slotX} ${autoStops[0].y} L ${slotX} ${autoStops[autoStops.length - 1].y}`;
-    autoTileX = slotX + 24;
-    autoTileW = Math.max(36, plateX + plateW - 10 - autoTileX);
-    autoTileH = Math.min(24, Math.max(16, (span / (gears.length - 1)) * 0.72));
+    autoTileX = slotX + 22;
+    autoTileW = Math.max(30, plateX + plateW - 10 - autoTileX);
+    autoTileH = Math.min(compact ? 21 : 22, Math.max(13, (span / (gears.length - 1)) * 0.72));
   } else if (isCvt) {
     const stepW = Math.min(18, Math.max(10, Math.round(plateW * 0.085)));
     const xP = Math.round(plateX + plateW * 0.43);
@@ -127,6 +136,7 @@ function buildShifterGeometry(
       y: Math.round(autoTopY + (span * i) / (gears.length - 1)),
       label: g,
     }));
+    autoSpineStops = autoStops;
     const dParts = [`M ${autoStops[0].x} ${autoStops[0].y}`];
     for (let i = 0; i < autoStops.length - 1; i++) {
       const a = autoStops[i];
@@ -140,32 +150,46 @@ function buildShifterGeometry(
     }
     autoTrackD = dParts.join(' ');
     autoTileX = xP + 20;
-    autoTileW = Math.max(34, plateX + plateW - 8 - autoTileX);
-    autoTileH = Math.min(23, Math.max(15, (span / (gears.length - 1)) * 0.74));
+    autoTileW = Math.max(32, plateX + plateW - 9 - autoTileX);
+    autoTileH = Math.min(21, Math.max(13, (span / (gears.length - 1)) * 0.72));
   } else {
-    const stepW = Math.min(17, Math.max(9.5, Math.round(plateW * 0.08)));
-    const xP = Math.round(plateX + plateW * 0.43);
-    const xCols = [
-      xP,
-      xP - stepW,
-      xP - stepW,
-      xP - stepW * 2,
-      xP - stepW * 2,
-      xP - stepW * 3,
-      xP - stepW * 3,
-    ];
-    const gears: GearSelector[] = ['P', 'R', 'N', 'D', '3', '2', 'L'];
+    // 2006 Toyota Premio (T240) 4AT Super ECT Gated Layout:
+    // 6 vertical rows: P -> R -> N -> [D — 3] -> 2 -> L, with '3' horizontally RIGHT of 'D'
+    const stepW = Math.min(18, Math.max(12, Math.round(plateW * 0.085)));
+    const xL2 = Math.round(plateX + Math.max(22, plateW * 0.145));
+    const xND = xL2 + stepW;
+    const xP = xND + stepW;
+    const x3 = xND + Math.max(18, Math.round(stepW * 1.35));
     const span = autoBotY - autoTopY;
-    autoStops = gears.map((g, i) => ({
-      gear: g,
-      x: xCols[i],
-      y: Math.round(autoTopY + (span * i) / (gears.length - 1)),
-      label: g,
-    }));
-    const dParts = [`M ${autoStops[0].x} ${autoStops[0].y}`];
-    for (let i = 0; i < autoStops.length - 1; i++) {
-      const a = autoStops[i];
-      const b = autoStops[i + 1];
+    const rowY = (rowIdx: number) => Math.round(autoTopY + (span * rowIdx) / 5);
+
+    const stopP: GateStop = { gear: 'P', x: xP, y: rowY(0), label: 'P' };
+    const stopR: GateStop = { gear: 'R', x: xND, y: rowY(1), label: 'R' };
+    const stopN: GateStop = { gear: 'N', x: xND, y: rowY(2), label: 'N' };
+    const stopD: GateStop = { gear: 'D', x: xND, y: rowY(3), label: 'D' };
+    const stop3: GateStop = { gear: '3', x: x3, y: rowY(3), label: '3' };
+    const stop2: GateStop = { gear: '2', x: xL2, y: rowY(4), label: '2' };
+    const stopL: GateStop = { gear: 'L', x: xL2, y: rowY(5), label: 'L' };
+
+    autoTileX = Math.max(xP, x3) + 16;
+    autoTileW = Math.max(36, plateX + plateW - 9 - autoTileX);
+    autoTileH = Math.min(21, Math.max(13, (span / 5) * 0.72));
+
+    const row3Gap = compact ? 7 : 9;
+    const halfTileW = Math.max(16, Math.floor((autoTileW - row3Gap) / 2));
+    stopD.tileX = autoTileX;
+    stopD.tileW = halfTileW;
+    stopD.tileGapAfter = row3Gap;
+    stop3.tileX = autoTileX + halfTileW + row3Gap;
+    stop3.tileW = autoTileW - halfTileW - row3Gap;
+
+    autoSpineStops = [stopP, stopR, stopN, stopD, stop2, stopL];
+    autoStops = [stopP, stopR, stopN, stopD, stop3, stop2, stopL];
+
+    const dParts = [`M ${stopP.x} ${stopP.y}`];
+    for (let i = 0; i < autoSpineStops.length - 1; i++) {
+      const a = autoSpineStops[i];
+      const b = autoSpineStops[i + 1];
       if (Math.abs(a.x - b.x) < 0.5) {
         dParts.push(`L ${b.x} ${b.y}`);
       } else {
@@ -173,10 +197,9 @@ function buildShifterGeometry(
         dParts.push(`L ${a.x} ${midY} L ${b.x} ${midY} L ${b.x} ${b.y}`);
       }
     }
+    // Horizontal branch from D to 3
+    dParts.push(`M ${stopD.x} ${stopD.y} L ${stop3.x} ${stop3.y}`);
     autoTrackD = dParts.join(' ');
-    autoTileX = xP + 20;
-    autoTileW = Math.max(34, plateX + plateW - 8 - autoTileX);
-    autoTileH = Math.min(22, Math.max(14, (span / (gears.length - 1)) * 0.76));
   }
 
   // Manual H-gate geometry
@@ -223,6 +246,7 @@ function buildShifterGeometry(
     autoTopY,
     autoBotY,
     autoStops,
+    autoSpineStops,
     autoTrackD,
     autoTileX,
     autoTileW,
@@ -387,12 +411,13 @@ function predictAdaptiveMtGear(
   return { predictedGear, guidedX, guidedY };
 }
 
-// Continuous path interpolation along zig-zag (Premio) or linear (VW DSG) gate slot
+// Continuous path interpolation along zig-zag (Premio/CVT) or linear (DSG/6AT) spine, plus 4AT D—3 branch
 function getStickPositionAlongGate(
   floatIdx: number,
-  geom: ShifterGeometry
+  geom: ShifterGeometry,
+  branch3 = 0
 ): { x: number; y: number } {
-  const stops = geom.autoStops;
+  const stops = geom.autoSpineStops;
   const clamped = Math.max(0, Math.min(stops.length - 1, floatIdx));
   const i0 = Math.floor(clamped);
   const i1 = Math.min(stops.length - 1, i0 + 1);
@@ -400,29 +425,55 @@ function getStickPositionAlongGate(
   const p0 = stops[i0];
   const p1 = stops[i1];
 
+  let spinePos: { x: number; y: number };
   if (i0 === i1 || Math.abs(p0.x - p1.x) < 0.5) {
-    return {
+    spinePos = {
       x: p0.x + (p1.x - p0.x) * t,
       y: p0.y + (p1.y - p0.y) * t,
     };
-  }
-
-  if (t < 0.32) {
+  } else if (t < 0.32) {
     const lt = t / 0.32;
-    return { x: p0.x, y: p0.y + (p1.y - p0.y) * 0.42 * lt };
-  }
-  if (t < 0.68) {
+    spinePos = { x: p0.x, y: p0.y + (p1.y - p0.y) * 0.42 * lt };
+  } else if (t < 0.68) {
     const lt = (t - 0.32) / 0.36;
-    return {
+    spinePos = {
       x: p0.x + (p1.x - p0.x) * lt,
       y: p0.y + (p1.y - p0.y) * (0.42 + 0.16 * lt),
     };
+  } else {
+    const lt = (t - 0.68) / 0.32;
+    spinePos = {
+      x: p1.x,
+      y: p0.y + (p1.y - p0.y) * (0.58 + 0.42 * lt),
+    };
   }
-  const lt = (t - 0.68) / 0.32;
-  return {
-    x: p1.x,
-    y: p0.y + (p1.y - p0.y) * (0.58 + 0.42 * lt),
-  };
+
+  if (branch3 > 0.001) {
+    const stopD = geom.autoStops.find((s) => s.gear === 'D');
+    const stop3 = geom.autoStops.find((s) => s.gear === '3');
+    if (stopD && stop3) {
+      return {
+        x: spinePos.x + (stop3.x - stopD.x) * Math.max(0, Math.min(1, branch3)),
+        y: spinePos.y,
+      };
+    }
+  }
+
+  return spinePos;
+}
+
+const PREMIO_SPINE_GEARS: GearSelector[] = ['P', 'R', 'N', 'D', '2', 'L'];
+
+function get4AtGateTarget(gear: GearSelector): { spineIdx: number; branch3: number } {
+  if (gear === '3') return { spineIdx: 3, branch3: 1 };
+  const idx = PREMIO_SPINE_GEARS.indexOf(gear);
+  return { spineIdx: idx >= 0 ? idx : 0, branch3: 0 };
+}
+
+function get4AtGearFromGate(spineIdx: number, branch3: number): GearSelector {
+  const sIdx = Math.max(0, Math.min(PREMIO_SPINE_GEARS.length - 1, Math.round(spineIdx)));
+  if (sIdx === 3 && branch3 >= 0.5) return '3';
+  return PREMIO_SPINE_GEARS[sIdx];
 }
 
 function clientToSvgPoint(
@@ -446,9 +497,9 @@ function clientToSvgPoint(
   };
 }
 
-function svgYToFloatIdx(svgY: number, geom: ShifterGeometry, orderLength: number): number {
+function svgYToFloatIdx(svgY: number, geom: ShifterGeometry, spineLength: number): number {
   const norm = (svgY - geom.autoTopY) / Math.max(1, geom.autoBotY - geom.autoTopY);
-  return Math.max(0, Math.min(orderLength - 1, norm * (orderLength - 1)));
+  return Math.max(0, Math.min(spineLength - 1, norm * (spineLength - 1)));
 }
 
 export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
@@ -514,8 +565,15 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
     ? CVT_GEAR_ORDER
     : GEAR_ORDER;
 
+  const is4At = !isManual && !isCvt && !isLinearAuto;
+  const initialSpineIdx = is4At
+    ? get4AtGateTarget(state.gearSelector).spineIdx
+    : Math.max(0, gearOrder.indexOf(state.gearSelector));
+  const initialBranch3 = is4At ? get4AtGateTarget(state.gearSelector).branch3 : 0;
+
   const targetIdx = Math.max(0, gearOrder.indexOf(state.gearSelector));
-  const [visualPos, setVisualPos] = useState<number>(targetIdx);
+  const [visualPos, setVisualPos] = useState<number>(initialSpineIdx);
+  const [visualBranch3, setVisualBranch3] = useState<number>(initialBranch3);
   const [mtStickPos, setMtStickPos] = useState<{ x: number; y: number }>(() =>
     getMtStopCoords(state.gearSelector, geom)
   );
@@ -525,14 +583,17 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
 
   const isDraggingRef = useRef(false);
   const isManualRef = useRef(isManual);
+  const is4AtRef = useRef(is4At);
   const is5MtRef = useRef(is5Mt);
   const gearOrderRef = useRef(gearOrder);
   const targetIdxRef = useRef(targetIdx);
-  const visualPosRef = useRef(targetIdx);
+  const visualPosRef = useRef(initialSpineIdx);
+  const visualBranch3Ref = useRef(initialBranch3);
   const mtStickPosRef = useRef(mtStickPos);
   const mtStickVelRef = useRef({ vx: 0, vy: 0 });
   const mtDragTargetRef = useRef(mtStickPos);
-  const autoDragTargetRef = useRef(targetIdx);
+  const autoDragTargetRef = useRef(initialSpineIdx);
+  const autoDragBranch3Ref = useRef(initialBranch3);
   const wheelAccumRef = useRef(0);
   const onSelectGearRef = useRef(onSelectGear);
   const stateRef = useRef(state);
@@ -550,6 +611,7 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
     startGear: state.gearSelector,
     directTapGear: null as GearSelector | null,
     hasDragged: false,
+    grabbedKnob: false,
     grabOffsetSvgX: 0,
     grabOffsetSvgY: 0,
     lastPtrSvgX: 0,
@@ -560,10 +622,12 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
     predictedGear: state.gearSelector,
     lastTriggeredIdx: 0,
     lastTriggeredMtGear: state.gearSelector,
+    lastTriggered4AtGear: state.gearSelector,
     lockNotified: false,
   });
 
   isManualRef.current = isManual;
+  is4AtRef.current = is4At;
   is5MtRef.current = is5Mt;
   gearOrderRef.current = gearOrder;
   targetIdxRef.current = targetIdx;
@@ -571,7 +635,9 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
   stateRef.current = state;
   canShiftFromParkRef.current = canShiftFromPark;
 
-  // 60Hz physical stick progression: follows finger smoothly during drag & routes along H-gate rails on tap/release
+  const startAnimRef = useRef<(() => void) | null>(null);
+
+  // On-demand physical stick progression: follows finger smoothly during drag & sleeps cleanly once settled
   useEffect(() => {
     let rafId = 0;
     let lastT = performance.now();
@@ -579,6 +645,7 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
     const tick = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
       lastT = now;
+      let needsNextFrame = isDraggingRef.current;
 
       if (isManualRef.current) {
         const g = geomRef.current;
@@ -600,10 +667,12 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
             goalX = cur.x;
             goalY = g.mtMidY;
             rate = 36;
+            needsNextFrame = true;
           } else if (colDiff > 1.8) {
             goalX = targetCoords.x;
             goalY = g.mtMidY;
             rate = 30;
+            needsNextFrame = true;
           } else {
             goalX = targetCoords.x;
             goalY = targetCoords.y;
@@ -614,6 +683,7 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
         const dx = goalX - cur.x;
         const dy = goalY - cur.y;
         if (Math.hypot(dx, dy) > 0.12) {
+          needsNextFrame = true;
           const factor = 1 - Math.exp(-rate * dt);
           const next = {
             x: cur.x + dx * factor,
@@ -636,6 +706,53 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
             setMtStickVel({ vx: 0, vy: 0 });
           }
         }
+      } else if (is4AtRef.current) {
+        let goalSpine: number;
+        let goalBranch: number;
+        if (isDraggingRef.current && dragRef.current.hasDragged) {
+          goalSpine = autoDragTargetRef.current;
+          goalBranch = autoDragBranch3Ref.current;
+        } else {
+          const gateTarget = get4AtGateTarget(stateRef.current.gearSelector);
+          // When routing automatically between spine and '3', keep inside D—3 slot cleanly
+          if (Math.abs(visualPosRef.current - gateTarget.spineIdx) > 0.04 && visualBranch3Ref.current > 0.02) {
+            goalSpine = 3;
+            goalBranch = 0;
+            needsNextFrame = true;
+          } else if (gateTarget.branch3 > 0.5 && Math.abs(visualPosRef.current - 3) > 0.04) {
+            goalSpine = 3;
+            goalBranch = 0;
+            needsNextFrame = true;
+          } else {
+            goalSpine = gateTarget.spineIdx;
+            goalBranch = gateTarget.branch3;
+          }
+        }
+
+        const rate = isDraggingRef.current ? 38 : 24;
+        const factor = 1 - Math.exp(-rate * dt);
+        const diffS = goalSpine - visualPosRef.current;
+        const diffB = goalBranch - visualBranch3Ref.current;
+
+        if (Math.abs(diffS) > 0.002) {
+          needsNextFrame = true;
+          const nextS = visualPosRef.current + diffS * factor;
+          visualPosRef.current = nextS;
+          setVisualPos(nextS);
+        } else if (visualPosRef.current !== goalSpine) {
+          visualPosRef.current = goalSpine;
+          setVisualPos(goalSpine);
+        }
+
+        if (Math.abs(diffB) > 0.002) {
+          needsNextFrame = true;
+          const nextB = visualBranch3Ref.current + diffB * factor;
+          visualBranch3Ref.current = nextB;
+          setVisualBranch3(nextB);
+        } else if (visualBranch3Ref.current !== goalBranch) {
+          visualBranch3Ref.current = goalBranch;
+          setVisualBranch3(goalBranch);
+        }
       } else {
         const goalIdx =
           isDraggingRef.current && dragRef.current.hasDragged
@@ -644,6 +761,7 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
         const diff = goalIdx - visualPosRef.current;
         const rate = isDraggingRef.current ? 36 : 20;
         if (Math.abs(diff) > 0.002) {
+          needsNextFrame = true;
           const next = visualPosRef.current + diff * (1 - Math.exp(-rate * dt));
           visualPosRef.current = next;
           setVisualPos(next);
@@ -651,14 +769,37 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
           visualPosRef.current = goalIdx;
           setVisualPos(goalIdx);
         }
+        if (visualBranch3Ref.current !== 0) {
+          visualBranch3Ref.current = 0;
+          setVisualBranch3(0);
+        }
       }
 
-      rafId = requestAnimationFrame(tick);
+      if (needsNextFrame) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const startAnim = () => {
+      if (!rafId) {
+        lastT = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    startAnimRef.current = startAnim;
+    startAnim();
+
+    return () => {
+      startAnimRef.current = null;
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
+
+  useEffect(() => {
+    startAnimRef.current?.();
+  }, [state.gearSelector, state.transmissionType, engineVariant, manualControlMode, boxSize]);
 
   // Prevent browser scroll hijacking on touch & handle non-passive wheel scroll
   useEffect(() => {
@@ -760,6 +901,69 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
       return;
     }
 
+    if (is4AtRef.current) {
+      const stopD = g.autoStops.find((s) => s.gear === 'D')!;
+      const stop3 = g.autoStops.find((s) => s.gear === '3')!;
+      const rowH = Math.max(12, (g.autoBotY - g.autoTopY) / 5);
+      const dxFromStart = pt.x - d.startPtrSvgX;
+      const dyFromStart = pt.y - d.startPtrSvgY;
+
+      const svgY = d.grabbedKnob ? pt.y - d.grabOffsetSvgY : d.startStickSvgY + dyFromStart;
+      const effX = d.grabbedKnob ? pt.x - d.grabOffsetSvgX : d.startStickSvgX + dxFromStart;
+      let rawSpine = svgYToFloatIdx(svgY, g, PREMIO_SPINE_GEARS.length);
+
+      if (
+        stateRef.current.gearSelector === 'P' &&
+        !canShiftFromParkRef.current &&
+        rawSpine > 0.08
+      ) {
+        rawSpine = Math.min(0.16, rawSpine * 0.22);
+        autoDragTargetRef.current = rawSpine;
+        autoDragBranch3Ref.current = 0;
+        if (!d.lockNotified && rawSpine > 0.06) {
+          d.lockNotified = true;
+          onSelectGearRef.current('R');
+        }
+        return;
+      }
+
+      const spanX3 = Math.max(8, stop3.x - stopD.x);
+      const rawBranch = Math.max(0, Math.min(1, (effX - stopD.x) / spanX3));
+      const inRow3Band = Math.abs(rawSpine - 3) <= 0.62;
+      const horizontalSwipeInD3 =
+        (d.startGear === 'D' || d.startGear === '3' || visualBranch3Ref.current > 0.15) &&
+        Math.abs(dxFromStart) > Math.abs(dyFromStart) * 0.85 &&
+        Math.abs(rawSpine - 3) <= 1.15;
+
+      let nextSpine = rawSpine;
+      let nextBranch = 0;
+
+      if (inRow3Band || horizontalSwipeInD3) {
+        if (rawBranch > 0.08 || d.startGear === '3') {
+          nextBranch = rawBranch;
+          // Lock spine at Row 3 while sliding horizontally along D—3
+          if (nextBranch > 0.12) {
+            nextSpine = 3;
+          }
+        }
+      }
+
+      // If pulling vertically away from D—3 row out left past midpoint, exit horizontal branch onto spine
+      if (Math.abs(rawSpine - 3) > 0.68 && !horizontalSwipeInD3 && rawBranch < 0.55) {
+        nextBranch = 0;
+      }
+
+      autoDragTargetRef.current = nextSpine;
+      autoDragBranch3Ref.current = nextBranch;
+
+      const snappedGear = get4AtGearFromGate(nextSpine, nextBranch);
+      if (snappedGear !== d.lastTriggered4AtGear) {
+        d.lastTriggered4AtGear = snappedGear;
+        onSelectGearRef.current(snappedGear);
+      }
+      return;
+    }
+
     const order = gearOrderRef.current;
     const svgY = pt.y - d.grabOffsetSvgY;
     let rawFloatIdx = svgYToFloatIdx(svgY, g, order.length);
@@ -804,6 +1008,62 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
         }
       }
       setPredictedGear(null);
+    } else if (is4AtRef.current) {
+      if (!d.hasDragged) {
+        const el = containerRef.current;
+        if (el) {
+          const g = geomRef.current;
+          const pt = clientToSvgPoint(el, clientX, clientY, g.svgW, g.svgH);
+          let tappedGear: GearSelector | null = null;
+          const tilePad = 3;
+          for (const stop of g.autoStops) {
+            const tx = stop.tileX ?? g.autoTileX;
+            const tw = stop.tileW ?? g.autoTileW;
+            const halfH = g.autoTileH / 2;
+            if (
+              pt.x >= tx - tilePad &&
+              pt.x <= tx + tw + tilePad &&
+              pt.y >= stop.y - halfH - tilePad &&
+              pt.y <= stop.y + halfH + tilePad
+            ) {
+              tappedGear = stop.gear;
+              break;
+            }
+          }
+          if (!tappedGear) {
+            const stopD = g.autoStops.find((s) => s.gear === 'D')!;
+            const stop3 = g.autoStops.find((s) => s.gear === '3')!;
+            const rowH = Math.max(12, (g.autoBotY - g.autoTopY) / 5);
+            if (Math.abs(pt.y - stopD.y) <= rowH * 0.55) {
+              tappedGear = pt.x >= (stopD.x + stop3.x) / 2 ? '3' : 'D';
+            } else {
+              let minDy = Infinity;
+              for (const s of g.autoSpineStops) {
+                const dy = Math.abs(pt.y - s.y);
+                if (dy < minDy) {
+                  minDy = dy;
+                  tappedGear = s.gear;
+                }
+              }
+            }
+          }
+          if (tappedGear) {
+            if (stateRef.current.gearSelector === 'P' && !canShiftFromParkRef.current && tappedGear !== 'P') {
+              onSelectGearRef.current('R');
+            } else if (tappedGear !== stateRef.current.gearSelector) {
+              onSelectGearRef.current(tappedGear);
+            }
+          }
+        }
+      } else {
+        const finalGear = get4AtGearFromGate(autoDragTargetRef.current, autoDragBranch3Ref.current);
+        if (
+          !(stateRef.current.gearSelector === 'P' && !canShiftFromParkRef.current && finalGear !== 'P') &&
+          finalGear !== stateRef.current.gearSelector
+        ) {
+          onSelectGearRef.current(finalGear);
+        }
+      }
     } else {
       const order = gearOrderRef.current;
       if (!d.hasDragged) {
@@ -840,7 +1100,11 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current.pointerId !== -1 && dragRef.current.pointerId !== e.pointerId) {
+      return;
+    }
     e.preventDefault();
+    e.stopPropagation();
     const el = containerRef.current;
     if (!el) return;
     try {
@@ -880,6 +1144,7 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
 
       isDraggingRef.current = true;
       setIsDragging(true);
+      startAnimRef.current?.();
       mtDragTargetRef.current = { ...mtStickPosRef.current };
       dragRef.current = {
         pointerId: e.pointerId,
@@ -892,6 +1157,7 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
         startGear: state.gearSelector,
         directTapGear: directGear,
         hasDragged: false,
+        grabbedKnob,
         grabOffsetSvgX: grabbedKnob ? dxStick : 0,
         grabOffsetSvgY: grabbedKnob ? dyStick : 0,
         lastPtrSvgX: pt.x,
@@ -902,32 +1168,44 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
         predictedGear: state.gearSelector,
         lastTriggeredIdx: targetIdx,
         lastTriggeredMtGear: state.gearSelector,
+        lastTriggered4AtGear: state.gearSelector,
         lockNotified: false,
       };
       return;
     }
 
     const curIdx = Math.max(0, gearOrder.indexOf(state.gearSelector));
-    const stickSvgY = getStickPositionAlongGate(visualPosRef.current, g).y;
-    const distFromStick = pt.y - stickSvgY;
-    const grabbedKnob = distFromStick >= -52 * g.knobScale && distFromStick <= 18;
+    const stickCoord = getStickPositionAlongGate(
+      visualPosRef.current,
+      g,
+      is4At ? visualBranch3Ref.current : 0
+    );
+    const dxStick = pt.x - stickCoord.x;
+    const dyStick = pt.y - stickCoord.y;
+    const grabbedKnob =
+      Math.abs(dxStick) < 26 * g.knobScale &&
+      dyStick >= -52 * g.knobScale &&
+      dyStick <= 18;
 
     isDraggingRef.current = true;
     setIsDragging(true);
+    startAnimRef.current?.();
     autoDragTargetRef.current = visualPosRef.current;
+    autoDragBranch3Ref.current = is4At ? visualBranch3Ref.current : 0;
     dragRef.current = {
       pointerId: e.pointerId,
       startClientX: e.clientX,
       startClientY: e.clientY,
       startPtrSvgX: pt.x,
       startPtrSvgY: pt.y,
-      startStickSvgX: 0,
-      startStickSvgY: stickSvgY,
+      startStickSvgX: stickCoord.x,
+      startStickSvgY: stickCoord.y,
       startGear: state.gearSelector,
       directTapGear: null,
       hasDragged: false,
-      grabOffsetSvgX: 0,
-      grabOffsetSvgY: grabbedKnob ? distFromStick : 0,
+      grabbedKnob,
+      grabOffsetSvgX: grabbedKnob ? dxStick : 0,
+      grabOffsetSvgY: grabbedKnob ? dyStick : 0,
       lastPtrSvgX: pt.x,
       lastPtrSvgY: pt.y,
       lastPtrTime: now,
@@ -936,11 +1214,14 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
       predictedGear: state.gearSelector,
       lastTriggeredIdx: curIdx,
       lastTriggeredMtGear: state.gearSelector,
+      lastTriggered4AtGear: state.gearSelector,
       lockNotified: false,
     };
   };
 
-  const stickPos = isManual ? mtStickPos : getStickPositionAlongGate(visualPos, geom);
+  const stickPos = isManual
+    ? mtStickPos
+    : getStickPositionAlongGate(visualPos, geom, is4At ? visualBranch3 : 0);
   const currentGear = state.gearSelector;
   const isPowered =
     state.ignition === 'ON' || state.ignition === 'START' || state.ignition === 'ACC';
@@ -950,7 +1231,18 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
     (state.headlightMode === 'AUTO' &&
       (state.ignition === 'ON' || state.ignition === 'START'));
 
-  const vibY = state.shiftShock * 1.6;
+  const vibLugAmp = isManual ? (state.manualLugLevel || 0) * 2.1 : 0;
+  const vibOscAmp = isManual ? Math.min(1.6, Math.abs(state.drivelineOscRpm || 0) / 260) : 0;
+  const vibNow = vibLugAmp > 0.04 || vibOscAmp > 0.04 ? performance.now() : 0;
+  const vibX =
+    vibNow > 0
+      ? Math.sin(vibNow * 0.068) * (vibLugAmp * 0.95 + vibOscAmp * 0.55)
+      : 0;
+  const vibY =
+    state.shiftShock * 1.6 +
+    (vibNow > 0
+      ? Math.cos(vibNow * 0.094) * (vibLugAmp * 1.25 + vibOscAmp * 0.9)
+      : 0);
 
   const woodId = `premioWood-${uid}`;
   const carbonId = `supraCarbon-${uid}`;
@@ -963,7 +1255,9 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
   const shadowId = `knobShadow-${uid}`;
 
   const mtPlateBadge =
-    engineVariant === 'B16B-VTEC'
+    engineVariant === '2NZ-FE'
+      ? 'COROLLA XLi 5MT'
+      : engineVariant === 'B16B-VTEC'
       ? 'TYPE R 5MT'
       : engineVariant === '13B-ROTARY'
       ? 'FD3S RX-7 5MT'
@@ -980,6 +1274,10 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
   const linearBadge =
     engineVariant === 'VR38-V6TT'
       ? 'GT-R GR6 · 6-DCT'
+      : engineVariant === '1LR-V10'
+      ? 'LFA · 6-ASG'
+      : engineVariant === 'F140-V12'
+      ? 'FERRARI · F1 DCT'
       : engineVariant === 'M156-V8'
       ? 'AMG E-SELECT'
       : engineVariant === 'POWERSTROKE-V8'
@@ -989,6 +1287,10 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
   const linearKnobTag =
     engineVariant === 'VR38-V6TT'
       ? 'GT-R'
+      : engineVariant === '1LR-V10'
+      ? 'LFA'
+      : engineVariant === 'F140-V12'
+      ? '812'
       : engineVariant === 'M156-V8'
       ? 'AMG'
       : engineVariant === 'POWERSTROKE-V8'
@@ -1161,7 +1463,25 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
 
   // Distinct Manual Per-Vehicle Finish & Stitching Colors
   const mtTheme =
-    engineVariant === 'B16B-VTEC'
+    engineVariant === '2NZ-FE'
+      ? {
+          consoleA: '#1d2026',
+          consoleB: '#0d0f13',
+          plateA: '#cbd5e1',
+          plateB: '#64748b',
+          plateInk: dashLightsOn ? '#ff8e33' : '#1e293b',
+          bootRing: dashLightsOn ? '#ff7b18' : '#64748b',
+          badgeAccent: '#ff7b18',
+          litTileFill: '#431407',
+          litTileStroke: '#ff7b18',
+          litTileText: '#ffb36b',
+          knobStop0: '#3f4552',
+          knobStop1: '#1d2129',
+          knobStop2: '#0b0d12',
+          knobStroke: '#94a3b8',
+          knobType: 'COROLLA_5MT',
+        }
+      : engineVariant === 'B16B-VTEC'
       ? {
           consoleA: '#1c181a',
           consoleB: '#0f0c0e',
@@ -1358,10 +1678,12 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
       onPointerMove={(e) => {
         if (!isDraggingRef.current || dragRef.current.pointerId !== e.pointerId) return;
         e.preventDefault();
+        e.stopPropagation();
         updateFromClient(e.clientX, e.clientY);
       }}
       onPointerUp={(e) => {
         if (dragRef.current.pointerId !== e.pointerId) return;
+        e.stopPropagation();
         try {
           if (e.currentTarget.hasPointerCapture(e.pointerId)) {
             e.currentTarget.releasePointerCapture(e.pointerId);
@@ -1372,9 +1694,12 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
         finishPointerDrag(e.clientX, e.clientY, e.pointerId);
       }}
       onPointerCancel={(e) => {
+        if (dragRef.current.pointerId !== e.pointerId) return;
+        e.stopPropagation();
         finishPointerDrag(e.clientX, e.clientY, e.pointerId);
       }}
       onLostPointerCapture={(e) => {
+        if (dragRef.current.pointerId !== e.pointerId) return;
         finishPointerDrag(e.clientX, e.clientY, e.pointerId);
       }}
       onContextMenu={(e) => e.preventDefault()}
@@ -1763,13 +2088,22 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
               const foreAftScaleY = Math.max(0.92, Math.min(1.08, 1 - dyLever * 0.0014));
               return (
                 <g
-                  transform={`translate(${stickPos.x}, ${stickPos.y + vibY}) rotate(${tiltDeg}) scale(${geom.knobScale}, ${geom.knobScale * foreAftScaleY})`}
+                  transform={`translate(${stickPos.x + vibX}, ${stickPos.y + vibY}) rotate(${tiltDeg + vibX * 0.45}) scale(${geom.knobScale}, ${geom.knobScale * foreAftScaleY})`}
                   filter={`url(#${shadowId})`}
                 >
                   <path d="M -2.5 0 L -1.5 -19 L 4.5 -19 L 3 0 Z" fill={`url(#${chromeShaftId})`} />
                   <rect x="-4.5" y="-19" width="12" height="5.5" rx="1.5" fill="#e2e8f0" stroke="#334155" strokeWidth="0.7" />
 
-              {mtTheme.knobType === 'CUE_BALL' ? (
+              {mtTheme.knobType === 'COROLLA_5MT' ? (
+                <>
+                  {/* 2012 Toyota Corolla XLi OEM Urethane & Silver-Ring 5MT Knob */}
+                  <ellipse cx="1.5" cy="-32.5" rx="14" ry="15" fill={`url(#${customKnobId})`} stroke="#94a3b8" strokeWidth="1" />
+                  <ellipse cx="1.5" cy="-35.5" rx="8.2" ry="7.4" fill="#11161f" stroke="#cbd5e1" strokeWidth="1.2" />
+                  <text x="1.5" y="-33" textAnchor="middle" fontSize="6.5" fontWeight="800" fontFamily="Outfit, sans-serif" fill={dashLightsOn ? '#ff8b2b' : '#e2e8f0'}>
+                    {currentGear}
+                  </text>
+                </>
+              ) : mtTheme.knobType === 'CUE_BALL' ? (
                 <>
                   {/* Mustang White Cue-Ball w/ Dual Royal-Blue Racing Stripes */}
                   <circle cx="1.5" cy="-33" r="15" fill={`url(#${customKnobId})`} stroke="#94a3b8" strokeWidth="1" />
@@ -1874,7 +2208,7 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
 
             <text
               x={geom.svgW / 2}
-              y={geom.plateY + 17}
+              y={geom.plateY + 15}
               textAnchor="middle"
               fontSize="7"
               fontWeight="800"
@@ -2113,16 +2447,31 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
 
               const showStepNum = !isCvt && stop.gear === 'D' && isSelected && state.actualGear > 0;
               const tileCenterY = geom.autoTileH / 2;
+              const tileX = stop.tileX ?? geom.autoTileX;
+              const tileW = stop.tileW ?? geom.autoTileW;
+              const showHorizontalBridge = stop.tileGapAfter && stop.tileGapAfter > 0;
+              const bridgeActive = currentGear === 'D' || currentGear === '3';
 
               return (
                 <g
                   key={`tile-${stop.gear}`}
-                  transform={`translate(${geom.autoTileX}, ${stop.y - tileCenterY})`}
+                  transform={`translate(${tileX}, ${stop.y - tileCenterY})`}
                 >
+                  {showHorizontalBridge && (
+                    <line
+                      x1={tileW}
+                      y1={tileCenterY}
+                      x2={tileW + (stop.tileGapAfter ?? 0)}
+                      y2={tileCenterY}
+                      stroke={bridgeActive ? '#4ade80' : dashLightsOn ? '#22c55e' : '#475569'}
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                    />
+                  )}
                   <rect
                     x="0"
                     y="0"
-                    width={geom.autoTileW}
+                    width={tileW}
                     height={geom.autoTileH}
                     rx="4.5"
                     fill={isSelected ? activeTileFill : dashLightsOn ? '#0c271a' : '#151922'}
@@ -2140,10 +2489,10 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
                     strokeWidth={isSelected ? '1.5' : '0.9'}
                   />
                   <text
-                    x={showStepNum ? geom.autoTileW * 0.35 : geom.autoTileW / 2}
-                    y={tileCenterY + 4.5}
+                    x={showStepNum ? tileW * 0.34 : tileW / 2}
+                    y={tileCenterY + 4.4}
                     textAnchor="middle"
-                    fontSize={compact ? '12.5' : '13.5'}
+                    fontSize={compact ? (stop.tileW ? '11.5' : '12.5') : (stop.tileW ? '12.5' : '13.5')}
                     fontWeight="700"
                     fontFamily="Outfit, sans-serif"
                     fill={
@@ -2162,10 +2511,10 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
                   </text>
                   {showStepNum && (
                     <text
-                      x={geom.autoTileW * 0.72}
-                      y={tileCenterY + 3.6}
+                      x={tileW * 0.72}
+                      y={tileCenterY + 3.5}
                       textAnchor="middle"
-                      fontSize="9"
+                      fontSize="8.5"
                       fontWeight="700"
                       fontFamily="JetBrains Mono, monospace"
                       fill="#86efac"
@@ -2174,7 +2523,7 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
                     </text>
                   )}
                   {isOverRevRisk && !isSelected && (
-                    <circle cx={geom.autoTileW - 6} cy="5.5" r="2.2" fill="#ef4444" />
+                    <circle cx={tileW - 5.5} cy="5.5" r="2.2" fill="#ef4444" />
                   )}
                 </g>
               );

@@ -34,6 +34,8 @@ export function getEngineBayLayout(variant: EngineVariant): EngineBayLayoutKind 
     case 'COYOTE-V8':
     case 'M156-V8':
     case 'POWERSTROKE-V8':
+    case '1LR-V10':
+    case 'F140-V12':
       return 'V8';
     case 'VR38-V6TT':
       return 'V6TT';
@@ -219,6 +221,33 @@ function getValveCoverConfig(variant: EngineVariant): {
         stripeHex: '#f97316',
         metalness: 0.78,
         roughness: 0.3,
+      };
+    case '1LR-V10':
+      return {
+        label: '1LR-GUE 4.8 V10',
+        baseHex: '#1f2937',
+        textHex: '#f8fafc',
+        stripeHex: '#ef4444',
+        metalness: 0.72,
+        roughness: 0.32,
+      };
+    case 'F140-V12':
+      return {
+        label: 'FERRARI 6.5 V12',
+        baseHex: '#b91c1c',
+        textHex: '#facc15',
+        stripeHex: '#f5c400',
+        metalness: 0.55,
+        roughness: 0.44,
+      };
+    case '2NZ-FE':
+      return {
+        label: '2NZ-FE 1.3 VVT-i',
+        baseHex: '#475569',
+        textHex: '#f8fafc',
+        stripeHex: '#f97316',
+        metalness: 0.65,
+        roughness: 0.40,
       };
     default:
       return {
@@ -836,22 +865,28 @@ export function updateEngineBayPhysics(
   handle.rockVelZ += springAcc * safeDt;
   handle.rockAngleZ += handle.rockVelZ * safeDt;
 
-  // High-frequency combustion & overheat/money-shift harmonic vibration
+  // High-frequency combustion & overheat/money-shift/misfire harmonic vibration
   const nowSec = performance.now() * 0.001;
   const misfireAmp =
     sim.engineHealth === 'MONEY_SHIFTED'
       ? 0.011
-      : sim.coolantTempC >= 104
-      ? 0.008
       : sim.isCranking
       ? 0.009
       : sim.isRunning
-      ? 0.0015 + sim.throttle * 0.0025
+      ? (sim.coolantTempC >= 104 ? 0.007 : 0.0015) +
+        sim.throttle * 0.0025 +
+        (sim.idleInstability || 0) * 0.0085 +
+        (sim.misfireActive ? 0.012 * (sim.misfireIntensity || 0.7) : 0)
+      : 0;
+  const unevenIdleRock =
+    sim.isRunning && (sim.idleInstability || 0) > 0.08
+      ? Math.sin(nowSec * 9.5) * 0.022 * sim.idleInstability +
+        (sim.misfireActive ? -0.028 * (sim.misfireIntensity || 0.6) : 0)
       : 0;
   const microRoll = Math.sin(nowSec * 52) * misfireAmp;
   const microHeave = Math.cos(nowSec * 68) * misfireAmp * 0.12;
 
-  handle.engineMountPivot.rotation.z = -(handle.rockAngleZ + microRoll);
+  handle.engineMountPivot.rotation.z = -(handle.rockAngleZ + unevenIdleRock + microRoll);
   handle.engineMountPivot.rotation.x = sim.isCranking ? Math.cos(sim.crankPhase * 2) * 0.012 : 0;
   handle.engineMountPivot.position.y =
     (handle.bayGroup.userData.baseMountY as number | undefined ?? handle.engineMountPivot.position.y) +

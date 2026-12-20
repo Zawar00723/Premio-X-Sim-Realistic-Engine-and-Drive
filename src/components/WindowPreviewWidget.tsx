@@ -50,58 +50,51 @@ export const WindowPreviewWidget: React.FC<WindowPreviewWidgetProps> = ({
     windowTarget,
   };
 
+  const wakeAnimRef = useRef<(() => void) | null>(null);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    let width = canvas.clientWidth || 260;
+    let height = canvas.clientHeight || 62;
+    let cachedSkyKey = '';
+    let cachedSkyGrad: CanvasGradient | null = null;
     let rafId = 0;
     let lastTime = performance.now();
+    let lastDrawTime = 0;
 
-    const syncSize = () => {
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const targetW = Math.round(rect.width * dpr);
-      const targetH = Math.round(rect.height * dpr);
+    const applySize = (w: number, h: number) => {
+      if (w <= 0 || h <= 0) return;
+      width = w;
+      height = h;
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const targetW = Math.round(w * dpr);
+      const targetH = Math.round(h * dpr);
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
+    applySize(width, height);
 
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-      lastTime = now;
-
-      syncSize();
-      const width = canvas.clientWidth || 260;
-      const height = canvas.clientHeight || 62;
-      const { state: s, engineVariant: variant, ambientTempC: amb, roadSurface: surf } =
-        latestRef.current;
-
-      const winOpen = Math.max(0, Math.min(1, s.windowPosition ?? latestRef.current.windowTarget));
-      const isPremioTrim =
-        variant === '1ZZ-FE' ||
-        variant === '1ZZ-FE-4WD' ||
-        variant === '1NZ-FE' ||
-        variant === '1AZ-FSE';
-
-      ctx.clearRect(0, 0, width, height);
-
-      // 1. Exterior Atmosphere Sky Backdrop (reflects ambient temperature + surface)
+    const getSkyGrad = (surf: RoadSurface, amb: number) => {
+      const bucket = surf === 'SNOW' || amb <= 2 ? 'cold' : surf === 'WET' ? 'wet' : amb >= 28 ? 'hot' : 'mild';
+      const key = `${bucket}_${height}`;
+      if (cachedSkyGrad && cachedSkyKey === key) return cachedSkyGrad;
       const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-      if (surf === 'SNOW' || amb <= 2) {
+      if (bucket === 'cold') {
         skyGrad.addColorStop(0, '#0f172a');
         skyGrad.addColorStop(0.65, '#1e293b');
         skyGrad.addColorStop(1, '#334155');
-      } else if (surf === 'WET') {
+      } else if (bucket === 'wet') {
         skyGrad.addColorStop(0, '#0b111b');
         skyGrad.addColorStop(0.65, '#131d2d');
         skyGrad.addColorStop(1, '#1c2638');
-      } else if (amb >= 28) {
+      } else if (bucket === 'hot') {
         skyGrad.addColorStop(0, '#101827');
         skyGrad.addColorStop(0.6, '#1f2634');
         skyGrad.addColorStop(1, '#2b251c');
@@ -110,7 +103,31 @@ export const WindowPreviewWidget: React.FC<WindowPreviewWidgetProps> = ({
         skyGrad.addColorStop(0.68, '#131e30');
         skyGrad.addColorStop(1, '#192230');
       }
-      ctx.fillStyle = skyGrad;
+      cachedSkyKey = key;
+      cachedSkyGrad = skyGrad;
+      return skyGrad;
+    };
+
+    const drawFrame = (now: number, dt: number) => {
+      const {
+        state: s,
+        engineVariant: variant,
+        ambientTempC: amb,
+        roadSurface: surf,
+        windowTarget: wTarget,
+      } = latestRef.current;
+
+      const winOpen = Math.max(0, Math.min(1, s.windowPosition ?? wTarget));
+      const isPremioTrim =
+        variant === '1ZZ-FE' ||
+        variant === '1ZZ-FE-4WD' ||
+        variant === '1NZ-FE' ||
+        variant === '1AZ-FSE';
+
+      ctx.clearRect(0, 0, width, height);
+
+      // 1. Cached Exterior Atmosphere Sky Backdrop
+      ctx.fillStyle = getSkyGrad(surf, amb);
       ctx.fillRect(0, 0, width, height);
 
       // Window Aperture Geometry (side profile of front door window)
@@ -149,8 +166,8 @@ export const WindowPreviewWidget: React.FC<WindowPreviewWidgetProps> = ({
         }
       }
 
+      const parts = particlesRef.current;
       if (surf === 'WET' || surf === 'SNOW') {
-        const parts = particlesRef.current;
         if (parts.length < (surf === 'WET' ? 20 : 16)) {
           parts.push({
             x: leftBottomX + Math.random() * (rightX - leftBottomX),
@@ -183,6 +200,8 @@ export const WindowPreviewWidget: React.FC<WindowPreviewWidgetProps> = ({
             ctx.fill();
           }
         }
+      } else if (parts.length > 0) {
+        parts.length = 0;
       }
 
       // Open gap airflow streaks pouring into cabin
@@ -313,12 +332,70 @@ export const WindowPreviewWidget: React.FC<WindowPreviewWidgetProps> = ({
       ctx.closePath();
       ctx.fill();
 
+      const needsLoop =
+        Math.abs((s.windowPosition ?? wTarget) - wTarget) > 0.012 ||
+        s.speedKmh > 1.2 ||
+        surf === 'WET' ||
+        surf === 'SNOW' ||
+        winOpen > 0.05;
+      return needsLoop;
+    };
+
+    const tick = (now: number) => {
+      if (now - lastDrawTime < 28) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      lastDrawTime = now;
+      const dt = Math.min(0.055, Math.max(0.008, (now - lastTime) / 1000));
+      lastTime = now;
+
+      const keepGoing = drawFrame(now, dt);
+      if (!keepGoing) {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      applySize(entry.contentRect.width, entry.contentRect.height);
+      if (!rafId) {
+        drawFrame(performance.now(), 0.016);
+      }
+    });
+    ro.observe(canvas);
+
+    const wake = () => {
+      if (!rafId) {
+        lastTime = performance.now();
+        lastDrawTime = 0;
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    wakeAnimRef.current = wake;
+    wake();
+
+    return () => {
+      wakeAnimRef.current = null;
+      ro.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
+
+  useEffect(() => {
+    wakeAnimRef.current?.();
+  }, [
+    state.windowPosition,
+    state.windshieldFogLevel,
+    state.speedKmh,
+    windowTarget,
+    roadSurface,
+    ambientTempC,
+    engineVariant,
+  ]);
 
   const updateFromPointerY = (clientY: number) => {
     const canvas = canvasRef.current;

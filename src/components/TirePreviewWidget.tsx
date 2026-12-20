@@ -37,36 +37,77 @@ export const TirePreviewWidget: React.FC<TirePreviewWidgetProps> = ({
   const latestRef = useRef({ state, engineVariant, roadSurface });
   latestRef.current = { state, engineVariant, roadSurface };
 
+  const wakeAnimRef = useRef<(() => void) | null>(null);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    // Pre-bake offscreen radial smoke puff sprite once
+    const smokeSprite = document.createElement('canvas');
+    smokeSprite.width = 64;
+    smokeSprite.height = 64;
+    const sctx = smokeSprite.getContext('2d');
+    if (sctx) {
+      const grad = sctx.createRadialGradient(32, 32, 3, 32, 32, 30);
+      grad.addColorStop(0, 'rgba(226, 232, 240, 1)');
+      grad.addColorStop(0.55, 'rgba(186, 196, 210, 0.5)');
+      grad.addColorStop(1, 'rgba(186, 196, 210, 0)');
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, 64, 64);
+    }
+
+    let width = canvas.clientWidth || 300;
+    let height = canvas.clientHeight || 58;
+    let cachedGradSurface: RoadSurface | null = null;
+    let cachedGradHeight = -1;
+    let cachedBgGrad: CanvasGradient | null = null;
     let rafId = 0;
     let lastTime = performance.now();
+    let lastDrawTime = 0;
 
-    const syncSize = () => {
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const targetW = Math.round(rect.width * dpr);
-      const targetH = Math.round(rect.height * dpr);
+    const applySize = (w: number, h: number) => {
+      if (w <= 0 || h <= 0) return;
+      width = w;
+      height = h;
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const targetW = Math.round(w * dpr);
+      const targetH = Math.round(h * dpr);
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
+    applySize(width, height);
 
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-      lastTime = now;
+    const getBgGrad = (surface: RoadSurface) => {
+      if (cachedBgGrad && cachedGradSurface === surface && cachedGradHeight === height) {
+        return cachedBgGrad;
+      }
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+      if (surface === 'SNOW') {
+        bgGrad.addColorStop(0, '#0a0f18');
+        bgGrad.addColorStop(0.76, '#131d2c');
+        bgGrad.addColorStop(1, '#1e293b');
+      } else if (surface === 'WET') {
+        bgGrad.addColorStop(0, '#090d14');
+        bgGrad.addColorStop(0.78, '#0f1624');
+        bgGrad.addColorStop(1, '#151e2e');
+      } else {
+        bgGrad.addColorStop(0, '#090c12');
+        bgGrad.addColorStop(0.8, '#10151f');
+        bgGrad.addColorStop(1, '#181e29');
+      }
+      cachedGradSurface = surface;
+      cachedGradHeight = height;
+      cachedBgGrad = bgGrad;
+      return bgGrad;
+    };
 
-      syncSize();
-      const width = canvas.clientWidth || 300;
-      const height = canvas.clientHeight || 58;
-
+    const drawFrame = (now: number, dt: number) => {
       const { state: s, engineVariant: variant, roadSurface: surface } = latestRef.current;
       const activeSpec = getEngineSpec(variant);
 
@@ -103,22 +144,8 @@ export const TirePreviewWidget: React.FC<TirePreviewWidgetProps> = ({
 
       ctx.clearRect(0, 0, width, height);
 
-      // 1. Backdrop
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-      if (surface === 'SNOW') {
-        bgGrad.addColorStop(0, '#0a0f18');
-        bgGrad.addColorStop(0.76, '#131d2c');
-        bgGrad.addColorStop(1, '#1e293b');
-      } else if (surface === 'WET') {
-        bgGrad.addColorStop(0, '#090d14');
-        bgGrad.addColorStop(0.78, '#0f1624');
-        bgGrad.addColorStop(1, '#151e2e');
-      } else {
-        bgGrad.addColorStop(0, '#090c12');
-        bgGrad.addColorStop(0.8, '#10151f');
-        bgGrad.addColorStop(1, '#181e29');
-      }
-      ctx.fillStyle = bgGrad;
+      // 1. Cached Backdrop
+      ctx.fillStyle = getBgGrad(surface);
       ctx.fillRect(0, 0, width, height);
 
       // Fender arch highlight
@@ -209,7 +236,7 @@ export const TirePreviewWidget: React.FC<TirePreviewWidgetProps> = ({
       }
 
       spawnAccumRef.current += emitRate * dt;
-      while (spawnAccumRef.current >= 1 && particles.length < 130) {
+      while (spawnAccumRef.current >= 1 && particles.length < 110) {
         spawnAccumRef.current -= 1;
         const smokePower = Math.max(0.2, s.tireSmokeAmount, s.wheelSlipRatio);
         particles.push({
@@ -356,14 +383,10 @@ export const TirePreviewWidget: React.FC<TirePreviewWidgetProps> = ({
         if (alpha <= 0.006) continue;
 
         if (p.kind === 'SMOKE') {
-          const grad = ctx.createRadialGradient(p.x, p.y, r * 0.1, p.x, p.y, r);
-          grad.addColorStop(0, `rgba(226, 232, 240, ${alpha.toFixed(3)})`);
-          grad.addColorStop(0.55, `rgba(186, 196, 210, ${(alpha * 0.5).toFixed(3)})`);
-          grad.addColorStop(1, 'rgba(186, 196, 210, 0)');
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(smokeSprite, p.x - r, p.y - r, r * 2, r * 2);
+          ctx.restore();
         } else if (p.kind === 'SPRAY') {
           ctx.fillStyle = `rgba(186, 230, 253, ${alpha.toFixed(2)})`;
           ctx.beginPath();
@@ -377,12 +400,77 @@ export const TirePreviewWidget: React.FC<TirePreviewWidgetProps> = ({
         }
       }
 
+      const stillMoving =
+        s.speedKmh >= 0.2 ||
+        s.drivenWheelSpeedKmh >= 0.2 ||
+        s.absActive ||
+        s.wheelSlipRatio >= 0.05 ||
+        s.tireSmokeAmount >= 0.05 ||
+        s.brakeGlowTemp >= 0.04 ||
+        particles.length > 0 ||
+        trails.length > 0;
+      return stillMoving;
+    };
+
+    const tick = (now: number) => {
+      if (now - lastDrawTime < 26) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      lastDrawTime = now;
+      const dt = Math.min(0.055, Math.max(0.008, (now - lastTime) / 1000));
+      lastTime = now;
+
+      const keepGoing = drawFrame(now, dt);
+      if (!keepGoing) {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      applySize(entry.contentRect.width, entry.contentRect.height);
+      if (!rafId) {
+        drawFrame(performance.now(), 0.016);
+      }
+    });
+    ro.observe(canvas);
+
+    const wake = () => {
+      if (!rafId) {
+        lastTime = performance.now();
+        lastDrawTime = 0;
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    wakeAnimRef.current = wake;
+    wake();
+
+    return () => {
+      wakeAnimRef.current = null;
+      ro.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
+
+  useEffect(() => {
+    wakeAnimRef.current?.();
+  }, [
+    state.speedKmh,
+    state.drivenWheelSpeedKmh,
+    state.throttle,
+    state.brake,
+    state.absActive,
+    state.wheelSlipRatio,
+    state.tireSmokeAmount,
+    state.brakeGlowTemp,
+    state.transferCaseMode,
+    engineVariant,
+    roadSurface,
+  ]);
 
   const spec = getEngineSpec(engineVariant);
   const slipPct = Math.round(state.wheelSlipRatio * 100);

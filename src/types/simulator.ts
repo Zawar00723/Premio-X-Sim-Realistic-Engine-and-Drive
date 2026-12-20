@@ -8,6 +8,7 @@ export type EngineVariant =
   | '1ZZ-FE'
   | '1ZZ-FE-4WD'
   | '1NZ-FE'
+  | '2NZ-FE'
   | '1AZ-FSE'
   | '2JZ-GTE'
   | '2.0-TDI'
@@ -19,7 +20,9 @@ export type EngineVariant =
   | 'VR38-V6TT'
   | 'S54-I6'
   | 'EJ257-BOXER'
-  | '13B-ROTARY';
+  | '13B-ROTARY'
+  | '1LR-V10'
+  | 'F140-V12';
 
 export type TransmissionType = '4AT' | 'CVT' | '5MT' | '6MT' | '6AT' | 'DSG6';
 
@@ -129,6 +132,167 @@ export const DEFAULT_AUDIO_MIXER_SETTINGS: AudioMixerSettings = {
   mechanical: 1.0,
 };
 
+export interface MechanicalConditionSettings {
+  gradualWearEnabled: boolean; // True = driving accumulates realistic fluid, filter & mechanical wear
+  // Engine lubrication, cooling & induction / combustion
+  oilCondition: number; // 0..1 (1 = fresh oil, 0 = black sludged / overdue)
+  oilLevel: number; // 0..1 (1 = full dipstick, < 0.25 = starved oil pressure)
+  coolantLevel: number; // 0..1 (1 = full radiator/reservoir, boils down when overheating)
+  coolingSystemHealth: number; // 0..1 (1 = clean radiator/water pump/thermostat/fans)
+  airFilterHealth: number; // 0..1 (1 = clean intake filter, 0 = choked)
+  ignitionHealth: number; // 0..1 (1 = crisp spark plugs/coils or injectors/glow)
+  idleValveHealth: number; // 0..1 (1 = clean IACV/throttle body, 0 = carbon-fouled idle hunting)
+  fuelSystemHealth: number; // 0..1 (1 = steady rail pressure & clean injectors)
+  // Transmission fluids & internal hardware
+  transFluidCondition: number; // 0..1 (1 = clean ATF/CVTF/MTF/MTF, 0 = burnt/sheared)
+  transFluidLevel: number; // 0..1 (1 = full fill, low causes cavitation/flare/overheat)
+  transClutchHealth: number; // 0..1 (1 = crisp bands/clutches/TC lockup/CVT belt)
+  transSynchroHealth: number; // 0..1 (1 = smooth synchros/valvebody/mechatronics)
+}
+
+export const DEFAULT_MECHANICAL_CONDITION: MechanicalConditionSettings = {
+  gradualWearEnabled: true,
+  oilCondition: 1.0,
+  oilLevel: 1.0,
+  coolantLevel: 1.0,
+  coolingSystemHealth: 1.0,
+  airFilterHealth: 1.0,
+  ignitionHealth: 1.0,
+  idleValveHealth: 1.0,
+  fuelSystemHealth: 1.0,
+  transFluidCondition: 1.0,
+  transFluidLevel: 1.0,
+  transClutchHealth: 1.0,
+  transSynchroHealth: 1.0,
+};
+
+export type ForcedInductionMod =
+  | 'STOCK'
+  | 'BOLT_ON_TURBO'
+  | 'BIG_SINGLE_TURBO'
+  | 'TWIN_TURBO'
+  | 'SUPERCHARGER';
+
+export type BovSoundMod =
+  | 'AUTO'
+  | 'SURGE_STUTUTU'
+  | 'TIAL_PSH'
+  | 'GTR_TWIN_CHIRP'
+  | 'RX7_SEQUENTIAL'
+  | 'RECIRC_QUIET';
+
+export type IntakeMod = 'STOCK' | 'SHORT_RAM' | 'CARBON_CAI' | 'ITB_STACKS';
+
+export type ExhaustMod =
+  | 'STOCK'
+  | 'SPORT_AXLEBACK'
+  | 'CATBACK_DOWNPIPE'
+  | 'TITANIUM_STRAIGHT';
+
+export type ExhaustCrackleMod = 'OFF' | 'MILD' | 'AGGRESSIVE';
+
+export type CamshaftMod = 'STOCK' | 'STREET_STAGE1' | 'RACE_STAGE2';
+
+export type EcuTuneMod = 'STOCK' | 'STAGE1_REMAP' | 'STAGE2_E85' | 'RACE_STANDALONE';
+
+export type CoolingMod =
+  | 'STOCK'
+  | 'ALUMINUM_FMIC'
+  | 'RACE_TRIPLE_PASS'
+  | 'BILLET_DUAL_FAN';
+
+export type IntercoolerMod =
+  | 'STOCK'
+  | 'STREET_FMIC'
+  | 'RACE_GARRETT_FMIC'
+  | 'WATER_METH_IC';
+
+export type OilCoolerMod = 'STOCK' | 'THERMOSTATIC_13ROW' | 'DRY_SUMP_25ROW';
+
+export type HeadersMod = 'STOCK' | 'EQUAL_LENGTH_SS' | 'TUBULAR_TITANIUM';
+
+export type InternalsMod =
+  | 'STOCK'
+  | 'FORGED_STREET'
+  | 'BILLET_STROKER'
+  | 'TITANIUM_HIGH_REV';
+
+export type FuelSystemMod = 'STOCK' | 'WALBRO_550CC' | 'DUAL_PUMP_1300CC';
+
+export type IgnitionMod = 'STOCK' | 'IRIDIUM_HIGH_ENERGY';
+
+export type FlywheelClutchMod = 'STOCK' | 'LIGHTWEIGHT_STREET' | 'CARBON_TWIN_PLATE';
+
+export type SuspensionMod = 'STOCK' | 'STREET_COILOVERS' | 'TRACK_AERO_COILOVERS';
+
+export type FinalDriveMod = 'SHORT_ACCEL' | 'STOCK' | 'LONG_TOP_SPEED';
+
+export type DifferentialMod = 'STOCK' | 'CLUTCH_2WAY_LSD';
+
+export type TireCompoundMod = 'STOCK' | 'SPORT_SUMMER' | 'SEMI_SLICK' | 'DRAG_SLICK';
+
+export type BrakeKitMod = 'STOCK' | 'SLOTTED_SPORT' | 'CARBON_CERAMIC';
+
+export type WeightReductionMod = 'STOCK' | 'STAGE1_INTERIOR' | 'STAGE2_CARBON';
+
+export interface GarageMods {
+  forcedInduction: ForcedInductionMod;
+  boostTargetPsi: number | null; // null = factory or kit default PSI
+  bovStyle: BovSoundMod;
+  intake: IntakeMod;
+  headers: HeadersMod;
+  exhaust: ExhaustMod;
+  exhaustCrackles: ExhaustCrackleMod;
+  camshafts: CamshaftMod;
+  internals: InternalsMod;
+  fuelSystem: FuelSystemMod;
+  ignitionCoils: IgnitionMod;
+  ecuTune: EcuTuneMod;
+  cooling: CoolingMod;
+  intercooler: IntercoolerMod;
+  oilCooler: OilCoolerMod;
+  flywheelClutch: FlywheelClutchMod;
+  suspension: SuspensionMod;
+  finalDrive: FinalDriveMod;
+  differential: DifferentialMod;
+  tires: TireCompoundMod;
+  brakes: BrakeKitMod;
+  weightReduction: WeightReductionMod;
+}
+
+export const DEFAULT_GARAGE_MODS: GarageMods = {
+  forcedInduction: 'STOCK',
+  boostTargetPsi: null,
+  bovStyle: 'AUTO',
+  intake: 'STOCK',
+  headers: 'STOCK',
+  exhaust: 'STOCK',
+  exhaustCrackles: 'OFF',
+  camshafts: 'STOCK',
+  internals: 'STOCK',
+  fuelSystem: 'STOCK',
+  ignitionCoils: 'STOCK',
+  ecuTune: 'STOCK',
+  cooling: 'STOCK',
+  intercooler: 'STOCK',
+  oilCooler: 'STOCK',
+  flywheelClutch: 'STOCK',
+  suspension: 'STOCK',
+  finalDrive: 'STOCK',
+  differential: 'STOCK',
+  tires: 'STOCK',
+  brakes: 'STOCK',
+  weightReduction: 'STOCK',
+};
+
+export interface GaragePreset {
+  id: string;
+  name: string;
+  vehicleVariant?: EngineVariant; // Optional tag showing which car it was tuned on (applicable to any car)
+  createdAt: number;
+  mods: GarageMods;
+}
+
 export interface SimulatorSettings {
   ambientTempC: number;
   volume: number;
@@ -144,7 +308,11 @@ export interface SimulatorSettings {
   removeSpeedLimiter: boolean;
   speedUnit: SpeedUnit;
   roadSurface: RoadSurface;
+  bloomIntensity: number; // 0.0 .. 2.5 visual glow/bloom multiplier (default 1.25)
+  motionBlurIntensity: number; // 0.0 .. 2.5 needle & speed motion blur multiplier (default 1.3)
   buzzers: BuzzerSettings;
+  service: MechanicalConditionSettings;
+  mods: GarageMods;
 }
 
 export interface SimulatorInputs {
@@ -164,16 +332,36 @@ export interface SimulatorState {
   clutch: number; // 0..1 live clutch pedal travel
   cvtRatio: number; // Current live Super CVT-i belt-pulley ratio (2.396 low -> 0.426 overdrive)
   rpm: number;
+  drivelineOscRpm: number; // Manual driveline torsional spring RPM bounce/jerk offset
+  drivelineOscVel: number; // Torsional spring angular velocity (RPM/sec)
+  manualLugLevel: number; // 0..1 high-gear low-speed lugging vibration & chug severity
   speedKmh: number;
   throttle: number;
   brake: number;
   brakeHold: boolean;
   coolantTempC: number;
   oilTempC: number;
+  transTempC: number; // Transmission fluid sump temperature (C)
+  transOverheated: boolean; // True when ATF/CVTF/MTF exceeds thermal threshold
+  oilPressureLow: boolean; // True when low oil level/sheared hot oil drops oil pressure
+  engineBoilActive: boolean; // True when coolant boils past ~103 C
+  engineSteamIntensity: number; // 0..1 white steam billowing from hood/grille & tailpipe
+  thermalPowerDerate: number; // 0..1 engine torque multiplier (1 = healthy, drops sharply on overheat)
+  heatSeized: boolean; // True when sustained extreme overheating seized the engine block
+  overheatDurationSec: number; // Accumulated critical overheat timer toward seizure
+  idleInstability: number; // 0..1 irregular idle lope/hunting intensity
+  misfireActive: boolean; // True during combustion misfire cylinder drop
+  misfireIntensity: number; // 0..1 misfire roughness / exhaust pop likelihood
+  combustionRichness: number; // 0..1 choked air filter rich black exhaust soot
+  oilSmokeIntensity: number; // 0..1 blue oil-burning exhaust smoke
+  transSlipAmount: number; // 0..1 live clutch/band/converter/CVT belt slip ratio
+  gearGrindTriggered: boolean; // True on frame when synchro crunch/lockout occurs
   fuelLevel: number; // 0..1
   fuelAvgKmL: number; // Live trip average km/L displayed in right gauge LCD
   fuelAvgDistKm: number; // Rolling window distance (km)
   fuelAvgLitres: number; // Rolling window fuel consumed (L)
+  instantFuelKmL: number; // Live instantaneous fuel economy (km/L; 0 when stationary/off, ~30+ on DFCO coast)
+  fuelFlowLPerHr: number; // Live injector/fuel burn rate (L/h)
   odometerKm: number;
   tripAKm: number;
   tripBKm: number;
@@ -190,6 +378,8 @@ export interface SimulatorState {
   requiredCrankTime: number; // seconds needed at current temp
   startupFlareTimer: number; // smooth post-ignition RPM flare ramp duration (sec)
   startupFlarePeakRpm: number; // target peak RPM for smooth startup flare
+  startupCatchQuality?: number; // 0..1 quality of engine ignition catch (early/cold/worn catches rougher)
+  startupRoughTimer?: number; // remaining seconds of post-catch stumbling/rough climb before stabilizing
   coldIdleBlend: number; // 0..1 fast-idle air bypass blend (drops to 0 in gear, rises gradually in P/N)
   neutralUnloadFlare: number; // RPM boost (~200) on active gear -> P/N unload that settles back to base idle
   batteryVoltage: number;
@@ -207,7 +397,7 @@ export interface SimulatorState {
   turboFlutterPhase: number; // radians for surge flutter pulsation
   turboPeakPsi: number; // session peak boost (PSI)
   turboSurgeArmed: boolean; // armed once spooled under throttle so lifting off always triggers crisp surge
-  vtecEngaged: boolean; // true when VTEC high-lift cam profile is engaged (e.g. B16B >= 6100 RPM, F20C >= 6000 RPM)
+  vtecEngaged: boolean; // true when VTEC high-lift cam profile is engaged (e.g. B16B >= 6100 RPM / F20C >= 6000 RPM and throttle > 85%)
   glowPlugActive: boolean; // true while diesel glowplug coil is actively heating combustion chambers
   glowPlugProgress: number; // 0..1 progress of current glow cycle
   glowPlugCycleSec: number; // locked duration (sec) of active glow cycle (~10s when cold)
@@ -222,6 +412,7 @@ export interface SimulatorState {
   shiftStartRatio: number; // gear ratio at start of shift
   shiftDuration: number; // seconds to complete current shift
   shiftCooldown: number; // hysteresis timer preventing gear hunting
+  shiftTargetRpm?: number; // target RPM for rev-matched H-gate / paddle shifts
   engineHealth: EngineHealth;
   moneyShiftPeakRpm: number;
   overRevDuration: number;
@@ -251,6 +442,7 @@ export interface SimulatorState {
   zeroToHundredBest: number | null; // best recorded 0-100 time in seconds
   drivenWheelSpeedKmh: number; // rotational speed equivalent of driven wheels (exceeds speedKmh during wheelspin)
   wheelSlipRatio: number; // 0..1 normalized longitudinal tire slip
+  launchShockNm?: number; // decaying flywheel/neutral-drop launch torque shock (Nm)
   tireTempC: number; // estimated tread surface temperature in C
   tireSmokeAmount: number; // 0..1 visual & audio tire smoke / screech intensity
   brakeGlowTemp: number; // 0..1 brake rotor thermal load

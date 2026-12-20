@@ -7,7 +7,7 @@ import {
   Wind,
   X,
 } from 'lucide-react';
-import { EngineVariant, SimulatorState } from '../types/simulator';
+import { EngineVariant, HvacVentMode, SimulatorState } from '../types/simulator';
 import { getEngineSpec } from '../engine/engineCatalog';
 import { ClimateControlPanel } from './ClimateControlPanel';
 import { instantPointerButton } from '../utils/pointerControls';
@@ -26,6 +26,7 @@ interface ClimateSidebarProps {
   onStepFan: (delta: number) => void;
   onSetFanExact: (level: number) => void;
   onCycleVentMode: () => void;
+  onSetVentMode?: (mode: HvacVentMode) => void;
   onSetFrontDefrost: () => void;
   onToggleRearDefrost: () => void;
   onToggleRecirc: () => void;
@@ -49,6 +50,7 @@ export const ClimateSidebar: React.FC<ClimateSidebarProps> = ({
   onStepFan,
   onSetFanExact,
   onCycleVentMode,
+  onSetVentMode,
   onSetFrontDefrost,
   onToggleRearDefrost,
   onToggleRecirc,
@@ -230,6 +232,7 @@ export const ClimateSidebar: React.FC<ClimateSidebarProps> = ({
             onStepFan={onStepFan}
             onSetFanExact={onSetFanExact}
             onCycleVentMode={onCycleVentMode}
+            onSetVentMode={onSetVentMode}
             onSetFrontDefrost={onSetFrontDefrost}
             onToggleRearDefrost={onToggleRearDefrost}
             onToggleRecirc={onToggleRecirc}

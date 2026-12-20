@@ -54,10 +54,12 @@ export const TripComputerSheet: React.FC<TripComputerSheetProps> = ({
   const tripBAvgKmh =
     state.tripBTimeSec > 5 ? (state.tripBKm / state.tripBTimeSec) * 3600 : 0;
 
+  const maxTripKmL =
+    engineVariant === '1LR-V10' ? 6.1 : engineVariant === 'F140-V12' ? 6.2 : 45;
   const tripAKmL =
-    state.tripAFuelL > 0.005 ? Math.min(45, state.tripAKm / state.tripAFuelL) : 0;
+    state.tripAFuelL > 0.005 ? Math.min(maxTripKmL, state.tripAKm / state.tripAFuelL) : 0;
   const tripBKmL =
-    state.tripBFuelL > 0.005 ? Math.min(45, state.tripBKm / state.tripBFuelL) : 0;
+    state.tripBFuelL > 0.005 ? Math.min(maxTripKmL, state.tripBKm / state.tripBFuelL) : 0;
 
   const serviceFrac = Math.max(0, Math.min(1, state.serviceDueKm / 5000));
   const serviceDueNow = state.serviceDueKm <= 0;

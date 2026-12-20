@@ -67,7 +67,9 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
     ? Math.min(1, effMfdOpacity / Math.max(0.05, effDialOpacity))
     : 1;
   const isMph = speedUnit === 'MPH';
+  const nm = props.needleMotion ?? { rpmPerSec: 0, speedKmhPerSec: 0, boostPsiPerSec: 0 };
   const speedInUnit = isMph ? Math.max(0, displaySpeedKmh) * 0.621371 : Math.max(0, displaySpeedKmh);
+  const speedUnitPerSec = isMph ? nm.speedKmhPerSec * 0.621371 : nm.speedKmhPerSec;
 
   // ===========================================================================
   // 1. HONDA S2000 (AP1) — WIDE SHALLOW AMBER RIBBON + 7-SEGMENT LCD + NIGHT GLOW
@@ -79,6 +81,9 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
       isPowered || gaugePowerFrac > 0.04
         ? Math.round((clampedRpm / 9000) * segCount)
         : 0;
+    // Phosphor afterglow trail segments behind rapid RPM sweeps (both rising and falling)
+    const segVel = (nm.rpmPerSec / 9000) * segCount;
+    const trailSegCount = Math.min(8, Math.floor(Math.abs(segVel) / 16));
     const tempSegs = gaugePowerFrac > 0.04 ? Math.max(1, Math.round(tempFrac * 8)) : 0;
     const fuelSegs = gaugePowerFrac > 0.04 ? Math.round(effectiveFuel * 10) : 0;
     const vtecActive = isPowered && (bulbCheck || state.vtecEngaged);
@@ -175,11 +180,19 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
             const isLowHatch = idx <= 5;
             const isRedZone = idx >= 49;
             const isLit = idx < litSegs;
+            const isFallingGhost =
+              segVel < -14 && idx >= litSegs && idx < litSegs + trailSegCount;
+            const ghostDist = idx - litSegs + 1;
+            const ghostFrac = isFallingGhost
+              ? Math.max(0, 1 - ghostDist / (trailSegCount + 1))
+              : 0;
+            const isLeadingEdge =
+              isLit && idx >= Math.max(0, litSegs - 2);
             const fill = isRedZone
               ? 'url(#s2kRedHatch)'
               : isLowHatch
               ? 'url(#s2kAmberHatch)'
-              : isLit
+              : isLit || isFallingGhost
               ? '#fb923c'
               : '#4a2109';
             return (
@@ -187,8 +200,26 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
                 key={`s2k-seg-${idx}`}
                 d={ringBandPath(arcCx, arcCy, 476, 500, a1, a2)}
                 fill={fill}
-                opacity={isLowHatch || isRedZone ? (isLit ? 1 : 0.78) : isLit ? 0.98 : 0.42}
-                filter={isLit && isRedZone ? 'url(#redNeedleGlow)' : undefined}
+                opacity={
+                  isLowHatch || isRedZone
+                    ? isLit
+                      ? 1
+                      : isFallingGhost
+                      ? 0.78 + ghostFrac * 0.2
+                      : 0.78
+                    : isLit
+                    ? 0.98
+                    : isFallingGhost
+                    ? 0.42 + ghostFrac * 0.45
+                    : 0.42
+                }
+                filter={
+                  isLit && isRedZone
+                    ? 'url(#redNeedleGlow)'
+                    : isLeadingEdge || isFallingGhost
+                    ? 'url(#dashGlowAmber)'
+                    : undefined
+                }
               />
             );
           })}
@@ -256,18 +287,20 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
             stroke="#2c1810"
             strokeWidth="1.5"
           />
-          <SevenSegDigits
-            value={isPowered ? String(Math.round(speedInUnit)) : ''}
-            xRight={546}
-            yTop={155}
-            digitH={49}
-            digitW={27}
-            gap={9}
-            slots={3}
-            litColor="#fff1e6"
-            ghostColor={isPowered ? '#7c2d12' : '#3a160a'}
-            skewDeg={-7}
-          />
+          <g filter={isPowered ? 'url(#dashGlowAmber)' : undefined}>
+            <SevenSegDigits
+              value={isPowered ? String(Math.round(speedInUnit)) : ''}
+              xRight={546}
+              yTop={155}
+              digitH={49}
+              digitW={27}
+              gap={9}
+              slots={3}
+              litColor="#fff1e6"
+              ghostColor={isPowered ? '#7c2d12' : '#3a160a'}
+              skewDeg={-7}
+            />
+          </g>
           <text x="566" y="182" fill="#f87171" fontSize="11.5" fontWeight="700" fontFamily="Outfit, sans-serif">
             {isMph ? 'mph' : 'km/h'}
           </text>
@@ -441,9 +474,10 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
   // ===========================================================================
   if (variant === 'VR38-V6TT') {
     const maxGtrSpd = isMph ? 220 : 340;
-    const spdAngle = 135 + Math.min(360, (speedInUnit / maxGtrSpd) * 270);
-    const rpmMaxCap = props.isStagingSweep ? 8000 : 7000;
-    const rpmAngle = 135 + (Math.min(rpmMaxCap, displayRpm) / 8000) * 270;
+    const spdAngle = 135 + (speedInUnit / maxGtrSpd) * 270;
+    const spdVelDeg = (speedUnitPerSec / maxGtrSpd) * 270;
+    const rpmAngle = 135 + (Math.max(0, displayRpm) / 8000) * 270;
+    const rpmVelDeg = (nm.rpmPerSec / 8000) * 270;
     const fuelAngle = 135 + effectiveFuel * 100;
     const tempAngle = 135 + tempFrac * 100;
 
@@ -566,7 +600,7 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
             </text>
             <rect x="474" y="198" width="12" height="14" rx="2" fill="#e2e8f0" />
             <text x="480" y="208.5" fill="#1e3a8a" fontSize="9.5" fontWeight="900" textAnchor="middle">
-              {state.manualLockGear !== null ? 'M' : 'A'}
+              {state.manualLockGear !== null ? 'M' : state.gearSelector === 'S' ? 'S' : 'A'}
             </text>
             <text x="462" y="256" fill="#ffffff" fontSize="9.5" fontWeight="800" fontFamily="Outfit, sans-serif" textAnchor="middle" opacity={brakeWarnOn ? 1 : 0.72}>
               {brakeWarnOn ? 'BRAKE' : 'R-MODE'}
@@ -609,7 +643,7 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
 
           <g>
             <circle cx="772" cy="166" r="52" fill="#0d0f14" stroke="url(#gtrSilverRing)" strokeWidth="6.5" />
-            {renderArcTicks(772, 166, 42, 100, 12.5, 4, 88, 135, 100, '#ffffff', '#ef4444', 8, 4.5, 'gtrTemp')}
+            {renderArcTicks(772, 166, 42, 100, 12.5, 4, 87, 135, 100, '#ffffff', '#ef4444', 8, 4.5, 'gtrTemp')}
             <text x="772" y="133" fill={highTempOn ? '#ef4444' : '#f8fafc'} fontSize="11.5" fontWeight="700">H</text>
             <text x="767" y="206" fill="#f8fafc" fontSize="11.5" fontWeight="700">C</text>
             <g transform="translate(742, 161)" stroke={highTempOn ? '#ef4444' : '#f8fafc'} fill="none" strokeWidth="1.2">
@@ -626,8 +660,8 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
         </g>
 
         <g style={{ opacity: effNeedleOpacity }}>
-          {renderClusterNeedle(194, 180, spdAngle, 92, '#ff3b1f', '#18181b', '#71717a', 20, isPowered, 2.8, 1.0)}
-          {renderClusterNeedle(444, 166, rpmAngle, 106, '#ff3b1f', '#18181b', '#71717a', 24, isPowered, 3.0, 1.0)}
+          {renderClusterNeedle(194, 180, spdAngle, 92, '#ff3b1f', '#18181b', '#71717a', 20, isPowered, 2.8, 1.0, spdVelDeg)}
+          {renderClusterNeedle(444, 166, rpmAngle, 106, '#ff3b1f', '#18181b', '#71717a', 24, isPowered, 3.0, 1.0, rpmVelDeg)}
           {renderClusterNeedle(650, 224, fuelAngle, 34, '#ff3b1f', '#18181b', '#71717a', 8, isPowered, 2.0, 0.8)}
           {renderClusterNeedle(772, 166, tempAngle, 34, '#ff3b1f', '#18181b', '#71717a', 8, isPowered, 2.0, 0.8)}
         </g>
@@ -644,13 +678,16 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
     const maxSupraSpd = isMph ? 160 : 180;
     const spdStart = 128;
     const spdSweep = 256;
-    const spdAngle = spdStart + Math.min(350, (speedInUnit / maxSupraSpd) * spdSweep);
+    const spdAngle = spdStart + (speedInUnit / maxSupraSpd) * spdSweep;
+    const spdVelDeg = (speedUnitPerSec / maxSupraSpd) * spdSweep;
     const rpmStart = 162;
     const rpmSweep = 232;
-    const rpmAngle = rpmStart + (Math.min(8000, displayRpm) / 8000) * rpmSweep;
-    const rawBoostBar = Math.max(-0.95, Math.min(1.48, displayedBoostPsi * 0.0689476));
+    const rpmAngle = rpmStart + (Math.max(0, displayRpm) / 8000) * rpmSweep;
+    const rpmVelDeg = (nm.rpmPerSec / 8000) * rpmSweep;
+    const rawBoostBar = Math.max(-0.98, Math.min(2.6, displayedBoostPsi * 0.0689476));
     const boostAngle = 135 + ((rawBoostBar + 1.0) / 2.5) * 270;
-    const tempAngle = 225 - tempFrac * 90;
+    const boostVelDeg = ((nm.boostPsiPerSec * 0.0689476) / 2.5) * 270;
+    const tempAngle = 135 + tempFrac * 90;
     const fuelAngle = 135 + effectiveFuel * 90;
     const shiftBeacon = isPowered && (bulbCheck || state.rpm >= 6800);
 
@@ -787,11 +824,11 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
         </g>
 
         <g style={{ opacity: effNeedleOpacity }}>
-          {renderClusterNeedle(168, 180, spdAngle, 80, '#fb923c', '#18181b', '#52525b', 18, isPowered || dashLightsOn, 2.5, 0.9)}
-          {renderClusterNeedle(446, 162, rpmAngle, 90, '#fb923c', '#18181b', '#52525b', 20, isPowered || dashLightsOn, 2.6, 0.9)}
+          {renderClusterNeedle(168, 180, spdAngle, 80, '#fb923c', '#18181b', '#52525b', 18, isPowered || dashLightsOn, 2.5, 0.9, spdVelDeg)}
+          {renderClusterNeedle(446, 162, rpmAngle, 90, '#fb923c', '#18181b', '#52525b', 20, isPowered || dashLightsOn, 2.6, 0.9, rpmVelDeg)}
           {renderClusterNeedle(718, 108, tempAngle, 32, '#fb923c', '#18181b', '#52525b', 7, isPowered || dashLightsOn, 1.9, 0.7)}
           {renderClusterNeedle(640, 214, fuelAngle, 32, '#fb923c', '#18181b', '#52525b', 7, isPowered || dashLightsOn, 1.9, 0.7)}
-          {renderClusterNeedle(782, 214, boostAngle, 32, '#fb923c', '#18181b', '#52525b', 7, isPowered || dashLightsOn, 1.9, 0.7)}
+          {renderClusterNeedle(782, 214, boostAngle, 32, '#fb923c', '#18181b', '#52525b', 7, isPowered || dashLightsOn, 1.9, 0.7, boostVelDeg)}
         </g>
 
         <ClusterOemTelltales props={props} y={311} />
@@ -804,8 +841,10 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
   // ===========================================================================
   if (variant === 'EJ257-BOXER') {
     const maxStiSpd = isMph ? 120 : 240;
-    const spdAngle = 135 + Math.min(360, (speedInUnit / maxStiSpd) * 270);
-    const rpmAngle = 135 + (Math.min(8000, displayRpm) / 8000) * 270;
+    const spdAngle = 135 + (speedInUnit / maxStiSpd) * 270;
+    const spdVelDeg = (speedUnitPerSec / maxStiSpd) * 270;
+    const rpmAngle = 135 + (Math.max(0, displayRpm) / 8000) * 270;
+    const rpmVelDeg = (nm.rpmPerSec / 8000) * 270;
     const fuelAngle = 228 - effectiveFuel * 96;
     const tempAngle = -48 + (1 - tempFrac) * 96;
     const revLightOn = isPowered && (bulbCheck || state.rpm >= 6600);
@@ -870,25 +909,35 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
           </g>
 
           <rect x="195" y="102" width="22" height="132" rx="4" fill="#181c22" stroke="#2a303b" strokeWidth="1" />
-          {['P', 'R', 'N', 'D', '3', '2', '1'].map((g, i) => {
-            const active =
-              g === state.gearSelector ||
-              (state.actualGear > 0 && state.actualGear <= 3 && g === String(state.actualGear));
-            return (
-              <text
-                key={`sti-g-${g}`}
-                x="206"
-                y={117 + i * 17.5}
-                fill={active && isPowered ? (g === 'R' ? '#fb923c' : '#4ade80') : '#64748b'}
-                fontSize="12"
-                fontWeight="800"
-                fontFamily="Outfit, sans-serif"
-                textAnchor="middle"
-              >
-                {g}
-              </text>
-            );
-          })}
+          {(() => {
+            const stiGears =
+              state.transmissionType === '6AT' || state.transmissionType === 'DSG6'
+                ? ['P', 'R', 'N', 'D', 'S']
+                : state.transmissionType === 'CVT'
+                ? ['P', 'R', 'N', 'D', 'S', 'B']
+                : ['P', 'R', 'N', 'D', '3', '2', '1'];
+            const stepY = stiGears.length === 5 ? 24 : stiGears.length === 6 ? 20 : 17.5;
+            const startY = stiGears.length === 5 ? 122 : stiGears.length === 6 ? 119 : 117;
+            return stiGears.map((g, i) => {
+              const active =
+                g === state.gearSelector ||
+                (state.actualGear > 0 && state.actualGear <= 3 && g === String(state.actualGear));
+              return (
+                <text
+                  key={`sti-g-${g}`}
+                  x="206"
+                  y={startY + i * stepY}
+                  fill={active && isPowered ? (g === 'R' ? '#fb923c' : '#4ade80') : '#64748b'}
+                  fontSize="12"
+                  fontWeight="800"
+                  fontFamily="Outfit, sans-serif"
+                  textAnchor="middle"
+                >
+                  {g}
+                </text>
+              );
+            });
+          })()}
 
           <rect x="180" y="242" width="52" height="18" rx="2" fill={stiLcdBg} stroke="#1e2420" strokeWidth="1" />
           <text x="206" y="254.5" fill="#111812" fontSize="9.5" fontWeight="800" fontFamily="JetBrains Mono, monospace" textAnchor="middle">
@@ -962,8 +1011,8 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
         <g style={{ opacity: effNeedleOpacity }}>
           {renderClusterNeedle(166, 186, fuelAngle, 35, '#ef4444', '#14161a', '#475569', 8, isPowered, 2.0, 0.8)}
           {renderClusterNeedle(246, 186, tempAngle, 35, '#ef4444', '#14161a', '#475569', 8, isPowered, 2.0, 0.8)}
-          {renderClusterNeedle(460, 158, spdAngle, 94, '#ef4444', '#14161a', '#475569', 22, isPowered, 2.8, 0.9)}
-          {renderClusterNeedle(714, 184, rpmAngle, 80, '#ef4444', '#14161a', '#475569', 20, isPowered, 2.6, 0.9)}
+          {renderClusterNeedle(460, 158, spdAngle, 94, '#ef4444', '#14161a', '#475569', 22, isPowered, 2.8, 0.9, spdVelDeg)}
+          {renderClusterNeedle(714, 184, rpmAngle, 80, '#ef4444', '#14161a', '#475569', 20, isPowered, 2.6, 0.9, rpmVelDeg)}
         </g>
 
         <ClusterOemTelltales props={props} y={311} />
@@ -972,17 +1021,20 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
   }
 
   // ===========================================================================
-  // 5. MAZDA RX-7 (FD3S) — CHARCOAL 5-POD + SILVER-WHITE 180 + MAZDA AMBER NIGHT BACKLIGHT
+  // 5. MAZDA RX-7 (FD3S) — UNIFIED OEM CHARCOAL 5-POD + MAZDA AMBER NIGHT BACKLIGHT
   // ===========================================================================
   const rxRpmStart = 140;
   const rxRpmSweep = 235;
-  const rxRpmAngle = rxRpmStart + (Math.min(9000, displayRpm) / 9000) * rxRpmSweep;
+  const rxRpmAngle = rxRpmStart + (Math.max(0, displayRpm) / 9000) * rxRpmSweep;
+  const rxRpmVelDeg = (nm.rpmPerSec / 9000) * rxRpmSweep;
   const maxRxSpd = isMph ? 160 : 180;
-  const rxSpdAngle = 135 + Math.min(360, (speedInUnit / maxRxSpd) * 270);
+  const rxSpdAngle = 135 + (speedInUnit / maxRxSpd) * 270;
+  const rxSpdVelDeg = (speedUnitPerSec / maxRxSpd) * 270;
   const rxFuelNeedle = 105 + effectiveFuel * 150;
   const rxTempNeedle = 145 + tempFrac * 70;
-  const rxBoostScaled = Math.max(-70, Math.min(70, displayedBoostPsi * 4.8));
+  const rxBoostScaled = Math.max(-75, Math.min(105, displayedBoostPsi * 4.8));
   const rxBoostNeedle = 180 + (rxBoostScaled / 70) * 58;
+  const rxBoostVelDeg = ((nm.boostPsiPerSec * 4.8) / 70) * 58;
   const rxBuzzerLit = isPowered && (bulbCheck || state.rpm >= 8200);
 
   const rxDarkInk = dashLightsOn ? '#ff8b3d' : '#f8fafc';
@@ -997,15 +1049,10 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
           <stop offset="50%" stopColor="#26282e" />
           <stop offset="100%" stopColor="#16181c" />
         </linearGradient>
-        <radialGradient id="rx7GunmetalDial" cx="50%" cy="50%" r="56%">
-          <stop offset="0%" stopColor={dashLightsOn ? '#43464f' : '#525761'} />
-          <stop offset="75%" stopColor={dashLightsOn ? '#2d3037' : '#373b43'} />
-          <stop offset="100%" stopColor="#1c1e24" />
-        </radialGradient>
-        <radialGradient id="rx7WhiteDial" cx="50%" cy="50%" r="58%">
-          <stop offset="0%" stopColor={dashLightsOn ? '#fde68a' : '#e5e7eb'} />
-          <stop offset="75%" stopColor={dashLightsOn ? '#d6be9c' : '#cbd5e1'} />
-          <stop offset="100%" stopColor={dashLightsOn ? '#a18c72' : '#94a3b8'} />
+        <radialGradient id="rx7GunmetalDial" cx="50%" cy="46%" r="58%">
+          <stop offset="0%" stopColor={dashLightsOn ? '#272a32' : '#2c3039'} />
+          <stop offset="72%" stopColor={dashLightsOn ? '#1b1d23' : '#1f222a'} />
+          <stop offset="100%" stopColor="#121419" />
         </radialGradient>
       </defs>
 
@@ -1023,7 +1070,7 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
       <g>
         <polygon
           points="324,84 338,74 338,80 350,80 350,88 338,88 338,94"
-          fill="#22c55e"
+          fill="#4ade80"
           stroke="#14532d"
           strokeWidth="1"
           className="cursor-pointer touch-none"
@@ -1036,7 +1083,7 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
         />
         <polygon
           points="622,84 608,74 608,80 596,80 596,88 608,88 608,94"
-          fill="#22c55e"
+          fill="#4ade80"
           stroke="#14532d"
           strokeWidth="1"
           className="cursor-pointer touch-none"
@@ -1057,7 +1104,8 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
 
       <g style={{ opacity: effDialOpacity }}>
         {/* 1. FAR-LEFT FUEL POD */}
-        <circle cx="106" cy="184" r="52" fill="#181a20" stroke="#9ca3af" strokeWidth="4" />
+        <circle cx="106" cy="184" r="52" fill="url(#rx7GunmetalDial)" stroke="#9ca3af" strokeWidth="4" />
+        <circle cx="106" cy="184" r="47" fill="none" stroke="#111318" strokeWidth="1.8" />
         <g filter={rxAmberGlow}>
           {renderArcTicks(106, 184, 42, 100, 12.5, 4, 110, 105, 150, rxDarkInk, '#ef4444', 6.5, 3.8, 'rxFuel')}
           <text x="106" y="156" fill={rxDarkNum} fontSize="10" fontWeight="700" textAnchor="middle">F</text>
@@ -1067,7 +1115,8 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
         <circle cx="114" cy="204" r="3.6" fill={lowFuelOn ? '#fbbf24' : '#451a03'} />
 
         {/* 2. UPPER-INNER BOOST POD */}
-        <circle cx="228" cy="134" r="54" fill="#181a20" stroke="#9ca3af" strokeWidth="4" />
+        <circle cx="228" cy="134" r="54" fill="url(#rx7GunmetalDial)" stroke="#9ca3af" strokeWidth="4" />
+        <circle cx="228" cy="134" r="49" fill="none" stroke="#111318" strokeWidth="1.8" />
         <g filter={rxAmberGlow}>
           {renderArcTicks(228, 134, 44, 140, 17.5, 4, 150, 122, 116, rxDarkInk, '#ef4444', 6.5, 3.8, 'rxBst')}
           <text x="218" y="106" fill={rxDarkNum} fontSize="7.2" fontWeight="700" textAnchor="middle">+70</text>
@@ -1078,7 +1127,8 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
         </g>
 
         {/* 3. LOWER-INNER COOLANT POD */}
-        <circle cx="254" cy="224" r="46" fill="#181a20" stroke="#9ca3af" strokeWidth="3.5" />
+        <circle cx="254" cy="224" r="46" fill="url(#rx7GunmetalDial)" stroke="#9ca3af" strokeWidth="3.5" />
+        <circle cx="254" cy="224" r="41.5" fill="none" stroke="#111318" strokeWidth="1.6" />
         <g filter={rxAmberGlow}>
           {renderArcTicks(254, 224, 37, 100, 16.6, 3, 82, 145, 70, rxDarkInk, '#ef4444', 6, 3.5, 'rxTmp')}
           <text x="234" y="206" fill={highTempOn ? '#ef4444' : rxDarkNum} fontSize="9.5" fontWeight="700" textAnchor="middle">H</text>
@@ -1088,8 +1138,8 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
         </g>
 
         {/* 4. CENTER-RIGHT HERO GUNMETAL TACHOMETER */}
-        <circle cx="468" cy="148" r="104" fill="url(#rx7GunmetalDial)" stroke="#d1d5db" strokeWidth="4.5" />
-        <circle cx="468" cy="148" r="97" fill="none" stroke="#18181b" strokeWidth="2.5" />
+        <circle cx="468" cy="148" r="104" fill="url(#rx7GunmetalDial)" stroke="#9ca3af" strokeWidth="4.5" />
+        <circle cx="468" cy="148" r="97" fill="none" stroke="#111318" strokeWidth="2.5" />
         <path d={ringBandPath(468, 148, 82, 95, rxRpmStart + (8 / 9) * rxRpmSweep, rxRpmStart + rxRpmSweep)} fill="#dc2626" fillOpacity="0.88" />
         <g filter={rxAmberGlow}>
           {renderArcTicks(468, 148, 94, 9000, 250, 4, 8000, rxRpmStart, rxRpmSweep, rxDarkInk, '#fef2f2', 10.5, 5, 'rxRpm')}
@@ -1099,14 +1149,14 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
         <circle cx="468" cy="196" r="2.6" fill="#090a0d" stroke="#52525b" strokeWidth="0.6" />
         {rxBuzzerLit && <circle cx="468" cy="214" r="4" fill="#ef4444" filter="url(#redNeedleGlow)" />}
 
-        {/* 5. FAR-RIGHT SILVER-WHITE 0..180 km/h SPEEDOMETER */}
-        <circle cx="728" cy="168" r="102" fill="url(#rx7WhiteDial)" stroke="#d1d5db" strokeWidth="4.5" />
-        <circle cx="728" cy="168" r="95" fill="none" stroke="#334155" strokeWidth="2" />
-        <path d="M 718 90 L 738 90 L 732 162 L 714 162 Z" fill="#facc15" fillOpacity="0.34" />
-        <path d="M 702 184 L 748 168 L 758 190 L 714 208 Z" fill="#facc15" fillOpacity="0.32" />
-        {renderArcTicks(728, 168, 92, maxRxSpd, 5, 4, maxRxSpd + 10, 135, 270, '#0f172a', '#dc2626', 10, 4.8, 'rxSpd')}
-        {renderArcNumbers(728, 168, 66, maxRxSpd, 20, 1, maxRxSpd + 10, 135, 270, '#0f172a', '#dc2626', 12.5, 'rxSpdN')}
-        <text x="728" y="134" fill="#1e293b" fontSize="9" fontWeight="800" textAnchor="middle">{isMph ? 'mph' : 'km/h'}</text>
+        {/* 5. FAR-RIGHT MATCHED CHARCOAL 0..180 km/h SPEEDOMETER */}
+        <circle cx="728" cy="168" r="102" fill="url(#rx7GunmetalDial)" stroke="#9ca3af" strokeWidth="4.5" />
+        <circle cx="728" cy="168" r="95" fill="none" stroke="#111318" strokeWidth="2.5" />
+        <g filter={rxAmberGlow}>
+          {renderArcTicks(728, 168, 92, maxRxSpd, 5, 4, maxRxSpd + 10, 135, 270, rxDarkInk, '#ef4444', 10, 4.8, 'rxSpd')}
+          {renderArcNumbers(728, 168, 66, maxRxSpd, 20, 1, maxRxSpd + 10, 135, 270, rxDarkNum, '#fecaca', 12.5, 'rxSpdN')}
+          <text x="728" y="134" fill={rxDarkNum} fontSize="9" fontWeight="800" textAnchor="middle">{isMph ? 'mph' : 'km/h'}</text>
+        </g>
 
         <g
           className="cursor-pointer touch-none"
@@ -1142,10 +1192,10 @@ export const JdmClusters: React.FC<BrandClusterProps> = (props) => {
 
       <g style={{ opacity: effNeedleOpacity }}>
         {renderClusterNeedle(106, 184, rxFuelNeedle, 32, '#ef4444', '#18181b', '#52525b', 8, isPowered || dashLightsOn, 2.0, 0.8)}
-        {renderClusterNeedle(228, 134, rxBoostNeedle, 34, '#ef4444', '#18181b', '#52525b', 8, isPowered || dashLightsOn, 2.0, 0.8)}
+        {renderClusterNeedle(228, 134, rxBoostNeedle, 34, '#ef4444', '#18181b', '#52525b', 8, isPowered || dashLightsOn, 2.0, 0.8, rxBoostVelDeg)}
         {renderClusterNeedle(254, 224, rxTempNeedle, 28, '#ef4444', '#18181b', '#52525b', 7, isPowered || dashLightsOn, 1.8, 0.7)}
-        {renderClusterNeedle(468, 148, rxRpmAngle, 82, '#ef4444', '#18181b', '#52525b', 18, isPowered || dashLightsOn, 2.6, 0.9)}
-        {renderClusterNeedle(728, 168, rxSpdAngle, 78, '#ef4444', '#18181b', '#52525b', 18, isPowered || dashLightsOn, 2.6, 0.9)}
+        {renderClusterNeedle(468, 148, rxRpmAngle, 82, '#ef4444', '#18181b', '#52525b', 18, isPowered || dashLightsOn, 2.6, 0.9, rxRpmVelDeg)}
+        {renderClusterNeedle(728, 168, rxSpdAngle, 78, '#ef4444', '#18181b', '#52525b', 18, isPowered || dashLightsOn, 2.6, 0.9, rxSpdVelDeg)}
       </g>
 
       <ClusterOemTelltales props={props} y={311} />

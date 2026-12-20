@@ -11,6 +11,16 @@ const RPM_TABLE_I4 = [
   [6000,  0.14,  1.00,  0.06,  0.28,  0.055, 0.14,  0.05],
 ];
 
+// Toyota Corolla 1.3 XLi 2NZ-FE DOHC 16V VVT-i: calibrated to real 2NZ-FE recording (creamy dominant 2x + warm 4x/6x, zero arcade buzz)
+const RPM_TABLE_2NZ_I4 = [
+  // [rpm,  o1,    o2,    o3,    o4,    o5,    o6,    o8]
+  [720,   0.06,  1.00,  0.02,  0.22,  0.005, 0.06,  0.015],
+  [1800,  0.08,  1.00,  0.03,  0.26,  0.008, 0.11,  0.025],
+  [3000,  0.10,  1.00,  0.04,  0.30,  0.012, 0.15,  0.035],
+  [4400,  0.12,  1.00,  0.05,  0.34,  0.015, 0.18,  0.045],
+  [6000,  0.14,  1.00,  0.06,  0.36,  0.018, 0.20,  0.055],
+];
+
 // 2JZ-GTE / S54 3.0L-3.2L Inline-6 firing orders: 3rd (primary), 6th (octave), 1.5/4.5 (runner bark), 9th/12th (scream)
 const RPM_TABLE_I6 = [
   // [rpm,  o1_5,  o3,    o4_5,  o6,    o7_5,  o9,    o12]
@@ -91,13 +101,21 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
       { name: 'flutterAmount', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'dieselMode', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'coldKnock', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
-      { name: 'engineType', defaultValue: 0, minValue: 0, maxValue: 8, automationRate: 'k-rate' },
+      { name: 'engineType', defaultValue: 0, minValue: 0, maxValue: 12, automationRate: 'k-rate' },
       { name: 'vtecEngaged', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'itbMode', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'heavyV8', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'turboStyle', defaultValue: 0, minValue: 0, maxValue: 5, automationRate: 'k-rate' },
       { name: 'engineLevel', defaultValue: 1, minValue: 0, maxValue: 1.5, automationRate: 'k-rate' },
       { name: 'turboLevel', defaultValue: 1, minValue: 0, maxValue: 1.5, automationRate: 'k-rate' },
+      { name: 'misfireCut', defaultValue: 1, minValue: 0.15, maxValue: 1, automationRate: 'k-rate' },
+      { name: 'roughness', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
+      { name: 'turboEnabled', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
+      { name: 'superchargerMode', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
+      { name: 'exhaustBark', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
+      { name: 'intakeRoar', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
+      { name: 'exhaustVolGain', defaultValue: 1, minValue: 1, maxValue: 1.8, automationRate: 'k-rate' },
+      { name: 'camChop', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
     ];
   }
 
@@ -111,6 +129,8 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
     this.activeSmooth = 0;
     this.dfcoSmooth = 0;
     this.limSmooth = 1;
+    this.misfireSmooth = 1;
+    this.roughnessSmooth = 0;
     this.spoolSmooth = 0;
     this.boostSmooth = 0;
     this.flutterSmooth = 0;
@@ -137,6 +157,8 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
     this.surgeSvfLow2 = 0;
     this.surgeSvfBand2 = 0;
     this.pinkAirState = 0;
+    this.bovWarmState = 0;
+    this.modIntakeLp = 0;
 
     // Diesel Clatter & Garrett VNT Smooth Whoosh State
     this.coldKnockSmooth = 0;
@@ -156,6 +178,28 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
     this.rotarySubPhase = 0;
     this.rotaryBarkLow = 0;
     this.rotaryBarkBand = 0;
+    this.rotaryExhLp1 = 0;
+    this.rotaryExhLp2 = 0;
+    this.rotaryPipeLow = 0;
+    this.rotaryPipeBand = 0;
+
+    // Aftermarket Tuning & Supercharger Synthesis State
+    this.scPhase1 = 0;
+    this.scPhase2 = 0;
+    this.modIntakeLow = 0;
+    this.modIntakeBand = 0;
+    this.exhaustBarkSmooth = 0;
+    this.intakeRoarSmooth = 0;
+    this.camChopSmooth = 0;
+    this.camChopPhase = 0;
+
+    // Toyota Corolla 1.3 XLi (2NZ-FE) Tuned Muffler & Airbox State
+    this.corollaExhLp1 = 0;
+    this.corollaExhLp2 = 0;
+    this.corollaExhResLow = 0;
+    this.corollaExhResBand = 0;
+    this.corollaInLow = 0;
+    this.corollaInBand = 0;
   }
 
   nextRand() {
@@ -177,96 +221,102 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
   synthPetrolTurboLayer(white, invSr, TWO_PI, maxBoostRef, turboStyle) {
     const posBoostNorm = Math.max(0, Math.min(1, this.boostSmooth / Math.max(10, maxBoostRef)));
 
-    // Pink-smoothed air base for cleaner intake/BOV tone (less static fizz)
-    this.pinkAirState += (white - this.pinkAirState) * 0.28;
-    const airNoise = this.pinkAirState * 1.45 + white * 0.35;
+    // Pink/brown smoothed air base eliminates harsh white-noise static fizz on lift-off
+    this.pinkAirState += (white - this.pinkAirState) * 0.22;
+    this.bovWarmState += (white - this.bovWarmState) * 0.13;
+    const airNoise = this.pinkAirState * 1.45;
+    const warmBovNoise = this.bovWarmState * 1.85;
 
     // 1. Style-tuned Induction / Airbox Pull
     let intakeBaseHz = 500;
     let intakeSpanHz = 1050;
     let plenumCutHz = 310;
-    let intakeQ = 0.46;
+    let intakeQ = 0.48;
     if (turboStyle === 1) {
       // GT-R VR38: crisp dual carbon intake roar
-      intakeBaseHz = 680;
-      intakeSpanHz = 1350;
-      plenumCutHz = 420;
-      intakeQ = 0.38;
+      intakeBaseHz = 660;
+      intakeSpanHz = 1250;
+      plenumCutHz = 400;
+      intakeQ = 0.42;
     } else if (turboStyle === 2) {
       // STI EJ257: lower throaty conical airbox growl
       intakeBaseHz = 360;
-      intakeSpanHz = 780;
+      intakeSpanHz = 760;
       plenumCutHz = 230;
-      intakeQ = 0.35;
+      intakeQ = 0.38;
     } else if (turboStyle === 3) {
       // RX-7 13B: higher sharper sequential intake rush
-      intakeBaseHz = 760;
-      intakeSpanHz = 1500;
-      plenumCutHz = 460;
-      intakeQ = 0.42;
+      intakeBaseHz = 720;
+      intakeSpanHz = 1350;
+      plenumCutHz = 440;
+      intakeQ = 0.44;
     }
 
-    const intakeFreq = Math.min(3200, intakeBaseHz + (this.rpmSmooth / 7500) * intakeSpanHz + this.spoolSmooth * 900 + this.throttleSmooth * 320);
-    const fIn = Math.min(0.75, 2 * Math.sin(Math.PI * intakeFreq * invSr));
+    const intakeFreq = Math.min(2650, intakeBaseHz + (this.rpmSmooth / 7500) * intakeSpanHz + this.spoolSmooth * 820 + this.throttleSmooth * 280);
+    const fIn = Math.min(0.52, 2 * Math.sin(Math.PI * intakeFreq * invSr));
     this.intakeSvfLow += fIn * this.intakeSvfBand;
     const hpIn = airNoise - this.intakeSvfLow - intakeQ * this.intakeSvfBand;
     this.intakeSvfBand += fIn * hpIn;
 
-    this.intakeLowPlenum += (airNoise - this.intakeLowPlenum) * Math.min(0.45, TWO_PI * (plenumCutHz + (this.rpmSmooth / 7500) * 320) * invSr);
+    this.intakeLowPlenum += (airNoise - this.intakeLowPlenum) * Math.min(0.42, TWO_PI * (plenumCutHz + (this.rpmSmooth / 7500) * 320) * invSr);
     this.intakeLowHp += (this.intakeLowPlenum - this.intakeLowHp) * Math.min(0.25, TWO_PI * 155 * invSr);
     const intakePlenumBand = this.intakeLowPlenum - this.intakeLowHp;
 
     const intakeGain =
-      (1 - this.dfcoSmooth * 0.9) *
-      (Math.pow(this.throttleSmooth, 0.72) * (0.09 + this.spoolSmooth * 0.36 + posBoostNorm * 0.16));
-    const intakeAudio = (this.intakeSvfBand * 0.85 + intakePlenumBand * (turboStyle === 2 ? 1.7 : 1.3)) * intakeGain;
+      (1 - this.dfcoSmooth * 0.92) *
+      (Math.pow(this.throttleSmooth, 0.72) * (0.09 + this.spoolSmooth * 0.34 + posBoostNorm * 0.16));
+    const intakeAudio = (this.intakeSvfBand * 0.82 + intakePlenumBand * (turboStyle === 2 ? 1.7 : 1.3)) * intakeGain;
 
-    // 2. Style-tuned Compressor Whistle (single vs matched twin vs high-rpm sequential)
+    // 2. Style-tuned Compressor Whistle Build-Up (audible 1.05–4.1 kHz turbine scream sweep across all speakers)
     let whistleWave = 0;
     let spoolGain = 1.0;
     if (turboStyle === 1) {
-      // GT-R R35: twin parallel high-tech IHI turbos closely matched in pitch (+6.5% chorus)
-      const h1 = 2250 + this.spoolSmooth * 5400 + posBoostNorm * 1050;
-      const h2 = h1 * 1.065;
+      // GT-R R35: matched twin IHI ball-bearing turbines (+5.5% chorus)
+      const h1 = 1320 + Math.pow(this.spoolSmooth, 0.90) * 2380 + posBoostNorm * 440;
+      const h2 = h1 * 1.055;
       this.turboPhase1 = (this.turboPhase1 + TWO_PI * h1 * invSr) % TWO_PI;
       this.turboPhase2 = (this.turboPhase2 + TWO_PI * h2 * invSr) % TWO_PI;
       whistleWave = Math.sin(this.turboPhase1) * 0.56 + Math.sin(this.turboPhase2) * 0.48;
-      spoolGain = 0.88;
+      spoolGain = 0.96;
     } else if (turboStyle === 2) {
-      // WRX STI: classic lower ball-bearing VF39 single scroll whistle
-      const h1 = 1620 + this.spoolSmooth * 4250 + posBoostNorm * 820;
+      // Street Ball-Bearing / Big Single / STI / 2JZ Atmospheric BOV setup: clear single/big-wheel turbine whistle
+      const h1 = 1080 + Math.pow(this.spoolSmooth, 0.88) * 2520 + posBoostNorm * 480;
       this.turboPhase1 = (this.turboPhase1 + TWO_PI * h1 * invSr) % TWO_PI;
-      whistleWave = Math.sin(this.turboPhase1) * 0.82 + Math.sin(this.turboPhase1 * 2) * 0.12;
-      spoolGain = 0.82;
+      whistleWave = Math.sin(this.turboPhase1) * 0.82 + Math.sin(this.turboPhase1 * 2) * 0.14;
+      spoolGain = 1.05;
     } else if (turboStyle === 3) {
-      // RX-7 FD3S: high-spinning sequential twin Hitachi turbos
-      const h1 = 2400 + this.spoolSmooth * 5800 + posBoostNorm * 950;
-      const h2 = h1 * 0.79;
-      const secondKick = Math.max(0, Math.min(1, (this.spoolSmooth - 0.38) / 0.38));
+      // RX-7 FD3S: Sequential twin Hitachi turbos — primary whistle climbs early, secondary slams past mid-spool
+      const h1 = 1220 + Math.pow(this.spoolSmooth, 0.88) * 2650 + posBoostNorm * 460;
+      const h2 = h1 * 0.78;
+      const secondKick = Math.max(0, Math.min(1, (this.spoolSmooth - 0.34) / 0.36));
       this.turboPhase1 = (this.turboPhase1 + TWO_PI * h1 * invSr) % TWO_PI;
       this.turboPhase2 = (this.turboPhase2 + TWO_PI * h2 * invSr) % TWO_PI;
-      whistleWave = Math.sin(this.turboPhase1) * 0.72 + secondKick * Math.sin(this.turboPhase2) * 0.48;
-      spoolGain = 0.92;
+      whistleWave =
+        Math.sin(this.turboPhase1) * 0.72 +
+        Math.sin(this.turboPhase1 * 2) * 0.10 +
+        secondKick * Math.sin(this.turboPhase2) * 0.50;
+      spoolGain = 1.12;
     } else {
-      // 2JZ-GTE Supra: big deep sequential twin spool
-      const h1 = 1750 + this.spoolSmooth * 5100 + posBoostNorm * 950;
-      const h2 = h1 * 0.74;
+      // Explicit Garage "SURGE_STUTUTU" mode: deep single/twin whistle + surge chop
+      const h1 = 1120 + Math.pow(this.spoolSmooth, 0.90) * 2450 + posBoostNorm * 460;
+      const h2 = h1 * 0.75;
       const secondTurboBlend = Math.max(0, Math.min(1, (this.spoolSmooth - 0.32) / 0.42));
       this.turboPhase1 = (this.turboPhase1 + TWO_PI * h1 * invSr) % TWO_PI;
       this.turboPhase2 = (this.turboPhase2 + TWO_PI * h2 * invSr) % TWO_PI;
       whistleWave =
         Math.sin(this.turboPhase1) * 0.75 +
-        Math.sin(this.turboPhase1 * 2) * 0.16 +
-        secondTurboBlend * Math.sin(this.turboPhase2) * 0.50;
+        Math.sin(this.turboPhase1 * 2) * 0.14 +
+        secondTurboBlend * Math.sin(this.turboPhase2) * 0.48;
       spoolGain = 1.05;
     }
 
+    const bladeMod = 1 + airNoise * 0.08;
     const spoolLevel =
-      Math.pow(this.spoolSmooth, 1.05) * (0.040 + this.throttleSmooth * 0.115 + posBoostNorm * 0.055) * spoolGain *
+      Math.pow(this.spoolSmooth, 0.86) * (0.068 + this.throttleSmooth * 0.145 + posBoostNorm * 0.095) * spoolGain *
       (1 - this.flutterSmooth * 0.65);
-    const turboWhineAudio = whistleWave * spoolLevel;
+    const turboWhineAudio = whistleWave * bladeMod * spoolLevel;
 
-    // 3. Distinct Off-Throttle Blow-Off Valve / Wastegate / Surge Signatures
+    // 3. Distinct Off-Throttle Blow-Off Valve / Surge Signatures
     let releaseAudio = 0;
     if (this.flutterSmooth > 0.012) {
       if (!this.prevFlutterActive) {
@@ -275,68 +325,64 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
         this.prevFlutterActive = true;
       }
       this.bovPulseAge += invSr;
+      const releaseTailFade = Math.min(1, (this.flutterSmooth - 0.012) / 0.045);
 
       if (turboStyle === 2) {
-        // Subaru WRX STI: Atmospheric External HKS/Tial BOV — "CHINK-PSHHHHHH-tsss" (NO stututu chop!)
-        const valveClick = Math.exp(-this.bovPulseAge * 95);
-        const clickHz = 2950 + valveClick * 650;
+        // Atmospheric External TiAL / HKS BOV — crisp valve snap + pressurized "PSSSHHH!" air purge (zero stututu)
+        const valveClick = Math.exp(-this.bovPulseAge * 85);
+        const clickHz = 2150 + valveClick * 650;
         this.surgeWhistlePhase = (this.surgeWhistlePhase + TWO_PI * clickHz * invSr) % TWO_PI;
-        const metalPing = Math.sin(this.surgeWhistlePhase) * valveClick * 0.38;
+        const metalPing = Math.sin(this.surgeWhistlePhase) * valveClick * 0.34;
 
-        const sweepHz = 1150 + this.flutterSmooth * 2550;
-        const fBov1 = Math.min(0.75, 2 * Math.sin(Math.PI * sweepHz * invSr));
+        const sweepHz = Math.min(2450, 920 + this.flutterSmooth * 1350);
+        const fBov1 = Math.min(0.50, 2 * Math.sin(Math.PI * sweepHz * invSr));
         this.surgeSvfLow1 += fBov1 * this.surgeSvfBand1;
-        const hpB1 = white - this.surgeSvfLow1 - 0.32 * this.surgeSvfBand1;
+        const hpB1 = warmBovNoise - this.surgeSvfLow1 - 0.40 * this.surgeSvfBand1;
         this.surgeSvfBand1 += fBov1 * hpB1;
 
-        const tailHz = 3200 + this.flutterSmooth * 1800;
-        const fBov2 = Math.min(0.75, 2 * Math.sin(Math.PI * tailHz * invSr));
+        const tailHz = Math.min(2850, 1550 + this.flutterSmooth * 1050);
+        const fBov2 = Math.min(0.50, 2 * Math.sin(Math.PI * tailHz * invSr));
         this.surgeSvfLow2 += fBov2 * this.surgeSvfBand2;
-        const hpB2 = airNoise - this.surgeSvfLow2 - 0.45 * this.surgeSvfBand2;
+        const hpB2 = airNoise - this.surgeSvfLow2 - 0.50 * this.surgeSvfBand2;
         this.surgeSvfBand2 += fBov2 * hpB2;
 
-        const bovEnv = Math.min(1, this.bovPulseAge / 0.012) * Math.pow(this.flutterSmooth, 0.62);
-        releaseAudio = Math.tanh((this.surgeSvfBand1 * 1.45 + this.surgeSvfBand2 * 0.95 + metalPing) * bovEnv * 0.85);
+        const bovEnv = Math.min(1, this.bovPulseAge / 0.009) * Math.pow(this.flutterSmooth, 0.70) * releaseTailFade;
+        releaseAudio = Math.tanh((this.surgeSvfBand1 * 1.45 + this.surgeSvfBand2 * 0.92 + metalPing) * bovEnv * 0.88);
       } else if (turboStyle === 1) {
-        // Nissan GT-R R35: Crisp Twin Pneumatic Recirc BOV "PSSSH!" + fast initial micro-chirp
-        const dumpHz = 1850 + this.flutterSmooth * 2200;
-        const fDump = Math.min(0.75, 2 * Math.sin(Math.PI * dumpHz * invSr));
+        // Nissan GT-R R35: Crisp Twin Pneumatic Recirc BOV "PSSSH!"
+        const dumpHz = Math.min(2450, 1250 + this.flutterSmooth * 1100);
+        const fDump = Math.min(0.50, 2 * Math.sin(Math.PI * dumpHz * invSr));
         this.surgeSvfLow1 += fDump * this.surgeSvfBand1;
-        const hpD = airNoise - this.surgeSvfLow1 - 0.36 * this.surgeSvfBand1;
+        const hpD = airNoise - this.surgeSvfLow1 - 0.42 * this.surgeSvfBand1;
         this.surgeSvfBand1 += fDump * hpD;
 
-        // Fast tight twin micro-flutter at initial lift (~16 Hz rapid pulse fading quickly)
-        this.flutterModPhase = (this.flutterModPhase + TWO_PI * 16.5 * invSr) % TWO_PI;
-        const mPos = this.flutterModPhase / TWO_PI;
-        const microBurst = Math.exp(-this.bovPulseAge * 4.5) * Math.exp(-mPos * 5.0);
-        const fChirp = Math.min(0.75, 2 * Math.sin(Math.PI * (2600 + microBurst * 900) * invSr));
+        const valveBurst = Math.exp(-this.bovPulseAge * 18);
+        const fChirp = Math.min(0.50, 2 * Math.sin(Math.PI * Math.min(2650, 1850 + valveBurst * 550) * invSr));
         this.surgeSvfLow2 += fChirp * this.surgeSvfBand2;
-        const hpC = white - this.surgeSvfLow2 - 0.24 * this.surgeSvfBand2;
+        const hpC = warmBovNoise - this.surgeSvfLow2 - 0.36 * this.surgeSvfBand2;
         this.surgeSvfBand2 += fChirp * hpC;
 
-        const gtrEnv = Math.min(1, this.bovPulseAge / 0.008) * Math.pow(this.flutterSmooth, 0.68);
-        releaseAudio = Math.tanh((this.surgeSvfBand1 * 1.15 + this.surgeSvfBand2 * (0.45 + microBurst * 1.5)) * gtrEnv * 0.78);
+        const gtrEnv = Math.min(1, this.bovPulseAge / 0.008) * Math.pow(this.flutterSmooth, 0.72) * releaseTailFade;
+        releaseAudio = Math.tanh((this.surgeSvfBand1 * 1.25 + this.surgeSvfBand2 * (0.48 + valveBurst * 0.95)) * gtrEnv * 0.78);
       } else if (turboStyle === 3) {
-        // Mazda RX-7 FD3S: Fast, light, whippy sequential twin "ch-ch-ch-pshh!" (twice as fast as 2JZ)
-        const flutterHz = 13.5 + this.flutterSmooth * 5.5;
-        this.flutterModPhase = (this.flutterModPhase + TWO_PI * flutterHz * invSr) % TWO_PI;
-        const pulsePos = this.flutterModPhase / TWO_PI;
-        const chopEnv = Math.min(1, pulsePos / 0.035) * Math.exp(-pulsePos * 5.4);
-
-        const f1 = Math.min(0.75, 2 * Math.sin(Math.PI * (1250 + this.flutterSmooth * 950 + chopEnv * 450) * invSr));
+        // Mazda RX-7 FD3S: Crisp atmospheric blow-off valve ("tsss-PSSSHHH!", zero stututu chop)
+        const sweepHz = Math.min(2650, 1080 + this.flutterSmooth * 1450);
+        const f1 = Math.min(0.50, 2 * Math.sin(Math.PI * sweepHz * invSr));
         this.surgeSvfLow1 += f1 * this.surgeSvfBand1;
-        this.surgeSvfBand1 += f1 * (white - this.surgeSvfLow1 - 0.22 * this.surgeSvfBand1);
+        this.surgeSvfBand1 += f1 * (warmBovNoise - this.surgeSvfLow1 - 0.38 * this.surgeSvfBand1);
 
-        const f2 = Math.min(0.75, 2 * Math.sin(Math.PI * (2400 + this.flutterSmooth * 1400) * invSr));
+        const tailHz = Math.min(3100, 1650 + this.flutterSmooth * 1150);
+        const f2 = Math.min(0.50, 2 * Math.sin(Math.PI * tailHz * invSr));
         this.surgeSvfLow2 += f2 * this.surgeSvfBand2;
-        this.surgeSvfBand2 += f2 * (airNoise - this.surgeSvfLow2 - 0.34 * this.surgeSvfBand2);
+        this.surgeSvfBand2 += f2 * (airNoise - this.surgeSvfLow2 - 0.46 * this.surgeSvfBand2);
 
-        this.surgeWhistlePhase = (this.surgeWhistlePhase + TWO_PI * (1850 + chopEnv * 1100) * invSr) % TWO_PI;
-        const chirp = Math.sin(this.surgeWhistlePhase) * 0.24 * chopEnv;
-        const env = Math.pow(this.flutterSmooth, 0.64) * 0.72;
-        releaseAudio = Math.tanh((this.surgeSvfBand1 * 1.9 * chopEnv + this.surgeSvfBand2 * 0.78 + chirp) * env);
+        const chirpEnv = Math.exp(-this.bovPulseAge * 48);
+        this.surgeWhistlePhase = (this.surgeWhistlePhase + TWO_PI * (2050 + this.flutterSmooth * 550) * invSr) % TWO_PI;
+        const chirp = Math.sin(this.surgeWhistlePhase) * 0.30 * chirpEnv;
+        const bovEnv = Math.min(1, this.bovPulseAge / 0.007) * Math.pow(this.flutterSmooth, 0.68) * releaseTailFade;
+        releaseAudio = Math.tanh((this.surgeSvfBand1 * 1.48 + this.surgeSvfBand2 * 0.98 + chirp) * bovEnv * 0.88);
       } else {
-        // Supra 2JZ-GTE: Heavy deep classic "STUTUTUTU" compressor surge chop
+        // Explicit Garage "SURGE_STUTUTU": Heavy rhythmic compressor surge chop
         const flutterHz = 5.6 + this.flutterSmooth * 6.8;
         this.flutterModPhase = (this.flutterModPhase + TWO_PI * flutterHz * invSr) % TWO_PI;
         const pulsePos = this.flutterModPhase / TWO_PI;
@@ -345,40 +391,63 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
         const chopEnv = atk * Math.exp(-pulsePos * 4.2);
         const hissEnv = atk * Math.exp(-pulsePos * 6.5);
 
-        const f1Hz = 640 + this.flutterSmooth * 720 + chopEnv * 320;
-        const f2Hz = 1580 + this.flutterSmooth * 1200 + hissEnv * 540;
+        const f1Hz = 580 + this.flutterSmooth * 620 + chopEnv * 280;
+        const f2Hz = Math.min(2350, 1320 + this.flutterSmooth * 820 + hissEnv * 380);
 
-        const f1 = Math.min(0.75, 2 * Math.sin(Math.PI * f1Hz * invSr));
+        const f1 = Math.min(0.50, 2 * Math.sin(Math.PI * f1Hz * invSr));
         this.surgeSvfLow1 += f1 * this.surgeSvfBand1;
-        this.surgeSvfBand1 += f1 * (white - this.surgeSvfLow1 - 0.18 * this.surgeSvfBand1);
+        this.surgeSvfBand1 += f1 * (warmBovNoise - this.surgeSvfLow1 - 0.34 * this.surgeSvfBand1);
 
-        const f2 = Math.min(0.75, 2 * Math.sin(Math.PI * f2Hz * invSr));
+        const f2 = Math.min(0.50, 2 * Math.sin(Math.PI * f2Hz * invSr));
         this.surgeSvfLow2 += f2 * this.surgeSvfBand2;
-        this.surgeSvfBand2 += f2 * (white - this.surgeSvfLow2 - 0.22 * this.surgeSvfBand2);
+        this.surgeSvfBand2 += f2 * (warmBovNoise - this.surgeSvfLow2 - 0.38 * this.surgeSvfBand2);
 
         const barkCore = Math.tanh(
-          (this.surgeSvfBand1 * 2.4 * chopEnv + this.surgeSvfBand2 * 1.9 * hissEnv) *
-            (1.25 + this.flutterSmooth * 0.9)
+          (this.surgeSvfBand1 * 2.15 * chopEnv + this.surgeSvfBand2 * 1.55 * hissEnv) *
+            (1.15 + this.flutterSmooth * 0.78)
         );
 
-        const bladeSweepHz = 1020 + this.flutterSmooth * 1300 + chopEnv * 720;
+        const bladeSweepHz = 960 + this.flutterSmooth * 1150 + chopEnv * 640;
         this.surgeWhistlePhase = (this.surgeWhistlePhase + TWO_PI * bladeSweepHz * invSr) % TWO_PI;
-        const bladeChirp = Math.sin(this.surgeWhistlePhase) * 0.28 * hissEnv;
+        const bladeChirp = Math.sin(this.surgeWhistlePhase) * 0.24 * hissEnv;
 
         const bodyHz = 112 + this.flutterSmooth * 52 + chopEnv * 65;
         this.surgeBodyPhase = (this.surgeBodyPhase + TWO_PI * bodyHz * invSr) % TWO_PI;
-        const pipeThump = Math.sin(this.surgeBodyPhase) * 0.36 * chopEnv;
+        const pipeThump = Math.sin(this.surgeBodyPhase) * 0.34 * chopEnv;
 
-        const surgeMaster = Math.pow(this.flutterSmooth, 0.58) * 0.85;
-        releaseAudio = Math.tanh((barkCore * 0.88 + bladeChirp + pipeThump) * surgeMaster);
+        const surgeMaster = Math.pow(this.flutterSmooth, 0.65) * releaseTailFade * 0.80;
+        releaseAudio = Math.tanh((barkCore * 0.86 + bladeChirp + pipeThump) * surgeMaster);
       }
     } else {
       this.prevFlutterActive = false;
       this.flutterModPhase = 0;
       this.bovPulseAge = 0;
+      this.surgeSvfBand1 *= 0.85;
+      this.surgeSvfBand2 *= 0.85;
     }
 
     return intakeAudio + turboWhineAudio + releaseAudio;
+  }
+
+  /**
+   * Positive-displacement Roots / Twin-Screw Supercharger whine (instant off-idle pitch sweep)
+   */
+  synthSuperchargerLayer(white, invSr, TWO_PI, rpmNorm) {
+    const posBoostNorm = Math.max(0, Math.min(1, this.boostSmooth / 14));
+    const loadDrive = Math.pow(this.throttleSmooth, 0.72) * (0.28 + this.spoolSmooth * 0.72);
+    const scHz = 680 + rpmNorm * 3100 + posBoostNorm * 1350;
+    this.scPhase1 = (this.scPhase1 + TWO_PI * scHz * invSr) % TWO_PI;
+    this.scPhase2 = (this.scPhase2 + TWO_PI * (scHz * 1.995) * invSr) % TWO_PI;
+
+    const whineCore =
+      Math.sin(this.scPhase1) * 0.62 +
+      Math.sin(this.scPhase2) * 0.28 +
+      Math.sin(this.scPhase1 * 3.0) * 0.08;
+    const whineAmp = (0.025 + loadDrive * 0.145 + posBoostNorm * 0.065) * (1 - this.dfcoSmooth * 0.65);
+
+    this.pinkAirState += (white - this.pinkAirState) * 0.25;
+    const airPull = this.pinkAirState * (0.04 + this.throttleSmooth * 0.12) * (1 - this.dfcoSmooth * 0.85);
+    return whineCore * whineAmp + airPull;
   }
 
   process(_inputs, outputs, parameters) {
@@ -406,6 +475,14 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
     const turboStyle = Math.round(parameters.turboStyle[0]);
     const engineLevel = parameters.engineLevel[0];
     const turboLevel = parameters.turboLevel[0];
+    const misfireCutTarget = parameters.misfireCut ? parameters.misfireCut[0] : 1;
+    const roughnessTarget = parameters.roughness ? parameters.roughness[0] : 0;
+    const turboEnabled = parameters.turboEnabled ? parameters.turboEnabled[0] > 0.5 : false;
+    const superchargerMode = parameters.superchargerMode ? parameters.superchargerMode[0] > 0.5 : false;
+    const exhaustBarkTarget = parameters.exhaustBark ? parameters.exhaustBark[0] : 0;
+    const intakeRoarTarget = parameters.intakeRoar ? parameters.intakeRoar[0] : 0;
+    const exhaustVolGain = parameters.exhaustVolGain ? parameters.exhaustVolGain[0] : 1;
+    const camChopTarget = parameters.camChop ? parameters.camChop[0] : 0;
 
     const sr = sampleRate;
     const TWO_PI = Math.PI * 2;
@@ -427,11 +504,16 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
       this.activeSmooth += (activeTarget - this.activeSmooth) * activeAlpha;
       this.dfcoSmooth += (dfcoTarget - this.dfcoSmooth) * ctrlAlpha;
       this.limSmooth += (limTarget - this.limSmooth) * 0.015;
+      this.misfireSmooth += (misfireCutTarget - this.misfireSmooth) * 0.045;
+      this.roughnessSmooth += (roughnessTarget - this.roughnessSmooth) * ctrlAlpha;
       this.spoolSmooth += (spoolTarget - this.spoolSmooth) * turboAlpha;
       this.boostSmooth += (boostTarget - this.boostSmooth) * turboAlpha;
       this.flutterSmooth += (flutterTarget - this.flutterSmooth) * flutterAlpha;
       this.coldKnockSmooth += (coldKnockTarget - this.coldKnockSmooth) * ctrlAlpha;
       this.vtecSmooth += (vtecTarget - this.vtecSmooth) * vtecAlpha;
+      this.exhaustBarkSmooth += (exhaustBarkTarget - this.exhaustBarkSmooth) * ctrlAlpha;
+      this.intakeRoarSmooth += (intakeRoarTarget - this.intakeRoarSmooth) * ctrlAlpha;
+      this.camChopSmooth += (camChopTarget - this.camChopSmooth) * ctrlAlpha;
 
       if (this.activeSmooth < 0.0003 && activeTarget < 0.001) {
         out[i] = 0;
@@ -441,7 +523,7 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
       const scaledRpm = Math.max(80, Math.min(9600, this.rpmSmooth * pitchScale));
       const rpmNorm = Math.min(
         1.25,
-        scaledRpm / (engineType === 3 || engineType === 8 ? 8800 : engineType === 5 ? 3600 : dieselMode ? 5000 : cylinders >= 6 ? 7000 : 6200)
+        scaledRpm / (engineType === 3 || engineType === 8 || engineType === 11 || engineType === 12 ? 9000 : engineType === 5 ? 3600 : dieselMode ? 5000 : cylinders >= 6 ? 7000 : 6200)
       );
       const crankHz = scaledRpm / 60;
       const dPhase = TWO_PI * crankHz * invSr;
@@ -458,16 +540,17 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
       if (cylSlot !== this.prevCylSlot) {
         this.prevCylSlot = cylSlot;
         const idleRough = Math.max(0.15, 1 - (scaledRpm - 700) / 1100);
-        const jitterDepth =
+        const baseJitter =
           engineType === 8
             ? 0.014 + idleRough * 0.026
             : engineType === 4 || engineType === 7
             ? 0.007 + idleRough * 0.018
             : engineType === 5 || dieselMode
             ? 0.009 + idleRough * 0.022 + this.coldKnockSmooth * 0.025
-            : engineType === 1 || engineType === 6
-            ? 0.002 + idleRough * 0.003
+            : engineType === 1 || engineType === 6 || engineType === 11 || engineType === 12
+            ? 0.0018 + idleRough * 0.0025
             : (0.003 + idleRough * 0.007) * (1 - 0.35 * balanceShafts);
+        const jitterDepth = baseJitter + this.roughnessSmooth * (0.045 + idleRough * 0.14);
         this.cylJitterTarget = 1 + this.nextRand() * jitterDepth;
       }
       this.cylJitter += (this.cylJitterTarget - this.cylJitter) * 0.05;
@@ -506,16 +589,17 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
           const baseLevel = (0.31 + rpmNorm * 0.34 + this.loadSmooth * 0.18) * (1 - this.dfcoSmooth * 0.40);
           combustSample = shapedS54 * baseLevel;
 
-          const itbFreq = 480 + rpmNorm * 820 + this.throttleSmooth * 360;
-          const fIn = Math.min(0.75, 2 * Math.sin(Math.PI * itbFreq * invSr));
+          this.pinkAirState += (white - this.pinkAirState) * 0.20;
+          const itbFreq = 480 + rpmNorm * 760 + this.throttleSmooth * 320;
+          const fIn = Math.min(0.52, 2 * Math.sin(Math.PI * itbFreq * invSr));
           this.intakeSvfLow += fIn * this.intakeSvfBand;
-          const hpIn = white - this.intakeSvfLow - 0.32 * this.intakeSvfBand;
+          const hpIn = this.pinkAirState * 1.55 - this.intakeSvfLow - 0.38 * this.intakeSvfBand;
           this.intakeSvfBand += fIn * hpIn;
           combustSample +=
             this.intakeSvfBand *
-            (1 - this.dfcoSmooth * 0.9) *
+            (1 - this.dfcoSmooth * 0.92) *
             Math.pow(this.throttleSmooth, 0.72) *
-            (0.14 + rpmNorm * 0.24);
+            (0.14 + rpmNorm * 0.22);
         } else {
           // 2JZ-GTE Twin Turbo
           const vvti = Math.max(0, Math.min(1, (scaledRpm - 3800) / 700));
@@ -528,7 +612,7 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
             (1 - this.dfcoSmooth * 0.42) *
             surgeDuck;
           combustSample = shapedI6 * baseI6Level;
-          turboLayer = this.synthPetrolTurboLayer(white, invSr, TWO_PI, 14.5, 0);
+          turboLayer = this.synthPetrolTurboLayer(white, invSr, TWO_PI, 14.5, turboStyle);
         }
       } else if (engineType === 2 || dieselMode) {
         // Diesel Combustion + High-Compression Injection Clatter + Smooth VNT / VGT Turbo Whoosh
@@ -606,15 +690,15 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
           (1 - this.dfcoSmooth * 0.35);
 
         // Pink-weighted 2-stage smooth pressurized air whoosh on boost AND smooth VGT vane exhale on lift
-        this.dieselWhooshLp += (whiteD - this.dieselWhooshLp) * 0.16;
-        const smoothAirSource = this.dieselWhooshLp * 1.9;
+        this.dieselWhooshLp += (whiteD - this.dieselWhooshLp) * 0.13;
+        const smoothAirSource = this.dieselWhooshLp * 1.85;
         const airCenterHz =
-          (isV8D ? 420 : 580) +
-          this.spoolSmooth * (isV8D ? 680 : 880) +
-          this.flutterSmooth * (isV8D ? 320 : 460);
-        const fAir = Math.min(0.68, 2 * Math.sin(Math.PI * airCenterHz * invSr));
+          (isV8D ? 400 : 540) +
+          this.spoolSmooth * (isV8D ? 600 : 780) +
+          this.flutterSmooth * (isV8D ? 260 : 360);
+        const fAir = Math.min(0.50, 2 * Math.sin(Math.PI * airCenterHz * invSr));
         this.intakeSvfLow += fAir * this.intakeSvfBand;
-        const hpAir = smoothAirSource - this.intakeSvfLow - 0.62 * this.intakeSvfBand; // Low-Q smooth wide airflow
+        const hpAir = smoothAirSource - this.intakeSvfLow - 0.64 * this.intakeSvfBand; // Low-Q smooth wide airflow
         this.intakeSvfBand += fAir * hpAir;
 
         const airWhooshBoost =
@@ -622,7 +706,7 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
           (0.14 + this.throttleSmooth * 0.34 + posBoostDiesel * 0.22) *
           (1 - this.dfcoSmooth * 0.55);
         const airWhooshExhale =
-          Math.pow(this.flutterSmooth, 0.85) * (isV8D ? 0.52 : 0.36);
+          Math.pow(this.flutterSmooth, 0.92) * (isV8D ? 0.36 : 0.26);
 
         turboLayer = vntWhistle + this.intakeSvfBand * (airWhooshBoost + airWhooshExhale);
       } else if (engineType === 3) {
@@ -692,9 +776,12 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
         this.v8Lp2 += (this.v8Lp1 - this.v8Lp2) * v8Alpha;
         const warmBody = heavyV8 ? this.v8Lp2 * 0.82 + shapedV8 * 0.18 : this.v8Lp1 * 0.58 + shapedV8 * 0.42;
 
-        const burble = this.dfcoSmooth > 0.2 && scaledRpm > 1550 && (this.nextRand() > 0.986) ? 0.22 : 0;
+        const burble =
+          this.dfcoSmooth > 0.2 && scaledRpm > 1550
+            ? this.dfcoSmooth * 0.055 * (0.5 + 0.5 * Math.sin(0.5 * p) * Math.cos(1.5 * p))
+            : 0;
         const baseLevel =
-          (0.34 + rpmNorm * 0.30 + this.loadSmooth * 0.19) * (1 - this.dfcoSmooth * 0.34) + burble * 0.25;
+          (0.34 + rpmNorm * 0.30 + this.loadSmooth * 0.19) * (1 - this.dfcoSmooth * 0.34) + burble;
         combustSample = warmBody * baseLevel;
       } else if (engineType === 6) {
         // GT-R R35 VR38DETT 3.8L V6 Twin Turbo
@@ -723,7 +810,7 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
           (0.30 + rpmNorm * 0.31 + this.loadSmooth * 0.17 + posBoostNorm * 0.10) *
           (1 - this.dfcoSmooth * 0.40);
         combustSample = shapedV6 * baseLevel;
-        turboLayer = this.synthPetrolTurboLayer(this.nextRand(), invSr, TWO_PI, 16.5, 1);
+        turboLayer = this.synthPetrolTurboLayer(this.nextRand(), invSr, TWO_PI, 16.5, turboStyle);
       } else if (engineType === 7) {
         // Subaru WRX STI EJ257 Unequal-Length Header Boxer Flat-4 Turbo + Atmospheric BOV
         const posBoostNorm = Math.max(0, Math.min(1, this.boostSmooth / 14.7));
@@ -743,50 +830,181 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
           (0.31 + rpmNorm * 0.29 + this.loadSmooth * 0.17 + posBoostNorm * 0.09) *
           (1 - this.dfcoSmooth * 0.42);
         combustSample = shapedBoxer * baseLevel;
-        turboLayer = this.synthPetrolTurboLayer(this.nextRand(), invSr, TWO_PI, 14.7, 2);
+        turboLayer = this.synthPetrolTurboLayer(this.nextRand(), invSr, TWO_PI, 14.7, turboStyle);
       } else if (engineType === 8) {
-        // Mazda RX-7 FD3S 13B-REW Twin-Rotor Wankel: Authentic Bridgeport "BRAP-BRAP-BRAP" Idle -> 9,000 RPM Scream
+        // Mazda RX-7 FD3S 13B-REW Twin-Rotor Wankel: Authentic 5.7 Hz pulsing "BRAP-BRAP-BRAP" + hollow 145/205/415 Hz rotary reed throat -> 9,000 RPM scream
         const posBoostNorm = Math.max(0, Math.min(1, this.boostSmooth / 12.5));
-        const idleLope = Math.max(0, Math.min(1, (2450 - scaledRpm) / 1550));
-        const decelBrap = this.dfcoSmooth * Math.max(0, Math.min(1, (3800 - scaledRpm) / 2200)) * 0.65;
+        const revThrottleGate = Math.max(0, 1 - this.throttleSmooth * 2.1);
+        const idleLope = Math.max(0, Math.min(1, (2200 - scaledRpm) / 1320)) * (0.28 + 0.72 * revThrottleGate);
+        const decelBrap = this.dfcoSmooth * Math.max(0, Math.min(1, (3800 - scaledRpm) / 2200)) * 0.60;
         const brapAmount = Math.min(1, idleLope + decelBrap * (1 - idleLope));
 
-        // Signature ~5.8-9.5 Hz cyclic peripheral/bridgeport brap cadence with subtle organic stagger
-        const brapRateHz = 5.9 + Math.max(0, (scaledRpm - 750) / 1600) * 3.8 + 0.45 * Math.sin(this.rotarySubPhase);
+        // Measured 5.71 Hz (0.175s) rotary idle pulse grouped by 1.90 Hz 3-beat breathing swell
+        const brapRateHz = 5.71 + Math.max(0, (scaledRpm - 860) / 1400) * 3.4;
         this.rotaryBrapPhase = (this.rotaryBrapPhase + TWO_PI * brapRateHz * invSr) % TWO_PI;
-        this.rotarySubPhase = (this.rotarySubPhase + TWO_PI * 1.45 * invSr) % TWO_PI;
+        this.rotarySubPhase = (this.rotarySubPhase + TWO_PI * (brapRateHz / 3.0) * invSr) % TWO_PI;
 
         const bPos = this.rotaryBrapPhase / TWO_PI;
-        const brapHit = Math.min(1, bPos / 0.042) * Math.exp(-bPos * 6.0);
-        const brapEcho = 0.28 * Math.exp(-Math.pow((bPos - 0.17) / 0.065, 2));
-        const brapEnv = Math.min(1.15, brapHit + brapEcho);
+        // Swelling brap wave (gradual climb peaking around ~0.48 then dipping cleanly around 0.88..1.0)
+        const swell = bPos < 0.48
+          ? 0.5 - 0.5 * Math.cos((bPos / 0.48) * Math.PI)
+          : bPos < 0.84
+          ? 0.5 + 0.5 * Math.cos(((bPos - 0.48) / 0.36) * Math.PI * 0.65)
+          : Math.max(0, (1.0 - bPos) / 0.16) * 0.28;
+        const subGroup = 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(this.rotarySubPhase));
+        const brapEnv = Math.min(1.12, swell * subGroup * 1.08);
 
-        // Deep valley between braps, explosive bark punch on each BRAP!
-        const brapMod = (1 - brapAmount * 0.56) + brapAmount * 1.05 * brapEnv;
+        // Deep rhythmic valley -> bright barking crest
+        const brapMod = (1 - brapAmount * 0.68) + brapAmount * 1.28 * brapEnv;
+        const revBlend = 1 - brapAmount;
+        const upperBurst = brapAmount * Math.pow(brapEnv, 0.85);
 
+        // Matched to real RX-7 brap FFT: 75 Hz chest + 145 Hz octave + 205 Hz hollow throat + 280/345/415 Hz reed bark at idle,
+        // morphing into howling 3p / 6p / 9p / 12p / 15p / 18p Wankel scream on throttle & RPM
         const rawRotary =
-          (0.34 * brapAmount + 0.10) * Math.sin(1.5 * p + 0.18) +
-          (0.55 * brapAmount + 0.22) * Math.sin(2 * p + 0.36) +
-          1.0 * Math.sin(3 * p + 0.10) +
-          (0.58 + this.throttleSmooth * 0.30 + brapAmount * 0.22) * Math.sin(6 * p + 0.32) +
-          (0.36 + rpmNorm * 0.34) * Math.sin(9 * p + 0.58) +
-          (0.24 + rpmNorm * 0.30) * Math.sin(12 * p + 0.80);
+          (0.24 * brapAmount + 0.10 * revBlend) * Math.sin(2 * p + 0.22) +
+          (0.18 * brapAmount + 0.88 * revBlend) * Math.sin(3 * p + 0.10) +
+          0.38 * brapAmount * Math.sin(4 * p + 0.32) +
+          (0.86 * brapAmount + 0.14 * revBlend) * Math.sin(5 * p + 0.18) +
+          (0.60 + this.throttleSmooth * 0.24 + revBlend * 0.28) * Math.sin(6 * p + 0.30) +
+          (0.16 * brapAmount + 0.52 * (revBlend + rpmNorm * 0.48)) * Math.sin(9 * p + 0.50) +
+          (0.26 * brapAmount + 0.12 * revBlend) * Math.sin(10 * p + 0.44) +
+          (0.18 * brapAmount + (0.34 + rpmNorm * 0.34) * revBlend) * Math.sin(12 * p + 0.70) +
+          (0.36 * brapAmount + 0.16 * upperBurst + 0.14 * revBlend) * Math.sin(14 * p + 0.40) +
+          (0.28 * brapAmount + (0.24 + rpmNorm * 0.30) * revBlend) * Math.sin(15 * p + 0.86) +
+          (0.22 * upperBurst + (0.14 + rpmNorm * 0.24) * revBlend) * Math.sin(18 * p + 0.62) +
+          0.16 * upperBurst * Math.sin(21 * p + 0.25) +
+          0.14 * upperBurst * Math.sin(24 * p + 0.52) +
+          (0.22 * upperBurst + 0.08 * rpmNorm * revBlend) * Math.sin(29 * p + 0.38);
 
-        const satDrive = 0.78 + this.loadSmooth * 0.52 + posBoostNorm * 0.24 + brapAmount * brapEnv * 0.82;
-        const shapedRotary = Math.tanh(rawRotary * satDrive) * 0.46 * brapMod;
+        // Asymmetric chamber warmth preserves characteristic even-order Wankel pulse without harsh clipping
+        const satDrive = 0.68 + this.loadSmooth * 0.46 + posBoostNorm * 0.22 + upperBurst * 0.28;
+        const asym = rawRotary * satDrive + 0.14 * rawRotary * rawRotary;
+        const shapedRotary = Math.tanh(asym) * 0.52 * brapMod;
 
-        // Focused ported exhaust puff burst synced to each BRAP transient (240 Hz resonance)
+        // Focused breathy rotor port puff around 175-340 Hz
         const whiteR = this.nextRand();
-        const fBark = Math.min(0.75, 2 * Math.sin(Math.PI * (225 + brapEnv * 190) * invSr));
+        this.pinkAirState += (whiteR - this.pinkAirState) * 0.20;
+        const puffHz = 175 + brapEnv * 155 + rpmNorm * 210;
+        const fBark = Math.min(0.45, 2 * Math.sin(Math.PI * puffHz * invSr));
         this.rotaryBarkLow += fBark * this.rotaryBarkBand;
-        this.rotaryBarkBand += fBark * (whiteR - this.rotaryBarkLow - 0.32 * this.rotaryBarkBand);
-        const brapBark = this.rotaryBarkBand * brapAmount * brapEnv * 0.28;
+        this.rotaryBarkBand += fBark * (this.pinkAirState * 1.45 - this.rotaryBarkLow - 0.56 * this.rotaryBarkBand);
+        const brapPuff = this.rotaryBarkBand * brapAmount * brapEnv * 0.16;
+
+        // Open rotary exhaust low-pass (640-1080 Hz articulate brap bite at idle -> 4,000+ Hz scream on rev)
+        const openRatio = Math.max(revBlend, Math.min(1, rpmNorm * 1.15 + this.throttleSmooth * 0.85));
+        const rotaryCutHz = Math.min(
+          4200,
+          640 +
+            upperBurst * 440 +
+            Math.pow(openRatio, 1.25) * 2850 +
+            posBoostNorm * 450 +
+            this.exhaustBarkSmooth * 380
+        );
+        const rotAlpha = Math.min(0.65, TWO_PI * rotaryCutHz * invSr);
+        this.rotaryExhLp1 += (shapedRotary - this.rotaryExhLp1) * rotAlpha;
+        this.rotaryExhLp2 += (this.rotaryExhLp1 - this.rotaryExhLp2) * rotAlpha;
+        const rotaryBody = this.rotaryExhLp2 * (0.64 - openRatio * 0.28) + shapedRotary * (0.36 + openRatio * 0.28);
+
+        // Signature hollow 202-320 Hz rotary tailpipe throat resonance
+        const pipeHz = 202 + rpmNorm * 115;
+        const fPipe = Math.min(0.38, 2 * Math.sin(Math.PI * pipeHz * invSr));
+        this.rotaryPipeLow += fPipe * this.rotaryPipeBand;
+        this.rotaryPipeBand += fPipe * (rotaryBody - this.rotaryPipeLow - 0.42 * this.rotaryPipeBand);
 
         const baseLevel =
-          (0.30 + rpmNorm * 0.33 + this.loadSmooth * 0.16 + posBoostNorm * 0.08) *
-          (1 - this.dfcoSmooth * 0.34);
-        combustSample = shapedRotary * baseLevel + brapBark;
-        turboLayer = this.synthPetrolTurboLayer(whiteR, invSr, TWO_PI, 12.5, 3);
+          (0.36 + rpmNorm * 0.30 + this.loadSmooth * 0.16 + posBoostNorm * 0.08) *
+          (1 - this.dfcoSmooth * 0.32);
+        combustSample = (rotaryBody + this.rotaryPipeBand * (0.42 - openRatio * 0.16)) * baseLevel + brapPuff;
+        turboLayer = this.synthPetrolTurboLayer(whiteR, invSr, TWO_PI, 12.5, turboStyle);
+      } else if (engineType === 10) {
+        // Toyota Corolla 1.3 XLi (2NZ-FE DOHC VVT-i): silky, warm, creamy 4-cyl hum matched to real 2NZ-FE audio (zero whoosh, zero harsh clipping)
+        sampleOrderTable(RPM_TABLE_2NZ_I4, scaledRpm, orders);
+        const o1 = orders[0] * (0.90 + this.loadSmooth * 0.20);
+        const o2 = orders[1];
+        const o3 = orders[2] * (0.75 + this.loadSmooth * 0.25);
+        const o4 = orders[3] * (0.92 + this.throttleSmooth * 0.22 + this.loadSmooth * 0.14);
+        const o5 = orders[4];
+        const o6 = orders[5] * (0.85 + this.throttleSmooth * 0.26);
+        const o8 = orders[6] * (0.75 + this.throttleSmooth * 0.28);
+
+        const raw2NZ =
+          o1 * Math.sin(p + 0.06) +
+          o2 * Math.sin(2 * p + 0.12) +
+          o3 * Math.sin(3 * p + 0.36) +
+          o4 * Math.sin(4 * p + 0.28) +
+          o5 * Math.sin(5 * p + 0.65) +
+          o6 * Math.sin(6 * p + 0.50) +
+          o8 * Math.sin(8 * p + 0.78);
+
+        const vvti = Math.max(0, Math.min(1, (scaledRpm - 3850) / 650));
+        // Gentle analog warmth saturation (kept low so zero square-wave arcade buzz)
+        const satDrive = 0.50 + this.loadSmooth * 0.28 + vvti * 0.14;
+        const shaped2NZ = Math.tanh(raw2NZ * satDrive) * 0.54;
+
+        // Warm 2-pole OEM Corolla acoustic muffler low-pass + subtle low exhaust body resonance (112-195 Hz)
+        const exhBodyCutHz = 320 + rpmNorm * 580 + this.throttleSmooth * 160;
+        const exhAlpha = Math.min(0.55, TWO_PI * exhBodyCutHz * invSr);
+        this.corollaExhLp1 += (shaped2NZ - this.corollaExhLp1) * exhAlpha;
+        this.corollaExhLp2 += (this.corollaExhLp1 - this.corollaExhLp2) * exhAlpha;
+        const mufflerBody = this.corollaExhLp2 * 0.76 + shaped2NZ * 0.24;
+
+        const exhResHz = 112 + rpmNorm * 82;
+        const fExhRes = Math.min(0.35, 2 * Math.sin(Math.PI * exhResHz * invSr));
+        this.corollaExhResLow += fExhRes * this.corollaExhResBand;
+        this.corollaExhResBand += fExhRes * (mufflerBody - this.corollaExhResLow - 0.68 * this.corollaExhResBand);
+
+        const baseLevel =
+          (0.32 + rpmNorm * 0.30 + this.loadSmooth * 0.17 + vvti * 0.05) *
+          (1 - this.dfcoSmooth * 0.44);
+        combustSample = (mufflerBody + this.corollaExhResBand * 0.16) * baseLevel;
+      } else if (engineType === 11) {
+        // Lexus LFA (1LR-GUE 4.8L 72° V10) — Yamaha acoustic titanium shriek!
+        // Dominant 5th & 10th crank orders + odd 2.5/7.5 V10 howling sidebands
+        const shriek = Math.max(0, Math.min(1, (scaledRpm - 3800) / 4800));
+        const loadAmt = this.loadSmooth;
+        const rawV10 =
+          (0.18 + 0.12 * loadAmt) * Math.sin(2.5 * p + 0.15) +
+          (0.95 + 0.35 * loadAmt) * Math.sin(5 * p) +
+          (0.58 + 0.42 * shriek) * Math.sin(10 * p + 0.4) +
+          (0.32 + 0.38 * shriek) * Math.sin(7.5 * p + 0.72) +
+          (0.24 + 0.34 * shriek) * Math.sin(15 * p + 1.05) +
+          (0.12 + 0.20 * shriek) * Math.sin(20 * p + 0.25) +
+          0.16 * Math.sin(2 * p + 0.3);
+        const satDrive = 0.72 + loadAmt * 0.55 + shriek * 0.65;
+        const shapedV10 = Math.tanh(rawV10 * satDrive) * 0.56;
+        // Equal-length titanium exhaust pipe harmonic shimmer
+        const tiCut = 620 + rpmNorm * 1480 + shriek * 1200;
+        const tiAlpha = Math.min(0.68, TWO_PI * tiCut * invSr);
+        this.corollaExhLp1 += (shapedV10 - this.corollaExhLp1) * tiAlpha;
+        const tiBody = shapedV10 * (0.62 + shriek * 0.32) + this.corollaExhLp1 * 0.38;
+        const baseLevel =
+          (0.32 + rpmNorm * 0.36 + loadAmt * 0.20 + shriek * 0.14) *
+          (1 - this.dfcoSmooth * 0.30);
+        combustSample = tiBody * baseLevel;
+      } else if (engineType === 12) {
+        // Ferrari 812 Superfast (F140GA 6.5L 65° V12) — silky, piercing Maranello crescendo!
+        // Dominant 6th, 12th & 18th orders with deep 3rd-order low-RPM purr
+        const howl = Math.max(0, Math.min(1, (scaledRpm - 3400) / 5100));
+        const loadAmt = this.loadSmooth;
+        const rawV12 =
+          (0.26 + 0.18 * (1 - howl)) * Math.sin(3 * p + 0.08) +
+          (0.98 + 0.30 * loadAmt) * Math.sin(6 * p) +
+          (0.62 + 0.45 * howl) * Math.sin(12 * p + 0.32) +
+          (0.36 + 0.42 * howl) * Math.sin(18 * p + 0.68) +
+          (0.22 + 0.30 * howl) * Math.sin(9 * p + 0.52) +
+          (0.14 + 0.22 * howl) * Math.sin(24 * p + 1.1) +
+          0.12 * Math.sin(1.5 * p + 0.2);
+        const satDrive = 0.68 + loadAmt * 0.52 + howl * 0.58;
+        const shapedV12 = Math.tanh(rawV12 * satDrive) * 0.58;
+        const v12Cut = 520 + rpmNorm * 1450 + howl * 1100;
+        const v12Alpha = Math.min(0.68, TWO_PI * v12Cut * invSr);
+        this.corollaExhLp1 += (shapedV12 - this.corollaExhLp1) * v12Alpha;
+        const v12Body = shapedV12 * (0.58 + howl * 0.34) + this.corollaExhLp1 * 0.42;
+        const baseLevel =
+          (0.34 + rpmNorm * 0.36 + loadAmt * 0.22 + howl * 0.14) *
+          (1 - this.dfcoSmooth * 0.32);
+        combustSample = v12Body * baseLevel;
       } else {
         // Inline-4 Premio Engine (1ZZ-FE / 1NZ-FE / 1AZ-FSE) — preserved exact
         sampleOrderTable(RPM_TABLE_I4, scaledRpm, orders);
@@ -816,8 +1034,63 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
         combustSample = shapedCombust * baseLevel;
       }
 
+      // Low-RPM high-gear lugging combustion chug pulse (audible shudder under bogged load)
+      if (this.roughnessSmooth > 0.12 && scaledRpm < 1850) {
+        const lugZone = Math.max(0, Math.min(1, (1850 - scaledRpm) / 1050)) * this.roughnessSmooth;
+        const lugPulse = 1 + lugZone * (0.28 * Math.sin(0.5 * p) + 0.18 * Math.sin(p + 0.6));
+        const lugThump =
+          (Math.sin(p) * 0.58 + Math.sin(2 * p + 0.3) * 0.36) *
+          lugZone *
+          (0.10 + this.loadSmooth * 0.13);
+        combustSample = combustSample * lugPulse + lugThump;
+      }
+
+      // Apply universal aftermarket Forced Induction (Bolt-on Turbo or Supercharger on ANY vehicle)
+      const modWhite = this.nextRand();
+      if (superchargerMode) {
+        turboLayer = this.synthSuperchargerLayer(modWhite, invSr, TWO_PI, rpmNorm);
+      } else if (turboEnabled && turboLayer === 0) {
+        turboLayer = this.synthPetrolTurboLayer(modWhite, invSr, TWO_PI, 16.0, turboStyle);
+      }
+
+      // Aftermarket Cone / Carbon CAI / ITB Induction Resonance (pink-filtered air prevents high-freq static)
+      if (this.intakeRoarSmooth > 0.015 && !dieselMode) {
+        this.modIntakeLp += (modWhite - this.modIntakeLp) * 0.18;
+        const modInHz = 420 + rpmNorm * 800 + this.throttleSmooth * 340;
+        const fModIn = Math.min(0.50, 2 * Math.sin(Math.PI * modInHz * invSr));
+        this.modIntakeLow += fModIn * this.modIntakeBand;
+        const hpModIn = this.modIntakeLp * 1.65 - this.modIntakeLow - 0.40 * this.modIntakeBand;
+        this.modIntakeBand += fModIn * hpModIn;
+        combustSample +=
+          this.modIntakeBand *
+          this.intakeRoarSmooth *
+          (1 - this.dfcoSmooth * 0.92) *
+          Math.pow(this.throttleSmooth, 0.72) *
+          (0.11 + rpmNorm * 0.20);
+      }
+
+      // Aftermarket Camshaft Stage 1/2 Low-RPM Idle Chop
+      if (this.camChopSmooth > 0.015) {
+        const camWindow = Math.max(0, Math.min(1, (2250 - scaledRpm) / 1400)) * this.camChopSmooth;
+        if (camWindow > 0.005) {
+          const chopHz = 6.4 + Math.max(0, (scaledRpm - 700) / 900) * 3.4;
+          this.camChopPhase = (this.camChopPhase + TWO_PI * chopHz * invSr) % TWO_PI;
+          const cp = this.camChopPhase / TWO_PI;
+          const chopPulse = Math.min(1, cp / 0.06) * Math.exp(-cp * 5.2);
+          combustSample *= 1 - camWindow * 0.42 + camWindow * 0.72 * chopPulse;
+        }
+      }
+
+      // Aftermarket Exhaust Bark / Raw Rasp Shaping
+      if (this.exhaustBarkSmooth > 0.015) {
+        combustSample =
+          Math.tanh(combustSample * (1.0 + this.exhaustBarkSmooth * 0.62)) *
+          (1.0 + this.exhaustBarkSmooth * 0.16);
+      }
+
       const sample =
-        (combustSample * this.cylJitter * engineLevel + turboLayer * turboLevel) *
+        (combustSample * this.cylJitter * this.misfireSmooth * engineLevel * exhaustVolGain +
+          turboLayer * turboLevel) *
         this.activeSmooth *
         this.limSmooth;
 

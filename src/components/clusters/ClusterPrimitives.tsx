@@ -17,6 +17,13 @@ export interface BrandClusterProps {
   isStagingSweep?: boolean;
   displayRpm?: number;
   displaySpeedKmh?: number;
+  needleMotion?: {
+    rpmPerSec: number;
+    speedKmhPerSec: number;
+    boostPsiPerSec: number;
+  };
+  bloomIntensity?: number;
+  motionBlurIntensity?: number;
   effectiveFuel: number;
   tempClamped: number;
   odoValueText: string;
@@ -172,6 +179,80 @@ export function renderArcNumbers(
   return nodes;
 }
 
+/**
+ * Renders genuine rotational shutter-style motion blur behind a fast-sweeping gauge needle
+ * using layered directional swept wedges + Gaussian smear inside SVG.
+ */
+export function renderNeedleMotionTrails(
+  cx: number,
+  cy: number,
+  angle: number,
+  innerR: number,
+  outerR: number,
+  velDegPerSec: number,
+  color: string,
+  baseHalf = 2.6,
+  tipHalf = 0.9,
+  filterId = 'needleMotionBlur'
+) {
+  const absVel = Math.abs(velDegPerSec);
+  if (absVel < 4.5) return null;
+
+  const intensity = Math.min(1.6, (absVel - 4.5) / 260);
+  const trailSpan = Math.min(54, 2.0 + (absVel - 4.5) * 0.095);
+  // Trail sits behind the direction of motion
+  const trailDir = velDegPerSec > 0 ? -1 : 1;
+  const startA = trailDir > 0 ? angle : angle - trailSpan;
+  const endA = trailDir > 0 ? angle + trailSpan : angle;
+  const midStartA = trailDir > 0 ? angle : angle - trailSpan * 0.56;
+  const midEndA = trailDir > 0 ? angle + trailSpan * 0.56 : angle;
+  const hotStartA = trailDir > 0 ? angle : angle - trailSpan * 0.24;
+  const hotEndA = trailDir > 0 ? angle + trailSpan * 0.24 : angle;
+
+  const safeInner = Math.max(4, innerR);
+  const ghostAngle1 = angle + trailDir * trailSpan * 0.22;
+  const ghostAngle2 = angle + trailDir * trailSpan * 0.46;
+  const ghostAngle3 = angle + trailDir * trailSpan * 0.72;
+
+  return (
+    <g filter={`url(#${filterId})`} pointerEvents="none">
+      <path
+        d={ringBandPath(cx, cy, safeInner, outerR, startA, endA)}
+        fill={color}
+        opacity={Math.min(0.42, 0.14 + intensity * 0.18).toFixed(3)}
+      />
+      <path
+        d={ringBandPath(cx, cy, safeInner, outerR, midStartA, midEndA)}
+        fill={color}
+        opacity={Math.min(0.56, 0.2 + intensity * 0.24).toFixed(3)}
+      />
+      <path
+        d={ringBandPath(cx, cy, safeInner, outerR, hotStartA, hotEndA)}
+        fill={color}
+        opacity={Math.min(0.7, 0.26 + intensity * 0.28).toFixed(3)}
+      />
+      <g transform={`rotate(${ghostAngle1.toFixed(2)} ${cx} ${cy})`} opacity={Math.min(0.65, 0.24 + intensity * 0.26).toFixed(3)}>
+        <polygon
+          points={`${cx + safeInner},${cy - baseHalf} ${cx + outerR},${cy - tipHalf} ${cx + outerR},${cy + tipHalf} ${cx + safeInner},${cy + baseHalf}`}
+          fill={color}
+        />
+      </g>
+      <g transform={`rotate(${ghostAngle2.toFixed(2)} ${cx} ${cy})`} opacity={Math.min(0.45, 0.15 + intensity * 0.19).toFixed(3)}>
+        <polygon
+          points={`${cx + safeInner},${cy - baseHalf * 0.92} ${cx + outerR},${cy - tipHalf} ${cx + outerR},${cy + tipHalf} ${cx + safeInner},${cy + baseHalf * 0.92}`}
+          fill={color}
+        />
+      </g>
+      <g transform={`rotate(${ghostAngle3.toFixed(2)} ${cx} ${cy})`} opacity={Math.min(0.28, 0.08 + intensity * 0.13).toFixed(3)}>
+        <polygon
+          points={`${cx + safeInner},${cy - baseHalf * 0.82} ${cx + outerR},${cy - tipHalf} ${cx + outerR},${cy + tipHalf} ${cx + safeInner},${cy + baseHalf * 0.82}`}
+          fill={color}
+        />
+      </g>
+    </g>
+  );
+}
+
 export function renderClusterNeedle(
   cx: number,
   cy: number,
@@ -183,18 +264,22 @@ export function renderClusterNeedle(
   tailLen = 18,
   glow = false,
   baseHalf = 2.6,
-  tipHalf = 0.9
+  tipHalf = 0.9,
+  velDegPerSec = 0
 ) {
   const capR = Math.max(7.5, Math.round(length * 0.12));
   return (
-    <g transform={`rotate(${angle} ${cx} ${cy})`}>
-      <polygon
-        points={`${cx - tailLen},${cy - baseHalf} ${cx + length},${cy - tipHalf} ${cx + length},${cy + tipHalf} ${cx - tailLen},${cy + baseHalf}`}
-        fill={color}
-        filter={glow ? 'url(#redNeedleGlow)' : undefined}
-      />
-      <circle cx={cx} cy={cy} r={capR} fill={capColor} stroke={capRim} strokeWidth="1.4" />
-      <circle cx={cx} cy={cy} r={Math.max(3, capR * 0.42)} fill="#090b10" />
+    <g>
+      {renderNeedleMotionTrails(cx, cy, angle, Math.max(6, capR * 0.6), length, velDegPerSec, color, baseHalf, tipHalf)}
+      <g transform={`rotate(${angle} ${cx} ${cy})`}>
+        <polygon
+          points={`${cx - tailLen},${cy - baseHalf} ${cx + length},${cy - tipHalf} ${cx + length},${cy + tipHalf} ${cx - tailLen},${cy + baseHalf}`}
+          fill={color}
+          filter={glow ? 'url(#redNeedleGlow)' : undefined}
+        />
+        <circle cx={cx} cy={cy} r={capR} fill={capColor} stroke={capRim} strokeWidth="1.4" />
+        <circle cx={cx} cy={cy} r={Math.max(3, capR * 0.42)} fill="#090b10" />
+      </g>
     </g>
   );
 }
@@ -214,6 +299,7 @@ const SEVEN_SEG_MAP: Record<string, number[]> = {
   R: [0, 0, 0, 0, 1, 0, 1],
   N: [0, 0, 1, 0, 1, 0, 1],
   D: [0, 1, 1, 1, 1, 0, 1],
+  S: [1, 0, 1, 1, 0, 1, 1],
   '-': [0, 0, 0, 0, 0, 0, 1],
 };
 
@@ -285,6 +371,20 @@ export const SevenSegDigits: React.FC<{
   );
 };
 
+/**
+ * Standard automotive C — Normal — H coolant temperature curve (0..1):
+ * - <= 40°C   : 0.00 (Rests on C / Cold mark)
+ * - 40..84°C  : 0.00 -> 0.47 (Smooth warm-up climb toward center Normal band)
+ * - 84..96°C  : 0.47 -> 0.53 (Stable centered Normal operating band; 89–90°C sits ~0.50 center)
+ * - 96..125°C : 0.53 -> 1.00 (Overheat climb into red H zone; >=125°C pegs at 1.00)
+ */
+export function computeCoolantNormCH(tempC: number): number {
+  if (tempC <= 40) return 0;
+  if (tempC <= 84) return ((tempC - 40) / 44) * 0.47;
+  if (tempC <= 96) return 0.47 + ((tempC - 84) / 12) * 0.06;
+  return Math.min(1, 0.53 + ((tempC - 96) / 29) * 0.47);
+}
+
 export function getClusterCommonFlags(props: BrandClusterProps) {
   const { state, spec, isPowered, bulbCheck } = props;
   const absWarnOn = isPowered && (bulbCheck || state.absActive);
@@ -307,7 +407,7 @@ export function getClusterCommonFlags(props: BrandClusterProps) {
       ? `${state.gearSelector}${state.actualGear}`
       : `${state.actualGear}`;
 
-  const tempFrac = Math.max(0, Math.min(1, (props.tempClamped + 20) / 138));
+  const tempFrac = computeCoolantNormCH(props.tempClamped);
 
   return {
     absWarnOn,

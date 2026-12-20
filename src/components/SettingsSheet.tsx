@@ -5,6 +5,8 @@ import {
   Car,
   Check,
   Copy,
+  Droplets,
+  Flame,
   Headphones,
   Laptop,
   Link2,
@@ -12,6 +14,7 @@ import {
   Sliders,
   Smartphone,
   Snowflake,
+  Sparkles,
   Thermometer,
   Upload,
   Volume2,
@@ -26,6 +29,7 @@ import {
   PersistedAppProfile,
 } from '../utils/settingsStorage';
 import { ENGINE_LIST, EngineCategory, getEngineSpec } from '../engine/engineCatalog';
+import { areGarageModsStock, computeVehicleStatsComparison } from '../engine/garageMods';
 import { getEngineSpecs, getGlowPlugCycleInfo, getRequiredCrankTime } from '../engine/premioPhysics';
 import {
   AudioMixerSettings,
@@ -34,7 +38,9 @@ import {
   BuzzerSettings,
   DEFAULT_AUDIO_MIXER_SETTINGS,
   DEFAULT_BUZZER_SETTINGS,
+  DEFAULT_MECHANICAL_CONDITION,
   ManualControlMode,
+  MechanicalConditionSettings,
   SimulatorSettings,
   SimulatorState,
   TransmissionOverride,
@@ -48,6 +54,7 @@ import {
 interface SettingsSheetProps {
   isOpen: boolean;
   onClose: () => void;
+  onOpenGarage?: () => void;
   settings: SimulatorSettings;
   state: SimulatorState;
   currentProfile: PersistedAppProfile;
@@ -64,9 +71,10 @@ interface SettingsSheetProps {
   onRestoreCustomDefault: () => void;
   onResetFactoryDefaults: () => void;
   onImportSetup: (rawInput: string) => { ok: boolean; error?: string };
+  initialTab?: SettingsTab;
 }
 
-type SettingsTab = 'ENGINE' | 'VOLUME' | 'CLIMATE' | 'OTHER';
+export type SettingsTab = 'ENGINE' | 'SERVICE' | 'VOLUME' | 'CLIMATE' | 'OTHER';
 
 const OUTPUT_PROFILES: {
   id: AudioOutputProfile;
@@ -147,6 +155,7 @@ const MIX_CHANNELS: {
 export const SettingsSheet: React.FC<SettingsSheetProps> = ({
   isOpen,
   onClose,
+  onOpenGarage,
   settings,
   state,
   currentProfile,
@@ -163,6 +172,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
   onRestoreCustomDefault,
   onResetFactoryDefaults,
   onImportSetup,
+  initialTab,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('ENGINE');
   const [selectedCategory, setSelectedCategory] = useState<'All' | EngineCategory>('All');
@@ -178,11 +188,14 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
   }, [copiedKind]);
 
   useEffect(() => {
+    if (isOpen && initialTab) {
+      setActiveTab(initialTab);
+    }
     if (!isOpen) {
       setImportFeedback(null);
       setFallbackShareText(null);
     }
-  }, [isOpen]);
+  }, [isOpen, initialTab]);
 
   if (!isOpen) return null;
 
@@ -202,12 +215,22 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
 
   const audioMix = settings.audioMix ?? DEFAULT_AUDIO_MIXER_SETTINGS;
   const audioProfile = settings.audioOutputProfile ?? 'BALANCED';
+  const service = settings.service ?? DEFAULT_MECHANICAL_CONDITION;
 
   const updateAudioMix = (key: keyof AudioMixerSettings, val: number) => {
     onUpdateSettings({
       audioMix: {
         ...audioMix,
         [key]: val,
+      },
+    });
+  };
+
+  const updateService = (patch: Partial<MechanicalConditionSettings>) => {
+    onUpdateSettings({
+      service: {
+        ...service,
+        ...patch,
       },
     });
   };
@@ -228,7 +251,17 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
   };
 
   const spec = getEngineSpec(settings.engineVariant);
-  const effectiveSpec = getEngineSpecs(settings.engineVariant, settings.transmissionOverride);
+  const effectiveSpec = getEngineSpecs(
+    settings.engineVariant,
+    settings.transmissionOverride,
+    settings.mods
+  );
+  const modStats = computeVehicleStatsComparison(
+    settings.engineVariant,
+    settings.transmissionOverride,
+    settings.mods
+  );
+  const isModdedBuild = !areGarageModsStock(settings.mods);
   const isManualEffective =
     effectiveSpec.transmissionType === '5MT' || effectiveSpec.transmissionType === '6MT';
   const isCvtEffective = effectiveSpec.transmissionType === 'CVT';
@@ -266,9 +299,10 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
 
   const tabs: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
     { id: 'ENGINE', label: 'Engine', icon: <Car className="w-3.5 h-3.5" /> },
+    { id: 'SERVICE', label: 'Service', icon: <Wrench className="w-3.5 h-3.5" /> },
     { id: 'VOLUME', label: 'Volume', icon: <Volume2 className="w-3.5 h-3.5" /> },
     { id: 'CLIMATE', label: 'Climate', icon: <Thermometer className="w-3.5 h-3.5" /> },
-    { id: 'OTHER', label: 'Other', icon: <Wrench className="w-3.5 h-3.5" /> },
+    { id: 'OTHER', label: 'Other', icon: <Sliders className="w-3.5 h-3.5" /> },
   ];
 
   return (
@@ -312,10 +346,17 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
               </button>
             </div>
 
-            {/* 4-Tab Bar */}
-            <div className="grid grid-cols-4 gap-1.5" role="tablist" aria-label="Settings sections">
+            {/* 5-Tab Bar */}
+            <div className="grid grid-cols-5 gap-1" role="tablist" aria-label="Settings sections">
               {tabs.map((tab) => {
                 const isSelected = activeTab === tab.id;
+                const hasServiceAlert =
+                  tab.id === 'SERVICE' &&
+                  (state.engineHealth !== 'HEALTHY' ||
+                    state.engineBoilActive ||
+                    state.oilPressureLow ||
+                    state.transOverheated ||
+                    state.misfireActive);
                 return (
                   <button
                     key={tab.id}
@@ -323,7 +364,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     role="tab"
                     aria-selected={isSelected}
                     {...instantPointerButton(() => setActiveTab(tab.id))}
-                    className={`touch-none min-h-[38px] px-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
+                    className={`touch-none min-h-[38px] px-1 rounded-xl text-[10.5px] sm:text-xs font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap relative ${
                       isSelected
                         ? 'bg-sky-500/20 border-sky-400/60 text-sky-100 shadow-sm'
                         : 'tex-abs-switch border-white/[0.08] text-slate-400 hover:text-slate-200'
@@ -331,6 +372,9 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   >
                     {tab.icon}
                     <span>{tab.label}</span>
+                    {hasServiceAlert && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" />
+                    )}
                   </button>
                 );
               })}
@@ -343,6 +387,38 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
           {/* ===================== TAB 1: ENGINE & DRIVETRAIN ===================== */}
           {activeTab === 'ENGINE' && (
             <>
+              {onOpenGarage && (
+                <div className="rounded-xl tex-dash-vinyl border border-amber-400/25 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                      <Wrench className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>Garage &amp; Performance Mods</span>
+                    </div>
+                    <div className="text-[11px] font-mono-tabular text-slate-300 mt-0.5 truncate">
+                      {modStats.tunedHp} HP · {modStats.tunedTorqueNm} Nm ·{' '}
+                      {modStats.tunedBoostPsi > 0
+                        ? `+${modStats.tunedBoostPsi.toFixed(1)} PSI`
+                        : 'NA'}{' '}
+                      · {modStats.tunedWeightKg} kg ·{' '}
+                      <span className={isModdedBuild ? 'text-amber-300' : 'text-slate-400'}>
+                        {isModdedBuild ? 'Custom Tuned' : 'Stock'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    {...scrollSafePointerButton(() => {
+                      onClose();
+                      onOpenGarage();
+                    })}
+                    className="touch-pan-y min-h-[38px] px-3.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/55 text-xs font-semibold text-amber-100 flex items-center justify-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    <Zap className="w-3.5 h-3.5 text-amber-300" />
+                    <span>Open Garage &amp; Mods</span>
+                  </button>
+                </div>
+              )}
+
               <div className="rounded-xl tex-dash-vinyl border border-white/[0.08] p-4">
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <span className="text-sm font-medium text-slate-200">
@@ -964,7 +1040,484 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
             </>
           )}
 
-          {/* ===================== TAB 4: OTHER (DEFAULTS, SYNC, SAFETY, MAINT & BUZZERS) ===================== */}
+          {/* ===================== TAB 2: SERVICE & MECHANICAL CONDITION ===================== */}
+          {activeTab === 'SERVICE' && (
+            <>
+              {/* Live Thermal & Fluid Telemetry */}
+              <div className="rounded-xl tex-dash-vinyl border border-white/[0.08] p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-slate-200 flex items-center gap-1.5">
+                    <Flame className="w-4 h-4 text-amber-400" />
+                    Live Mechanical &amp; Thermal Telemetry
+                  </span>
+                  <span
+                    className={`font-mono-tabular text-[11px] font-semibold ${
+                      state.engineHealth === 'SEIZED' || state.engineHealth === 'MONEY_SHIFTED'
+                        ? 'text-red-400'
+                        : state.engineHealth === 'OVERHEATED' || state.oilPressureLow
+                        ? 'text-amber-300'
+                        : 'text-emerald-300'
+                    }`}
+                  >
+                    {state.engineHealth === 'MONEY_SHIFTED'
+                      ? 'ROD DAMAGE'
+                      : state.engineHealth}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1.5 text-center">
+                  <div className="rounded-lg bg-black/35 border border-white/[0.07] px-2 py-2">
+                    <div className="text-[10px] text-slate-400">Coolant</div>
+                    <div
+                      className={`font-mono-tabular text-xs sm:text-sm font-bold ${
+                        state.coolantTempC >= 107
+                          ? 'text-red-400'
+                          : state.coolantTempC >= 101
+                          ? 'text-amber-300'
+                          : 'text-slate-100'
+                      }`}
+                    >
+                      {state.coolantTempC.toFixed(0)}°C
+                    </div>
+                    <div className="text-[9.5px] font-mono-tabular text-slate-400">
+                      {state.engineBoilActive ? 'BOILING' : `${Math.round(service.coolantLevel * 100)}% Lvl`}
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg bg-black/35 border border-white/[0.07] px-2 py-2">
+                    <div className="text-[10px] text-slate-400">Engine Oil</div>
+                    <div
+                      className={`font-mono-tabular text-xs sm:text-sm font-bold ${
+                        state.oilPressureLow || state.oilTempC >= 132
+                          ? 'text-red-400'
+                          : state.oilTempC >= 118
+                          ? 'text-amber-300'
+                          : 'text-slate-100'
+                      }`}
+                    >
+                      {state.oilTempC.toFixed(0)}°C
+                    </div>
+                    <div className="text-[9.5px] font-mono-tabular text-slate-400">
+                      {state.oilPressureLow ? 'LOW PRESS' : `${Math.round(service.oilCondition * 100)}% Life`}
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg bg-black/35 border border-white/[0.07] px-2 py-2">
+                    <div className="text-[10px] text-slate-400">Trans Fluid</div>
+                    <div
+                      className={`font-mono-tabular text-xs sm:text-sm font-bold ${
+                        state.transOverheated
+                          ? 'text-red-400'
+                          : state.transTempC >= 105
+                          ? 'text-amber-300'
+                          : 'text-slate-100'
+                      }`}
+                    >
+                      {state.transTempC.toFixed(0)}°C
+                    </div>
+                    <div className="text-[9.5px] font-mono-tabular text-slate-400">
+                      {state.transOverheated
+                        ? 'OVERHEAT'
+                        : `Slip ${Math.round(state.transSlipAmount * 100)}%`}
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg bg-black/35 border border-white/[0.07] px-2 py-2">
+                    <div className="text-[10px] text-slate-400">Combustion</div>
+                    <div
+                      className={`font-mono-tabular text-xs sm:text-sm font-bold ${
+                        state.misfireActive
+                          ? 'text-red-400'
+                          : state.idleInstability > 0.25
+                          ? 'text-amber-300'
+                          : 'text-emerald-300'
+                      }`}
+                    >
+                      {state.misfireActive
+                        ? 'MISFIRE'
+                        : state.idleInstability > 0.35
+                        ? 'ROUGH'
+                        : 'SMOOTH'}
+                    </div>
+                    <div className="text-[9.5px] font-mono-tabular text-slate-400">
+                      Pwr {Math.round(state.thermalPowerDerate * 100)}%
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Gradual Wear Toggle */}
+                <div className="flex items-center justify-between pt-2.5 border-t border-white/[0.06] gap-3">
+                  <div>
+                    <div className="text-xs sm:text-sm font-medium text-slate-200">
+                      Live Gradual Wear While Driving
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      Redline heat, hard launches &amp; dirty revs slowly degrade fluids &amp; plugs
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={service.gradualWearEnabled}
+                    {...scrollSafePointerButton(() =>
+                      updateService({ gradualWearEnabled: !service.gradualWearEnabled })
+                    )}
+                    className={`touch-pan-y min-h-[38px] px-3 rounded-lg text-xs font-semibold border transition-colors cursor-pointer shrink-0 ${
+                      service.gradualWearEnabled
+                        ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
+                        : 'tex-abs-switch border-white/10 text-slate-400'
+                    }`}
+                  >
+                    {service.gradualWearEnabled ? 'Active' : 'Manual Only'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick Condition Presets & Service Bay Actions */}
+              <div className="rounded-xl tex-dash-vinyl border border-white/[0.08] p-3.5 space-y-3">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Condition Presets &amp; Workshop Service
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    {...scrollSafePointerButton(() =>
+                      onUpdateSettings({
+                        service: {
+                          ...DEFAULT_MECHANICAL_CONDITION,
+                          gradualWearEnabled: service.gradualWearEnabled,
+                        },
+                      })
+                    )}
+                    className="touch-pan-y min-h-[38px] px-2 rounded-lg text-[11px] font-semibold tex-abs-switch border border-emerald-400/30 text-emerald-200 hover:text-white cursor-pointer"
+                  >
+                    Factory Mint
+                  </button>
+                  <button
+                    type="button"
+                    {...scrollSafePointerButton(() =>
+                      updateService({
+                        oilCondition: 0.18,
+                        oilLevel: 0.62,
+                        coolantLevel: 0.74,
+                        coolingSystemHealth: 0.68,
+                        airFilterHealth: 0.22,
+                        ignitionHealth: 0.30,
+                        idleValveHealth: 0.26,
+                        fuelSystemHealth: 0.54,
+                        transFluidCondition: 0.32,
+                        transFluidLevel: 0.72,
+                        transClutchHealth: 0.56,
+                        transSynchroHealth: 0.52,
+                      })
+                    )}
+                    className="touch-pan-y min-h-[38px] px-2 rounded-lg text-[11px] font-semibold tex-abs-switch border border-amber-400/30 text-amber-200 hover:text-white cursor-pointer"
+                  >
+                    Neglected Daily
+                  </button>
+                  <button
+                    type="button"
+                    {...scrollSafePointerButton(() =>
+                      updateService({
+                        oilCondition: 0.54,
+                        oilLevel: 0.76,
+                        coolantLevel: 0.28,
+                        coolingSystemHealth: 0.22,
+                        airFilterHealth: 0.80,
+                        ignitionHealth: 0.84,
+                        idleValveHealth: 0.82,
+                        fuelSystemHealth: 0.88,
+                        transFluidCondition: 0.62,
+                        transFluidLevel: 0.78,
+                        transClutchHealth: 0.80,
+                        transSynchroHealth: 0.84,
+                      })
+                    )}
+                    className="touch-pan-y min-h-[38px] px-2 rounded-lg text-[11px] font-semibold tex-abs-switch border border-orange-400/35 text-orange-200 hover:text-white cursor-pointer"
+                  >
+                    Overheat Fault
+                  </button>
+                  <button
+                    type="button"
+                    {...scrollSafePointerButton(() =>
+                      updateService({
+                        oilCondition: 0.08,
+                        oilLevel: 0.32,
+                        coolantLevel: 0.34,
+                        coolingSystemHealth: 0.30,
+                        airFilterHealth: 0.10,
+                        ignitionHealth: 0.14,
+                        idleValveHealth: 0.10,
+                        fuelSystemHealth: 0.20,
+                        transFluidCondition: 0.12,
+                        transFluidLevel: 0.34,
+                        transClutchHealth: 0.18,
+                        transSynchroHealth: 0.15,
+                      })
+                    )}
+                    className="touch-pan-y min-h-[38px] px-2 rounded-lg text-[11px] font-semibold tex-abs-switch border border-red-400/35 text-red-200 hover:text-white cursor-pointer"
+                  >
+                    Thrashed Beater
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    {...scrollSafePointerButton(() =>
+                      updateService({ oilCondition: 1.0, oilLevel: 1.0 })
+                    )}
+                    className="touch-pan-y min-h-[36px] px-2.5 rounded-lg text-[11px] font-medium tex-abs-switch border border-white/[0.08] text-slate-200 hover:text-white cursor-pointer"
+                  >
+                    Change Oil &amp; Filter
+                  </button>
+                  <button
+                    type="button"
+                    {...scrollSafePointerButton(() =>
+                      updateService({ coolantLevel: 1.0, coolingSystemHealth: 1.0 })
+                    )}
+                    className="touch-pan-y min-h-[36px] px-2.5 rounded-lg text-[11px] font-medium tex-abs-switch border border-white/[0.08] text-slate-200 hover:text-white cursor-pointer"
+                  >
+                    Flush &amp; Top Coolant
+                  </button>
+                  <button
+                    type="button"
+                    {...scrollSafePointerButton(() =>
+                      updateService({
+                        airFilterHealth: 1.0,
+                        ignitionHealth: 1.0,
+                        idleValveHealth: 1.0,
+                        fuelSystemHealth: 1.0,
+                      })
+                    )}
+                    className="touch-pan-y min-h-[36px] px-2.5 rounded-lg text-[11px] font-medium tex-abs-switch border border-white/[0.08] text-slate-200 hover:text-white cursor-pointer"
+                  >
+                    Air Filter, Plugs &amp; IACV
+                  </button>
+                  <button
+                    type="button"
+                    {...scrollSafePointerButton(() =>
+                      updateService({
+                        transFluidCondition: 1.0,
+                        transFluidLevel: 1.0,
+                        transClutchHealth: 1.0,
+                        transSynchroHealth: 1.0,
+                      })
+                    )}
+                    className="touch-pan-y min-h-[36px] px-2.5 rounded-lg text-[11px] font-medium tex-abs-switch border border-white/[0.08] text-slate-200 hover:text-white cursor-pointer"
+                  >
+                    Service Transmission
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  {...scrollSafePointerButton(() => {
+                    onUpdateSettings({
+                      service: {
+                        ...DEFAULT_MECHANICAL_CONDITION,
+                        gradualWearEnabled: service.gradualWearEnabled,
+                      },
+                    });
+                    onRebuildEngine();
+                  })}
+                  className={`touch-pan-y w-full min-h-[42px] px-3 rounded-xl text-xs font-semibold border transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+                    state.engineHealth !== 'HEALTHY'
+                      ? 'bg-red-500/25 border-red-400/60 text-red-100 hover:bg-red-500/35'
+                      : 'bg-sky-500/15 border-sky-400/40 text-sky-100 hover:bg-sky-500/25'
+                  }`}
+                >
+                  <Wrench className="w-3.5 h-3.5" />
+                  <span>
+                    {state.engineHealth === 'SEIZED'
+                      ? 'Full Engine Rebuild & Cool Down (Unseize)'
+                      : 'Full Engine, Cooling & Transmission Rebuild (100%)'}
+                  </span>
+                </button>
+              </div>
+
+              {/* Engine, Oil, Cooling & Induction Sliders */}
+              <div className="rounded-xl tex-dash-vinyl border border-white/[0.08] p-4 space-y-3">
+                <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+                  <Droplets className="w-4 h-4 text-amber-400" />
+                  <span>Engine, Cooling &amp; Induction Condition</span>
+                </div>
+
+                {(
+                  [
+                    {
+                      key: 'oilCondition',
+                      label: 'Engine Oil Life (Cleanliness)',
+                      hint: 'Old sludged oil runs hotter, drops pressure & triggers knock',
+                      accent: 'accent-amber-400',
+                    },
+                    {
+                      key: 'oilLevel',
+                      label: 'Engine Oil Level',
+                      hint: 'Low level starves bearings & drives rapid thermal spikes',
+                      accent: 'accent-amber-400',
+                    },
+                    {
+                      key: 'coolantLevel',
+                      label: 'Radiant Coolant Level',
+                      hint: 'Boils faster above 103°C & loses cabin heater core capacity',
+                      accent: 'accent-cyan-400',
+                    },
+                    {
+                      key: 'coolingSystemHealth',
+                      label: 'Cooling System (Radiator, Water Pump & Fan)',
+                      hint: 'Faulty pump/fan clogs flow & causes rapid overheating',
+                      accent: 'accent-red-400',
+                    },
+                    {
+                      key: 'airFilterHealth',
+                      label: 'Air Filter Cleanliness',
+                      hint: 'Dirty filter chokes high-RPM breathability, rich black soot & idle dip',
+                      accent: 'accent-slate-300',
+                    },
+                    {
+                      key: 'ignitionHealth',
+                      label: 'Spark Plugs, Coils / Glow Plugs',
+                      hint: 'Worn plugs cause hard cranking, misfires & exhaust backfire pops',
+                      accent: 'accent-sky-400',
+                    },
+                    {
+                      key: 'idleValveHealth',
+                      label: 'Idle Air Control Valve / Throttle Body',
+                      hint: 'Carbon buildup causes wild idle RPM hunting & stall drops',
+                      accent: 'accent-emerald-400',
+                    },
+                    {
+                      key: 'fuelSystemHealth',
+                      label: 'Fuel Pump & Injectors',
+                      hint: 'Weak fuel delivery causes stumble under load & lean cuts',
+                      accent: 'accent-indigo-400',
+                    },
+                  ] as const
+                ).map((item) => {
+                  const val = service[item.key];
+                  const pct = Math.round(val * 100);
+                  return (
+                    <div key={item.key} className="pt-2 border-t border-white/[0.05] first:pt-0 first:border-t-0">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-medium text-slate-200">{item.label}</span>
+                        <span
+                          className={`font-mono-tabular font-semibold ${
+                            pct <= 25
+                              ? 'text-red-400'
+                              : pct <= 55
+                              ? 'text-amber-300'
+                              : 'text-emerald-300'
+                          }`}
+                        >
+                          {pct}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.02}
+                        value={val}
+                        {...pointerRangeProps(0, 1, 0.02, (nextVal) =>
+                          updateService({ [item.key]: nextVal } as Partial<MechanicalConditionSettings>)
+                        )}
+                        onChange={(e) =>
+                          updateService({
+                            [item.key]: Number(e.target.value),
+                          } as Partial<MechanicalConditionSettings>)
+                        }
+                        className={`touch-none w-full h-1.5 rounded-lg appearance-none bg-slate-800 ${item.accent} cursor-pointer mt-1.5`}
+                      />
+                      <div className="text-[10.5px] text-slate-400 mt-0.5">{item.hint}</div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Transmission Fluids & Mechanical Health */}
+              <div className="rounded-xl tex-dash-vinyl border border-white/[0.08] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-slate-200 flex items-center gap-2">
+                    <Wrench className="w-4 h-4 text-sky-400" />
+                    Transmission Health &amp; Fluids
+                  </span>
+                  <span className="text-[11px] font-mono-tabular text-slate-400">
+                    {effectiveSpec.transmissionType}
+                  </span>
+                </div>
+
+                {(
+                  [
+                    {
+                      key: 'transFluidCondition',
+                      label: 'Transmission Fluid Life (ATF / MTF / CVTF)',
+                      hint: 'Burnt fluid increases temp, shift shock slam & converter slip',
+                      accent: 'accent-rose-400',
+                    },
+                    {
+                      key: 'transFluidLevel',
+                      label: 'Transmission Fluid Level',
+                      hint: 'Low fluid delays gear engagement & accelerates fluid overheat',
+                      accent: 'accent-rose-400',
+                    },
+                    {
+                      key: 'transClutchHealth',
+                      label: 'Clutch Packs, Bands & CVT Belt',
+                      hint: 'Glazed clutches slip under throttle with sudden RPM flare',
+                      accent: 'accent-sky-400',
+                    },
+                    {
+                      key: 'transSynchroHealth',
+                      label: 'Synchros & Gear Mesh (Manual / Dog Ring)',
+                      hint: 'Worn synchros crunch, grind & reject fast forced shifts',
+                      accent: 'accent-amber-400',
+                    },
+                  ] as const
+                ).map((item) => {
+                  const val = service[item.key];
+                  const pct = Math.round(val * 100);
+                  return (
+                    <div key={item.key} className="pt-2 border-t border-white/[0.05] first:pt-0 first:border-t-0">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-medium text-slate-200">{item.label}</span>
+                        <span
+                          className={`font-mono-tabular font-semibold ${
+                            pct <= 25
+                              ? 'text-red-400'
+                              : pct <= 55
+                              ? 'text-amber-300'
+                              : 'text-emerald-300'
+                          }`}
+                        >
+                          {pct}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.02}
+                        value={val}
+                        {...pointerRangeProps(0, 1, 0.02, (nextVal) =>
+                          updateService({ [item.key]: nextVal } as Partial<MechanicalConditionSettings>)
+                        )}
+                        onChange={(e) =>
+                          updateService({
+                            [item.key]: Number(e.target.value),
+                          } as Partial<MechanicalConditionSettings>)
+                        }
+                        className={`touch-none w-full h-1.5 rounded-lg appearance-none bg-slate-800 ${item.accent} cursor-pointer mt-1.5`}
+                      />
+                      <div className="text-[10.5px] text-slate-400 mt-0.5">{item.hint}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          {/* ===================== TAB 5: OTHER (DEFAULTS, SYNC, SAFETY, MAINT & BUZZERS) ===================== */}
           {activeTab === 'OTHER' && (
             <>
               {/* Default Setup & Cross-Phone Sync */}
@@ -1239,6 +1792,104 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     {settings.hapticsEnabled ? 'On' : 'Off'}
                   </button>
                 </div>
+              </div>
+
+              {/* Visual Effects: Bloom & Motion Blur */}
+              <div className="rounded-xl tex-dash-vinyl border border-white/[0.08] p-4 space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-slate-200 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-amber-400" />
+                    Visual Effects · Bloom &amp; Motion Blur
+                  </span>
+                  <button
+                    type="button"
+                    {...scrollSafePointerButton(() =>
+                      onUpdateSettings({ bloomIntensity: 1.25, motionBlurIntensity: 1.3 })
+                    )}
+                    className="touch-pan-y px-2.5 py-1 rounded-lg text-[11px] font-medium tex-abs-switch border border-white/[0.08] text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Default</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      { label: 'Off', bloom: 0, blur: 0 },
+                      { label: 'Subtle', bloom: 0.75, blur: 0.8 },
+                      { label: 'Cinematic', bloom: 1.25, blur: 1.3 },
+                      { label: 'Extreme 250%', bloom: 2.5, blur: 2.5 },
+                    ] as const
+                  ).map((preset) => {
+                    const active =
+                      Math.abs(settings.bloomIntensity - preset.bloom) < 0.03 &&
+                      Math.abs(settings.motionBlurIntensity - preset.blur) < 0.03;
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        {...scrollSafePointerButton(() =>
+                          onUpdateSettings({
+                            bloomIntensity: preset.bloom,
+                            motionBlurIntensity: preset.blur,
+                          })
+                        )}
+                        className={`touch-pan-y min-h-[34px] px-1.5 py-1 rounded-lg text-[10.5px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                          active
+                            ? 'bg-amber-500/25 border-amber-400/60 text-amber-100'
+                            : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <label className="block space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-300">Bloom / Glow Intensity (Cluster &amp; 3D Lights)</span>
+                    <span className="font-mono-tabular font-semibold text-amber-300">
+                      {Math.round(settings.bloomIntensity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={2.5}
+                    step={0.05}
+                    value={settings.bloomIntensity}
+                    {...pointerRangeProps(0, 2.5, 0.05, (val) =>
+                      onUpdateSettings({ bloomIntensity: val })
+                    )}
+                    onChange={(e) => onUpdateSettings({ bloomIntensity: Number(e.target.value) })}
+                    className="touch-none w-full accent-amber-400 cursor-pointer"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-300">Motion Blur Intensity (Needles &amp; Speed Streaks)</span>
+                    <span className="font-mono-tabular font-semibold text-sky-300">
+                      {Math.round(settings.motionBlurIntensity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={2.5}
+                    step={0.05}
+                    value={settings.motionBlurIntensity}
+                    {...pointerRangeProps(0, 2.5, 0.05, (val) =>
+                      onUpdateSettings({ motionBlurIntensity: val })
+                    )}
+                    onChange={(e) =>
+                      onUpdateSettings({ motionBlurIntensity: Number(e.target.value) })
+                    }
+                    className="touch-none w-full accent-sky-400 cursor-pointer"
+                  />
+                </label>
               </div>
 
               {/* Cluster Warning Buzzer Timing & Tone */}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CarFront,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -14,6 +15,7 @@ import {
   Gauge,
   KeyRound,
   Lightbulb,
+  Map as MapIcon,
   Moon,
   RotateCcw,
   ShieldCheck,
@@ -23,6 +25,7 @@ import {
   Sunset,
   ThermometerSnowflake,
   Timer,
+  Volume2,
   Wrench,
   X,
   Zap,
@@ -30,9 +33,13 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { getEngineSpec } from '../../engine/engineCatalog';
+import { areGarageModsStock, getTunedEngineSpec } from '../../engine/garageMods';
+import { getDrive3DMapList } from '../../engine/drive3dTrack';
+import { Drive3DMiniMap } from './Drive3DMiniMap';
 import {
   Drive3DCameraMode,
   Drive3DCameraSettings,
+  Drive3DMapId,
   Drive3DState,
   Drive3DSteerStyle,
   Drive3DTimeOfDay,
@@ -40,6 +47,7 @@ import {
 } from '../../types/drive3d';
 import {
   EngineVariant,
+  GarageMods,
   GearSelector,
   HeadlightMode,
   IgnitionState,
@@ -81,8 +89,11 @@ interface Drive3DViewProps {
   ambientTempC: number;
   removeSpeedLimiter: boolean;
   windowCrack: number;
+  mods?: GarageMods;
+  onOpenGarage?: () => void;
   cameraMode: Drive3DCameraMode;
   timeOfDay: Drive3DTimeOfDay;
+  mapId: Drive3DMapId;
   steerStyle: Drive3DSteerStyle;
   cameraSettings: Drive3DCameraSettings;
   steerInput: number;
@@ -93,6 +104,8 @@ interface Drive3DViewProps {
   onSteerActiveChange: (active: boolean) => void;
   onCameraModeChange: (mode: Drive3DCameraMode) => void;
   onTimeOfDayChange: (tod: Drive3DTimeOfDay) => void;
+  onMapChange: (mapId: Drive3DMapId) => void;
+  onTurnOffAllLights: () => void;
   onSteerStyleChange: (style: Drive3DSteerStyle) => void;
   onUpdateCameraSettings: (patch: Partial<Drive3DCameraSettings>) => void;
   onResetCameraSettings: () => void;
@@ -134,6 +147,14 @@ interface Drive3DViewProps {
   onToggleDiffLock: () => void;
   onToggleBrandMode: () => void;
   onToggleZeroToHundred: () => void;
+  bloomIntensity?: number;
+  motionBlurIntensity?: number;
+  flashActive?: boolean;
+  hornActive?: boolean;
+  onFlashStart?: () => void;
+  onFlashEnd?: () => void;
+  onHornStart?: () => void;
+  onHornEnd?: () => void;
   onUpdateSettings: (patch: Partial<SimulatorSettings>) => void;
 }
 
@@ -153,8 +174,11 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
   ambientTempC,
   removeSpeedLimiter,
   windowCrack,
+  mods,
+  onOpenGarage,
   cameraMode,
   timeOfDay,
+  mapId,
   steerStyle,
   cameraSettings,
   steerInput,
@@ -165,6 +189,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
   onSteerActiveChange,
   onCameraModeChange,
   onTimeOfDayChange,
+  onMapChange,
+  onTurnOffAllLights,
   onSteerStyleChange,
   onUpdateCameraSettings,
   onResetCameraSettings,
@@ -206,6 +232,14 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
   onToggleDiffLock,
   onToggleBrandMode,
   onToggleZeroToHundred,
+  bloomIntensity = 1.25,
+  motionBlurIntensity = 1.3,
+  flashActive = false,
+  hornActive = false,
+  onFlashStart,
+  onFlashEnd,
+  onHornStart,
+  onHornEnd,
   onUpdateSettings,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -214,7 +248,10 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
   const [contextLost, setContextLost] = useState(false);
   const [cleanHud, setCleanHud] = useState(false);
   const [camTuneOpen, setCamTuneOpen] = useState(false);
+  const [mapMenuOpen, setMapMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const mapList = getDrive3DMapList();
+  const activeMapMeta = mapList.find((m) => m.id === mapId) ?? mapList[0];
   const [hoodOpen, setHoodOpen] = useState(() => cameraMode === 'ENGINE_BAY');
   const topCrankRef = useRef<{
     pointerId: number;
@@ -264,6 +301,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
   const trafficEnabledRef = useRef(trafficEnabled);
   const cameraSettingsRef = useRef(cameraSettings);
   const hoodOpenRef = useRef(hoodOpen);
+  const bloomIntensityRef = useRef(bloomIntensity);
+  const motionBlurIntensityRef = useRef(motionBlurIntensity);
+  const flashActiveRef = useRef(flashActive);
   cameraModeRef.current = cameraMode;
   timeOfDayRef.current = timeOfDay;
   roadSurfaceRef.current = roadSurface;
@@ -272,6 +312,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
   trafficEnabledRef.current = trafficEnabled;
   cameraSettingsRef.current = cameraSettings;
   hoodOpenRef.current = hoodOpen;
+  bloomIntensityRef.current = bloomIntensity;
+  motionBlurIntensityRef.current = motionBlurIntensity;
+  flashActiveRef.current = flashActive;
 
   const updateCamSetting = useCallback(
     (patch: Partial<Drive3DCameraSettings>) => {
@@ -294,7 +337,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       engineVariant,
       roadSurfaceRef.current,
       timeOfDayRef.current,
-      (lost) => setContextLost(lost)
+      (lost) => setContextLost(lost),
+      mapId
     );
     sceneRef.current = scene;
 
@@ -310,7 +354,10 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       trafficVehiclesRef.current,
       trafficEnabledRef.current,
       cameraSettingsRef.current,
-      hoodOpenRef.current
+      hoodOpenRef.current,
+      bloomIntensityRef.current,
+      motionBlurIntensityRef.current,
+      flashActiveRef.current
     );
 
     registerRenderCallback((next3d, nextSim, dt) => {
@@ -325,7 +372,10 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
         trafficVehiclesRef.current,
         trafficEnabledRef.current,
         cameraSettingsRef.current,
-        hoodOpenRef.current
+        hoodOpenRef.current,
+        bloomIntensityRef.current,
+        motionBlurIntensityRef.current,
+        flashActiveRef.current
       );
     });
 
@@ -346,6 +396,15 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       sceneRef.current?.rebuildVehicle(engineVariant);
     }
   }, [engineVariant]);
+
+  // Rebuild 3D map/track/fuel-station cleanly when user switches maps
+  const prevMapIdRef = useRef(mapId);
+  useEffect(() => {
+    if (prevMapIdRef.current !== mapId) {
+      prevMapIdRef.current = mapId;
+      sceneRef.current?.rebuildWorld(mapId, roadSurfaceRef.current);
+    }
+  }, [mapId]);
 
   // Orbit drag state on WebGL canvas in ENGINE_BAY mode
   const orbitDragRef = useRef<{
@@ -384,26 +443,37 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
     wheelRotStateRef.current.accumRad = steerInput * MAX_WHEEL_ROT_RAD;
   }
 
-  // Smooth progressive steering when holding Left/Right arrow touch pads (stops cleanly where released when parked)
-  useEffect(() => {
-    let rafId = 0;
+  // On-demand smooth progressive steering when holding Left/Right arrow touch pads (sleeps when idle)
+  const steerTickerRafRef = useRef<number>(0);
+  const startSteerTicker = useCallback(() => {
+    if (steerTickerRafRef.current) return;
     let lastTs = performance.now();
     const tick = (now: number) => {
+      if (btnSteerDirRef.current === 0) {
+        steerTickerRafRef.current = 0;
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.004, (now - lastTs) / 1000));
       lastTs = now;
-      if (btnSteerDirRef.current !== 0) {
-        const next = Math.max(
-          -1,
-          Math.min(1, latestSteerInputRef.current + btnSteerDirRef.current * dt * 1.75)
-        );
-        latestSteerInputRef.current = next;
-        onSteerChange(next);
-      }
-      rafId = requestAnimationFrame(tick);
+      const next = Math.max(
+        -1,
+        Math.min(1, latestSteerInputRef.current + btnSteerDirRef.current * dt * 1.75)
+      );
+      latestSteerInputRef.current = next;
+      onSteerChange(next);
+      steerTickerRafRef.current = requestAnimationFrame(tick);
     };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    steerTickerRafRef.current = requestAnimationFrame(tick);
   }, [onSteerChange]);
+
+  useEffect(() => {
+    return () => {
+      if (steerTickerRafRef.current) {
+        cancelAnimationFrame(steerTickerRafRef.current);
+        steerTickerRafRef.current = 0;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     return () => onSteerActiveChange(false);
@@ -478,15 +548,17 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const rel = 1 - (clientY - rect.top) / rect.height;
-      onClutchChange(Math.max(0.25, Math.min(1, rel)));
+      onClutchChange(Math.max(0, Math.min(1, (rel - 0.04) / 0.92)));
     },
     [onClutchChange]
   );
 
   const spec = getEngineSpec(engineVariant);
+  const tunedSpec = getTunedEngineSpec(engineVariant, 'STOCK', mods);
+  const isModdedCar = !areGarageModsStock(mods);
   const isManual = simState.transmissionType === '5MT' || simState.transmissionType === '6MT';
   const showClutchPedal = isManual && manualControlMode === 'CLUTCH';
-  const redlineRpm = spec.redlineRpm;
+  const redlineRpm = tunedSpec.redlineRpm;
   const rpmPct = Math.min(100, (simState.rpm / (redlineRpm * 1.08)) * 100);
   const displaySpeed =
     speedUnit === 'MPH'
@@ -502,16 +574,24 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       ? `${simState.gearSelector}${simState.actualGear}`
       : simState.gearSelector;
 
-  // Dynamic active-only pedal vibration (strictly on Brake & Throttle pedals only)
+  // Dynamic active-only pedal vibration (Brake & Throttle pedals, plus manual lug/bounce shudder)
+  const manualLugAmp = (simState.manualLugLevel || 0) * 2.1;
+  const drivelineJerkAmp = Math.min(1.5, Math.abs(simState.drivelineOscRpm || 0) / 280);
   const pedalNow =
-    simState.brake > 0.05 || (simState.throttle > 0.03 && simState.isRunning) ? performance.now() : 0;
+    simState.brake > 0.05 ||
+    (simState.throttle > 0.03 && simState.isRunning) ||
+    manualLugAmp > 0.04 ||
+    drivelineJerkAmp > 0.05
+      ? performance.now()
+      : 0;
 
   const brakeSpeedFactor = Math.min(1.6, Math.pow(Math.max(0, simState.speedKmh) / 130, 0.85));
   const brakeAbsBoost = simState.absActive ? 1.6 : 1.0;
   const brakeShakeAmp =
-    simState.brake > 0.05
+    (simState.brake > 0.05
       ? simState.brake * (0.28 + brakeSpeedFactor * 2.85) * brakeAbsBoost
-      : 0;
+      : 0) +
+    (simState.actualGear >= 1 && simState.clutch < 0.7 ? manualLugAmp * 0.6 + drivelineJerkAmp * 0.45 : 0);
   const brakeFreq = simState.absActive ? 0.19 : 0.075 + Math.min(0.11, simState.speedKmh * 0.00055);
   const brakeShakeStyle: React.CSSProperties | undefined =
     brakeShakeAmp > 0.02
@@ -532,9 +612,13 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       : 0;
   const speedIntensity = Math.min(1.4, Math.pow(Math.max(0, simState.speedKmh) / 145, 0.88));
   const throttleShakeAmp =
-    accelIntensity > 0 ? accelIntensity * (0.55 + speedIntensity * 1.75) : 0;
+    (accelIntensity > 0 ? accelIntensity * (0.55 + speedIntensity * 1.75) : 0) +
+    manualLugAmp * (0.55 + simState.throttle * 0.65) +
+    drivelineJerkAmp * 0.72;
   const throttleFreq =
-    0.085 + Math.min(0.14, (simState.rpm / 8000) * 0.09 + (simState.speedKmh / 300) * 0.05);
+    manualLugAmp > 0.25
+      ? 0.068
+      : 0.085 + Math.min(0.14, (simState.rpm / 8000) * 0.09 + (simState.speedKmh / 300) * 0.05);
   const throttleShakeStyle: React.CSSProperties | undefined =
     throttleShakeAmp > 0.02
       ? {
@@ -544,8 +628,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       : undefined;
 
   const isPowered = simState.ignition === 'ON' || simState.ignition === 'START';
-  const frontPct = Math.round(drive3dState.frontLoadFrac * 100);
-  const rearPct = 100 - frontPct;
+
 
   const cycleTime = () => {
     const order: Drive3DTimeOfDay[] = ['DAY', 'DUSK', 'NIGHT'];
@@ -573,7 +656,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       : 'Fan Idle';
 
   return (
-    <div className="relative flex-1 w-full min-h-0 overflow-hidden bg-[#06090f] select-none flex flex-col">
+    <div className="relative flex-1 w-full min-h-0 overflow-hidden bg-[#06090f] select-none flex flex-col touch-none overscroll-none">
       {/* CLEAN SINGLE-ROW TOP HUD BAR (In-flow shrink-0 bar so it never hides behind header in APK WebView) */}
       <div
         className={`relative z-20 shrink-0 bg-[#06090f] border-b border-white/[0.08] flex items-center justify-between gap-1.5 flex-nowrap ${
@@ -625,10 +708,14 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               </div>
               <div className="flex items-center justify-between gap-2 text-[9px] text-slate-400">
                 <span>
-                  L{drive3dState.lapCount + 1} · {formatLapTime(drive3dState.currentLapTimeSec)}
+                  {mapId === 'DRAG_STRIP'
+                    ? `${Math.round(drive3dState.dragRunDistM ?? 0)}m`
+                    : `L${drive3dState.lapCount + 1} · ${formatLapTime(drive3dState.currentLapTimeSec)}`}
                 </span>
-                <span className="text-sky-300">
-                  {frontPct}/{rearPct} · {Math.abs(drive3dState.lateralG).toFixed(1)}G
+                <span className={drive3dState.inFuelStationZone ? 'text-emerald-300 font-bold' : 'text-amber-300'}>
+                  {drive3dState.inFuelStationZone
+                    ? 'AT FUEL BAY'
+                    : `⛽ ${Math.round(drive3dState.distToFuelStationM ?? 0)}m`}
                 </span>
               </div>
             </div>
@@ -810,7 +897,10 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
           <button
             type="button"
-            {...scrollSafePointerButton(() => setCamTuneOpen((o) => !o))}
+            {...scrollSafePointerButton(() => {
+              setMapMenuOpen(false);
+              setCamTuneOpen((o) => !o);
+            })}
             title="Adjust Camera FOV, Seat Distance, Height & Tilt"
             className={`touch-pan-x min-h-[28px] px-1.5 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
               camTuneOpen
@@ -866,6 +956,23 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
               <button
                 type="button"
+                {...scrollSafePointerButton(() => {
+                  setCamTuneOpen(false);
+                  setMapMenuOpen((o) => !o);
+                })}
+                title="Switch 3D Drive Map"
+                className={`touch-pan-x min-h-[28px] px-2 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
+                  mapMenuOpen
+                    ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-100'
+                    : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-emerald-200'
+                }`}
+              >
+                <MapIcon className="w-3 h-3" />
+                <span>{activeMapMeta.shortLabel}</span>
+              </button>
+
+              <button
+                type="button"
                 {...scrollSafePointerButton(onToggleTraffic)}
                 title="Toggle AI Circuit Traffic"
                 className={`touch-pan-x min-h-[28px] px-1.5 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
@@ -886,6 +993,22 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               >
                 <RotateCcw className="w-3 h-3 text-slate-300" />
               </button>
+
+              {onOpenGarage && (
+                <button
+                  type="button"
+                  {...scrollSafePointerButton(onOpenGarage)}
+                  title="Open Garage & Performance Modifications"
+                  className={`touch-pan-x min-h-[28px] px-2 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
+                    isModdedCar
+                      ? 'bg-amber-500/25 border-amber-400/60 text-amber-100'
+                      : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-amber-300'
+                  }`}
+                >
+                  <Wrench className="w-3 h-3" />
+                  <span>Garage</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -949,6 +1072,61 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
             cameraMode === 'ENGINE_BAY' ? 'cursor-grab active:cursor-grabbing touch-none' : ''
           }`}
         />
+
+        {/* High-speed peripheral radial motion streaks & shift/redline bloom halo (no backdrop-filter) */}
+        {cameraMode !== 'ENGINE_BAY' &&
+          ((motionBlurIntensity > 0.04 &&
+            (drive3dState.worldSpeedKmh > 55 || Math.abs(drive3dState.yawRate) > 0.35)) ||
+            (bloomIntensity > 0.04 &&
+              simState.isRunning &&
+              (simState.rpm >= redlineRpm * 0.91 || simState.shiftShock > 0.2))) && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden"
+            >
+              {motionBlurIntensity > 0.04 &&
+                (drive3dState.worldSpeedKmh > 55 || Math.abs(drive3dState.yawRate) > 0.35) && (
+                  <div
+                    className="absolute -inset-12 mix-blend-screen"
+                    style={{
+                      opacity: Math.min(
+                        0.68,
+                        (Math.max(0, (drive3dState.worldSpeedKmh - 55) / 185) +
+                          Math.min(0.35, Math.abs(drive3dState.yawRate) * 0.22)) *
+                          0.28 *
+                          motionBlurIntensity
+                      ),
+                      backgroundImage:
+                        'repeating-conic-gradient(from 0deg at 50% 45%, rgba(186,230,253,0.22) 0deg 1.1deg, transparent 1.1deg 7.5deg)',
+                      WebkitMaskImage:
+                        'radial-gradient(ellipse 52% 48% at 50% 45%, transparent 40%, rgba(0,0,0,0.92) 100%)',
+                      maskImage:
+                        'radial-gradient(ellipse 52% 48% at 50% 45%, transparent 40%, rgba(0,0,0,0.92) 100%)',
+                    }}
+                  />
+                )}
+              {bloomIntensity > 0.04 &&
+                simState.isRunning &&
+                (simState.rpm >= redlineRpm * 0.91 || simState.shiftShock > 0.2) && (
+                  <div
+                    className="absolute inset-0 mix-blend-screen"
+                    style={{
+                      opacity: Math.min(
+                        0.72,
+                        Math.max(
+                          simState.shiftShock * 0.42,
+                          simState.rpm >= redlineRpm * 0.91
+                            ? ((simState.rpm - redlineRpm * 0.91) / (redlineRpm * 0.1)) * 0.38
+                            : 0
+                        ) * Math.max(0.35, Math.min(1.85, bloomIntensity))
+                      ),
+                      backgroundImage:
+                        'radial-gradient(ellipse 75% 70% at 50% 50%, transparent 58%, rgba(251, 146, 60, 0.38) 88%, rgba(239, 68, 68, 0.55) 100%)',
+                    }}
+                  />
+                )}
+            </div>
+          )}
 
         {contextLost && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#06090f]/95 text-slate-200 p-6 text-center gap-3">
@@ -1024,16 +1202,172 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
         </div>
       )}
 
+      {/* COMPACT WIDE TOP-LEFT MINI-MAP + LIVE BRAKE TEMP BADGE (Opaque dark cards — zero backdrop-blur over WebGL) */}
+      {cameraMode !== 'ENGINE_BAY' && (
+        <div className="absolute top-2 left-[max(14px,env(safe-area-inset-left))] z-10 flex flex-col items-start gap-1">
+          <Drive3DMiniMap
+            mapId={mapId}
+            drive3dState={drive3dState}
+            trafficVehicles={trafficVehicles}
+            trafficEnabled={trafficEnabled}
+            compact={isPhoneLandscape}
+          />
+          {(() => {
+            const bTemp = Math.round(drive3dState.brakeTempC ?? ambientTempC);
+            const fadePct = Math.round((drive3dState.brakeFadeFactor ?? 0) * 100);
+            if (bTemp < 140 && fadePct <= 0) return null;
+            const severe = bTemp >= 520 || fadePct >= 28;
+            const warn = bTemp >= 360 || fadePct >= 6;
+            return (
+              <div
+                className={`pointer-events-none select-none rounded-md border px-1.5 py-0.5 font-mono-tabular text-[9px] font-bold leading-tight shadow-md ${
+                  severe
+                    ? 'bg-red-950 border-red-400 text-red-100'
+                    : warn
+                    ? 'bg-amber-950 border-amber-400/80 text-amber-200'
+                    : 'bg-[#090d14] border-white/15 text-slate-300'
+                }`}
+              >
+                BRK {bTemp}°C
+                {fadePct > 0 ? ` · FADE ${fadePct}%` : ''}
+                {severe ? ' · USE L/2' : ''}
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
       {/* ALWAYS-VISIBLE FLOATING CLOSE HOOD PILL WHEN HOOD IS OPEN OUTSIDE ENGINE BAY */}
       {hoodOpen && cameraMode !== 'ENGINE_BAY' && (
         <button
           type="button"
           {...instantPointerButton(() => setHoodOpen(false))}
-          className="touch-none pointer-events-auto absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-lg bg-amber-500/90 hover:bg-amber-400 border border-amber-200/70 px-2.5 py-1 text-[10.5px] font-bold text-slate-950 font-mono-tabular shadow-lg cursor-pointer"
+          className={`touch-none pointer-events-auto absolute z-10 flex items-center gap-1.5 rounded-lg bg-amber-500/90 hover:bg-amber-400 border border-amber-200/70 px-2.5 py-1 text-[10.5px] font-bold text-slate-950 font-mono-tabular shadow-lg cursor-pointer ${
+            mapId === 'DRAG_STRIP' ? 'top-[58px]' : 'top-2'
+          } ${isPhoneLandscape ? 'left-[132px]' : 'left-[160px]'}`}
         >
           <Wrench className="w-3 h-3" />
           <span>Close Hood</span>
         </button>
+      )}
+
+      {/* MAP SELECTOR POPOVER (Opaque dark panel — no backdrop-blur over WebGL) */}
+      {mapMenuOpen && (
+        <div
+          className={`pointer-events-auto absolute top-2 right-2 z-20 w-[280px] rounded-xl bg-[#090d14] border border-white/15 p-3 text-[11px] text-slate-200 font-mono-tabular shadow-xl ${
+            isPhoneLandscape ? 'max-h-[76vh] overflow-y-auto touch-pan-y' : ''
+          }`}
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-bold text-emerald-300 tracking-wide">SELECT 3D MAP</span>
+            <button
+              type="button"
+              {...instantPointerButton(() => setMapMenuOpen(false))}
+              aria-label="Close map menu"
+              className="touch-none p-1 rounded bg-white/[0.08] text-slate-300 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {mapList.map((m) => {
+              const selected = m.id === mapId;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  {...scrollSafePointerButton(() => {
+                    onMapChange(m.id);
+                    setMapMenuOpen(false);
+                  })}
+                  className={`touch-pan-y text-left rounded-lg border p-2 cursor-pointer transition-colors ${
+                    selected
+                      ? 'bg-emerald-500/20 border-emerald-400/60 text-white'
+                      : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/10 text-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[11.5px]">{m.label}</span>
+                    {selected && (
+                      <span className="text-[9px] font-bold text-emerald-300 uppercase">Active</span>
+                    )}
+                  </div>
+                  <p className="text-[9.5px] text-slate-400 leading-snug mt-0.5">{m.description}</p>
+                  <div className="flex flex-wrap items-center gap-2 mt-1 text-[9px] text-amber-300/90">
+                    <span>
+                      {m.hasMedianDivider
+                        ? '3+3 Lanes · Divider'
+                        : m.isDragStrip
+                        ? 'Straight Run'
+                        : '2-Lane Loop'}
+                    </span>
+                    <span>·</span>
+                    <span>Fuel Bay: {m.fuelStation.brandName}</span>
+                    {m.speedLimitLtvKmh > 0 && (
+                      <>
+                        <span>·</span>
+                        <span className="text-sky-300">
+                          LTV {m.speedLimitLtvKmh} / HTV {m.speedLimitHtvKmh}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* DRAG STRIP LIVE TIMING BADGE (Positioned beside wide mini-map so they never overlap) */}
+      {mapId === 'DRAG_STRIP' && cameraMode !== 'ENGINE_BAY' && (
+        <div
+          className={`pointer-events-auto absolute top-2 z-10 flex flex-col gap-1 rounded-xl bg-[#090d14] border border-amber-400/40 px-2.5 py-1.5 text-[10px] font-mono-tabular text-slate-200 shadow-lg ${
+            isPhoneLandscape ? 'left-[132px]' : 'left-[160px]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-bold text-amber-300">
+              DRAG STRIP · {drive3dState.dragStatus === 'RUNNING' ? 'LIVE' : drive3dState.dragStatus === 'FINISHED' ? 'DONE' : 'STAGED'}
+            </span>
+            <button
+              type="button"
+              {...instantPointerButton(onResetTrack)}
+              className="touch-none px-1.5 py-0.5 rounded bg-white/[0.08] hover:bg-white/[0.15] text-[9px] text-slate-200 cursor-pointer"
+            >
+              Stage
+            </button>
+          </div>
+          <div className="flex items-center gap-3 text-[10px]">
+            <span>
+              0–100:{' '}
+              <strong className="text-sky-300">
+                {drive3dState.dragZeroToHundredSec != null
+                  ? `${drive3dState.dragZeroToHundredSec.toFixed(2)}s`
+                  : '—'}
+              </strong>
+            </span>
+            <span>
+              1/4 MI:{' '}
+              <strong className="text-emerald-300">
+                {drive3dState.dragQuarterMileSec != null
+                  ? `${drive3dState.dragQuarterMileSec.toFixed(2)}s`
+                  : '—'}
+              </strong>
+              {drive3dState.dragQuarterTrapKmh != null && (
+                <span className="text-slate-400"> @ {Math.round(drive3dState.dragQuarterTrapKmh)}</span>
+              )}
+            </span>
+            <span>
+              1/2 MI:{' '}
+              <strong className="text-amber-200">
+                {drive3dState.dragHalfMileSec != null
+                  ? `${drive3dState.dragHalfMileSec.toFixed(2)}s`
+                  : '—'}
+              </strong>
+            </span>
+          </div>
+        </div>
       )}
 
       {/* LIVE CAMERA TUNING POPOVER */}
@@ -1171,6 +1505,63 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 />
               </label>
             )}
+
+            <div className="pt-2 mt-1 border-t border-white/10 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                  Visual FX
+                </span>
+                <button
+                  type="button"
+                  {...scrollSafePointerButton(() =>
+                    onUpdateSettings({ bloomIntensity: 1.25, motionBlurIntensity: 1.3 })
+                  )}
+                  className="touch-pan-y px-1.5 py-0.5 rounded bg-white/[0.08] hover:bg-white/[0.14] text-[9px] text-slate-300 cursor-pointer"
+                >
+                  FX Default
+                </button>
+              </div>
+
+              <label className="flex flex-col gap-0.5">
+                <div className="flex justify-between text-[10px] text-slate-300">
+                  <span>Bloom / Glow</span>
+                  <span className="text-amber-300">{Math.round(bloomIntensity * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={2.5}
+                  step={0.05}
+                  value={bloomIntensity}
+                  {...pointerRangeProps(0, 2.5, 0.05, (val) =>
+                    onUpdateSettings({ bloomIntensity: val })
+                  )}
+                  onChange={(e) => onUpdateSettings({ bloomIntensity: Number(e.target.value) })}
+                  className="touch-none w-full accent-amber-400 cursor-pointer"
+                />
+              </label>
+
+              <label className="flex flex-col gap-0.5">
+                <div className="flex justify-between text-[10px] text-slate-300">
+                  <span>Motion Blur</span>
+                  <span className="text-sky-300">{Math.round(motionBlurIntensity * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={2.5}
+                  step={0.05}
+                  value={motionBlurIntensity}
+                  {...pointerRangeProps(0, 2.5, 0.05, (val) =>
+                    onUpdateSettings({ motionBlurIntensity: val })
+                  )}
+                  onChange={(e) =>
+                    onUpdateSettings({ motionBlurIntensity: Number(e.target.value) })
+                  }
+                  className="touch-none w-full accent-sky-400 cursor-pointer"
+                />
+              </label>
+            </div>
           </div>
         </div>
       )}
@@ -1178,38 +1569,51 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       {/* SLEEK BOTTOM COCKPIT DOCK + COLLAPSIBLE MAIN-GAME CONTROL DRAWER */}
       {(() => {
         const pedalsBlock = (
-          <div className="flex items-end gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-end gap-2 sm:gap-2.5 shrink-0">
             {showClutchPedal && (
               <div
                 ref={clutchPadRef}
                 onPointerDown={(e) => {
                   e.preventDefault();
+                  e.stopPropagation();
                   activeClutchPointer.current = e.pointerId;
-                  e.currentTarget.setPointerCapture(e.pointerId);
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // Ignore
+                  }
                   updateClutchFromPointer(e.clientY);
                 }}
                 onPointerMove={(e) => {
                   if (activeClutchPointer.current !== e.pointerId) return;
+                  e.stopPropagation();
                   updateClutchFromPointer(e.clientY);
                 }}
                 onPointerUp={(e) => {
                   if (activeClutchPointer.current !== e.pointerId) return;
+                  e.stopPropagation();
                   activeClutchPointer.current = null;
-                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  try {
+                    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                      e.currentTarget.releasePointerCapture(e.pointerId);
+                    }
+                  } catch {
+                    // Ignore
                   }
                   onClutchChange(0);
                 }}
-                onPointerCancel={() => {
+                onPointerCancel={(e) => {
+                  if (activeClutchPointer.current !== e.pointerId) return;
                   activeClutchPointer.current = null;
                   onClutchChange(0);
                 }}
-                onLostPointerCapture={() => {
+                onLostPointerCapture={(e) => {
+                  if (activeClutchPointer.current !== e.pointerId) return;
                   activeClutchPointer.current = null;
                   onClutchChange(0);
                 }}
                 className={`touch-none relative rounded-md bg-gradient-to-b from-[#475569] via-[#1e293b] to-[#0f172a] border border-amber-400/50 overflow-hidden flex flex-col justify-between p-1 cursor-pointer shadow-inner ${
-                  isPhoneLandscape ? 'w-[34px] h-[64px]' : 'w-[42px] h-[72px] sm:w-[46px] sm:h-[82px]'
+                  isPhoneLandscape ? 'w-[36px] h-[68px]' : 'w-[44px] h-[76px] sm:w-[48px] sm:h-[84px]'
                 }`}
               >
                 <div
@@ -1232,32 +1636,45 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               ref={brakePadRef}
               onPointerDown={(e) => {
                 e.preventDefault();
+                e.stopPropagation();
                 activeBrakePointer.current = e.pointerId;
-                e.currentTarget.setPointerCapture(e.pointerId);
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // Ignore
+                }
                 updateBrakeFromPointer(e.clientY);
               }}
               onPointerMove={(e) => {
                 if (activeBrakePointer.current !== e.pointerId) return;
+                e.stopPropagation();
                 updateBrakeFromPointer(e.clientY);
               }}
               onPointerUp={(e) => {
                 if (activeBrakePointer.current !== e.pointerId) return;
+                e.stopPropagation();
                 activeBrakePointer.current = null;
-                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                  e.currentTarget.releasePointerCapture(e.pointerId);
+                try {
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
+                } catch {
+                  // Ignore
                 }
                 onBrakeChange(0);
               }}
-              onPointerCancel={() => {
+              onPointerCancel={(e) => {
+                if (activeBrakePointer.current !== e.pointerId) return;
                 activeBrakePointer.current = null;
                 onBrakeChange(0);
               }}
-              onLostPointerCapture={() => {
+              onLostPointerCapture={(e) => {
+                if (activeBrakePointer.current !== e.pointerId) return;
                 activeBrakePointer.current = null;
                 onBrakeChange(0);
               }}
               className={`touch-none relative cursor-pointer ${
-                isPhoneLandscape ? 'w-[44px] h-[60px]' : 'w-[52px] h-[68px] sm:w-[62px] sm:h-[76px]'
+                isPhoneLandscape ? 'w-[48px] h-[64px]' : 'w-[54px] h-[70px] sm:w-[64px] sm:h-[78px]'
               }`}
             >
               <div
@@ -1286,32 +1703,45 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               ref={throttlePadRef}
               onPointerDown={(e) => {
                 e.preventDefault();
+                e.stopPropagation();
                 activeThrottlePointer.current = e.pointerId;
-                e.currentTarget.setPointerCapture(e.pointerId);
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // Ignore
+                }
                 updateThrottleFromPointer(e.clientY);
               }}
               onPointerMove={(e) => {
                 if (activeThrottlePointer.current !== e.pointerId) return;
+                e.stopPropagation();
                 updateThrottleFromPointer(e.clientY);
               }}
               onPointerUp={(e) => {
                 if (activeThrottlePointer.current !== e.pointerId) return;
+                e.stopPropagation();
                 activeThrottlePointer.current = null;
-                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                  e.currentTarget.releasePointerCapture(e.pointerId);
+                try {
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
+                } catch {
+                  // Ignore
                 }
                 onThrottleChange(0);
               }}
-              onPointerCancel={() => {
+              onPointerCancel={(e) => {
+                if (activeThrottlePointer.current !== e.pointerId) return;
                 activeThrottlePointer.current = null;
                 onThrottleChange(0);
               }}
-              onLostPointerCapture={() => {
+              onLostPointerCapture={(e) => {
+                if (activeThrottlePointer.current !== e.pointerId) return;
                 activeThrottlePointer.current = null;
                 onThrottleChange(0);
               }}
               className={`touch-none relative cursor-pointer ${
-                isPhoneLandscape ? 'w-[38px] h-[76px]' : 'w-[46px] h-[88px] sm:w-[52px] sm:h-[106px]'
+                isPhoneLandscape ? 'w-[42px] h-[80px]' : 'w-[48px] h-[90px] sm:w-[54px] sm:h-[108px]'
               }`}
             >
               <div
@@ -1343,78 +1773,144 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
           <div
             className={`font-mono-tabular shrink-0 ${
               isPhoneLandscape
-                ? 'grid grid-cols-2 gap-0.5'
-                : 'flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-end gap-1 w-full sm:w-auto'
+                ? 'flex flex-row items-center justify-between gap-2 w-full'
+                : 'flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-end gap-1.5 w-full sm:w-auto'
             }`}
           >
-            {/* Turn Signals & Headlights */}
-            <div className={isPhoneLandscape ? 'contents' : 'flex items-center gap-0.5'}>
+            {/* Turn Signals, Headlights, Pads/Wheel + Icon-only Flash & Horn */}
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 {...instantPointerButton(() => onToggleTurn('LEFT'))}
                 aria-label="Left turn signal"
-                className={`touch-none ${
-                  isPhoneLandscape ? 'min-h-[24px]' : 'min-h-[26px] min-w-[26px]'
-                } px-1 rounded border flex items-center justify-center cursor-pointer ${
-                  simState.turnSignal === 'LEFT'
-                    ? 'bg-emerald-500/30 border-emerald-400/60 text-emerald-300'
-                    : 'bg-[#090d14] border-white/12 text-slate-300'
-                }`}
+                className="touch-none min-h-[30px] min-w-[30px] px-1.5 rounded-md border flex items-center justify-center cursor-pointer transition-colors"
+                style={{
+                  backgroundColor: simState.turnSignal === 'LEFT' ? 'rgba(16,185,129,0.28)' : '#090d14',
+                  borderColor: simState.turnSignal === 'LEFT' ? 'rgba(52,211,153,0.65)' : 'rgba(255,255,255,0.14)',
+                  color: simState.turnSignal === 'LEFT' ? '#6ee7b7' : '#cbd5e1',
+                }}
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
+                <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 {...instantPointerButton(() => onToggleTurn('RIGHT'))}
                 aria-label="Right turn signal"
-                className={`touch-none ${
-                  isPhoneLandscape ? 'min-h-[24px]' : 'min-h-[26px] min-w-[26px]'
-                } px-1 rounded border flex items-center justify-center cursor-pointer ${
-                  simState.turnSignal === 'RIGHT'
-                    ? 'bg-emerald-500/30 border-emerald-400/60 text-emerald-300'
-                    : 'bg-[#090d14] border-white/12 text-slate-300'
-                }`}
+                className="touch-none min-h-[30px] min-w-[30px] px-1.5 rounded-md border flex items-center justify-center cursor-pointer transition-colors"
+                style={{
+                  backgroundColor: simState.turnSignal === 'RIGHT' ? 'rgba(16,185,129,0.28)' : '#090d14',
+                  borderColor: simState.turnSignal === 'RIGHT' ? 'rgba(52,211,153,0.65)' : 'rgba(255,255,255,0.14)',
+                  color: simState.turnSignal === 'RIGHT' ? '#6ee7b7' : '#cbd5e1',
+                }}
               >
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 {...instantPointerButton(cycleHeadlights)}
-                title="Cycle Headlights (F)"
-                className={`touch-none ${
-                  isPhoneLandscape ? 'min-h-[24px] px-1' : 'min-h-[26px] px-1.5'
-                } rounded border text-[9px] font-bold flex items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap ${
+                title="Cycle Headlights"
+                className={`touch-none min-h-[30px] px-2 rounded-md border text-[9.5px] font-bold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
                   simState.headlightMode !== 'OFF'
                     ? 'bg-sky-500/25 border-sky-400/55 text-sky-200'
-                    : 'bg-[#090d14] border-white/12 text-slate-300'
+                    : 'bg-[#090d14] border-white/14 text-slate-300'
                 }`}
               >
-                <Lightbulb className="w-3 h-3" />
+                <Lightbulb className="w-3.5 h-3.5" />
                 <span>{simState.headlightMode}</span>
               </button>
               <button
                 type="button"
                 {...instantPointerButton(() => onSteerStyleChange(steerStyle === 'WHEEL' ? 'BUTTONS' : 'WHEEL'))}
                 title="Switch Steering Wheel / Arrow Pads"
-                className={`touch-none ${
-                  isPhoneLandscape ? 'min-h-[24px] px-1' : 'min-h-[26px] px-1.5'
-                } rounded bg-[#090d14] border border-white/12 text-[9px] font-semibold text-slate-300 cursor-pointer whitespace-nowrap`}
+                className="touch-none min-h-[30px] px-2 rounded-md bg-[#090d14] border border-white/14 text-[9.5px] font-semibold text-slate-200 cursor-pointer whitespace-nowrap"
               >
                 {steerStyle === 'WHEEL' ? 'Pads' : 'Wheel'}
               </button>
+              {onFlashStart && (
+                <button
+                  type="button"
+                  aria-label="Flash high beams (hold)"
+                  title="Hold to flash high beams (F)"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore
+                    }
+                    onFlashStart();
+                  }}
+                  onPointerUp={(e) => {
+                    e.stopPropagation();
+                    try {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      }
+                    } catch {
+                      // Ignore
+                    }
+                    onFlashEnd?.();
+                  }}
+                  onPointerCancel={() => onFlashEnd?.()}
+                  onLostPointerCapture={() => onFlashEnd?.()}
+                  className={`touch-none select-none min-h-[30px] min-w-[32px] px-1.5 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${
+                    flashActive
+                      ? 'bg-sky-400 border-white text-slate-950'
+                      : 'bg-[#090d14] hover:bg-[#111827] border-sky-400/55 text-sky-300'
+                  }`}
+                >
+                  <Zap className="w-4 h-4" />
+                </button>
+              )}
+              {onHornStart && (
+                <button
+                  type="button"
+                  aria-label="Horn (hold)"
+                  title="Hold for horn (H)"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore
+                    }
+                    onHornStart();
+                  }}
+                  onPointerUp={(e) => {
+                    e.stopPropagation();
+                    try {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      }
+                    } catch {
+                      // Ignore
+                    }
+                    onHornEnd?.();
+                  }}
+                  onPointerCancel={() => onHornEnd?.()}
+                  onLostPointerCapture={() => onHornEnd?.()}
+                  className={`touch-none select-none min-h-[30px] min-w-[32px] px-1.5 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${
+                    hornActive
+                      ? 'bg-amber-400 border-white text-slate-950'
+                      : 'bg-[#090d14] hover:bg-[#111827] border-amber-400/55 text-amber-300'
+                  }`}
+                >
+                  <Volume2 className="w-4 h-4" />
+                </button>
+              )}
             </div>
 
             {/* Paddle + / - + Handbrake (P) + Brake Hold */}
-            <div className={isPhoneLandscape ? 'contents' : 'flex items-center gap-1'}>
+            <div className="flex items-center gap-1.5">
               {simState.transmissionType !== 'CVT' && manualControlMode !== 'PADDLES' && (
                 <>
                   <button
                     type="button"
                     {...instantPointerButton(() => onPaddleShift(-1))}
                     title="Shift Down (-)"
-                    className={`touch-none ${
-                      isPhoneLandscape ? 'min-h-[24px] px-1.5' : 'min-h-[26px] min-w-[26px]'
-                    } rounded bg-[#090d14] border border-white/15 hover:border-amber-400/50 text-amber-300 text-xs font-bold cursor-pointer active:scale-95`}
+                    className="touch-none min-h-[30px] min-w-[32px] px-2 rounded-md bg-[#090d14] border border-white/15 hover:border-amber-400/50 text-amber-300 text-sm font-bold cursor-pointer active:scale-95"
                   >
                     −
                   </button>
@@ -1422,9 +1918,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                     type="button"
                     {...instantPointerButton(() => onPaddleShift(1))}
                     title="Shift Up (+)"
-                    className={`touch-none ${
-                      isPhoneLandscape ? 'min-h-[24px] px-1.5' : 'min-h-[26px] min-w-[26px]'
-                    } rounded bg-[#090d14] border border-white/15 hover:border-sky-400/50 text-sky-300 text-xs font-bold cursor-pointer active:scale-95`}
+                    className="touch-none min-h-[30px] min-w-[32px] px-2 rounded-md bg-[#090d14] border border-white/15 hover:border-sky-400/50 text-sky-300 text-sm font-bold cursor-pointer active:scale-95"
                   >
                     +
                   </button>
@@ -1434,12 +1928,10 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 type="button"
                 {...instantPointerButton(onToggleParkingBrake)}
                 title="Handbrake / Parking Brake (P)"
-                className={`touch-none ${
-                  isPhoneLandscape ? 'min-h-[24px] px-1' : 'min-h-[26px] px-1.5'
-                } rounded border text-[9px] font-bold cursor-pointer whitespace-nowrap ${
+                className={`touch-none min-h-[30px] px-2 rounded-md border text-[9.5px] font-bold cursor-pointer whitespace-nowrap ${
                   simState.parkingBrake
                     ? 'bg-red-500/35 border-red-400 text-red-100'
-                    : 'bg-[#090d14] border-white/12 text-slate-300'
+                    : 'bg-[#090d14] border-white/14 text-slate-300'
                 }`}
               >
                 (P)
@@ -1448,12 +1940,10 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 type="button"
                 {...instantPointerButton(onToggleBrakeHold)}
                 title="Brake Hold"
-                className={`touch-none ${
-                  isPhoneLandscape ? 'min-h-[24px] px-1' : 'min-h-[26px] px-1.5'
-                } rounded border text-[9px] font-bold cursor-pointer whitespace-nowrap ${
+                className={`touch-none min-h-[30px] px-2 rounded-md border text-[9.5px] font-bold cursor-pointer whitespace-nowrap ${
                   simState.brakeHold
                     ? 'bg-emerald-500/30 border-emerald-400 text-emerald-100'
-                    : 'bg-[#090d14] border-white/12 text-slate-300'
+                    : 'bg-[#090d14] border-white/14 text-slate-300'
                 }`}
               >
                 HOLD
@@ -1494,9 +1984,14 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 ref={wheelSteerRef}
                 onPointerDown={(e) => {
                   e.preventDefault();
+                  e.stopPropagation();
                   onSteerActiveChange(true);
                   activeWheelPointer.current = e.pointerId;
-                  e.currentTarget.setPointerCapture(e.pointerId);
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // Ignore
+                  }
                   wheelRotStateRef.current.accumRad = steerInput * MAX_WHEEL_ROT_RAD;
                   const rect = e.currentTarget.getBoundingClientRect();
                   const dx = e.clientX - (rect.left + rect.width * 0.5);
@@ -1510,23 +2005,31 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 }}
                 onPointerMove={(e) => {
                   if (activeWheelPointer.current !== e.pointerId) return;
+                  e.stopPropagation();
                   updateRotationalWheelFromPointer(e.clientX, e.clientY);
                 }}
                 onPointerUp={(e) => {
                   if (activeWheelPointer.current !== e.pointerId) return;
+                  e.stopPropagation();
                   activeWheelPointer.current = null;
                   wheelRotStateRef.current.hasAnchorAngle = false;
-                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  try {
+                    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                      e.currentTarget.releasePointerCapture(e.pointerId);
+                    }
+                  } catch {
+                    // Ignore
                   }
                   onSteerActiveChange(false);
                 }}
-                onPointerCancel={() => {
+                onPointerCancel={(e) => {
+                  if (activeWheelPointer.current !== e.pointerId) return;
                   activeWheelPointer.current = null;
                   wheelRotStateRef.current.hasAnchorAngle = false;
                   onSteerActiveChange(false);
                 }}
-                onLostPointerCapture={() => {
+                onLostPointerCapture={(e) => {
+                  if (activeWheelPointer.current !== e.pointerId) return;
                   activeWheelPointer.current = null;
                   wheelRotStateRef.current.hasAnchorAngle = false;
                   onSteerActiveChange(false);
@@ -1601,28 +2104,37 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                   type="button"
                   onPointerDown={(e) => {
                     e.preventDefault();
+                    e.stopPropagation();
                     leftBtnPointer.current = e.pointerId;
                     btnSteerDirRef.current = -1;
                     onSteerActiveChange(true);
-                    e.currentTarget.setPointerCapture(e.pointerId);
+                    startSteerTicker();
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore
+                    }
                   }}
                   onPointerUp={(e) => {
+                    if (leftBtnPointer.current !== e.pointerId) return;
+                    e.stopPropagation();
+                    leftBtnPointer.current = null;
+                    btnSteerDirRef.current = rightBtnPointer.current !== null ? 1 : 0;
+                    onSteerActiveChange(btnSteerDirRef.current !== 0);
+                  }}
+                  onPointerCancel={(e) => {
                     if (leftBtnPointer.current !== e.pointerId) return;
                     leftBtnPointer.current = null;
                     btnSteerDirRef.current = rightBtnPointer.current !== null ? 1 : 0;
                     onSteerActiveChange(btnSteerDirRef.current !== 0);
                   }}
-                  onPointerCancel={() => {
+                  onLostPointerCapture={(e) => {
+                    if (leftBtnPointer.current !== e.pointerId) return;
                     leftBtnPointer.current = null;
                     btnSteerDirRef.current = rightBtnPointer.current !== null ? 1 : 0;
                     onSteerActiveChange(btnSteerDirRef.current !== 0);
                   }}
-                  onLostPointerCapture={() => {
-                    leftBtnPointer.current = null;
-                    btnSteerDirRef.current = rightBtnPointer.current !== null ? 1 : 0;
-                    onSteerActiveChange(btnSteerDirRef.current !== 0);
-                  }}
-                  className={`touch-none w-[48px] h-[54px] sm:w-[58px] sm:h-[64px] rounded-xl border flex items-center justify-center cursor-pointer ${
+                  className={`touch-none w-[52px] h-[58px] sm:w-[60px] sm:h-[66px] rounded-xl border flex items-center justify-center cursor-pointer ${
                     steerInput < -0.1
                       ? 'bg-sky-500/35 border-sky-400 text-white'
                       : 'bg-[#090d14] border-white/15 text-slate-200'
@@ -1634,28 +2146,37 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                   type="button"
                   onPointerDown={(e) => {
                     e.preventDefault();
+                    e.stopPropagation();
                     rightBtnPointer.current = e.pointerId;
                     btnSteerDirRef.current = 1;
                     onSteerActiveChange(true);
-                    e.currentTarget.setPointerCapture(e.pointerId);
+                    startSteerTicker();
+                    try {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                    } catch {
+                      // Ignore
+                    }
                   }}
                   onPointerUp={(e) => {
+                    if (rightBtnPointer.current !== e.pointerId) return;
+                    e.stopPropagation();
+                    rightBtnPointer.current = null;
+                    btnSteerDirRef.current = leftBtnPointer.current !== null ? -1 : 0;
+                    onSteerActiveChange(btnSteerDirRef.current !== 0);
+                  }}
+                  onPointerCancel={(e) => {
                     if (rightBtnPointer.current !== e.pointerId) return;
                     rightBtnPointer.current = null;
                     btnSteerDirRef.current = leftBtnPointer.current !== null ? -1 : 0;
                     onSteerActiveChange(btnSteerDirRef.current !== 0);
                   }}
-                  onPointerCancel={() => {
+                  onLostPointerCapture={(e) => {
+                    if (rightBtnPointer.current !== e.pointerId) return;
                     rightBtnPointer.current = null;
                     btnSteerDirRef.current = leftBtnPointer.current !== null ? -1 : 0;
                     onSteerActiveChange(btnSteerDirRef.current !== 0);
                   }}
-                  onLostPointerCapture={() => {
-                    rightBtnPointer.current = null;
-                    btnSteerDirRef.current = leftBtnPointer.current !== null ? -1 : 0;
-                    onSteerActiveChange(btnSteerDirRef.current !== 0);
-                  }}
-                  className={`touch-none w-[48px] h-[54px] sm:w-[58px] sm:h-[64px] rounded-xl border flex items-center justify-center cursor-pointer ${
+                  className={`touch-none w-[52px] h-[58px] sm:w-[60px] sm:h-[66px] rounded-xl border flex items-center justify-center cursor-pointer ${
                     steerInput > 0.1
                       ? 'bg-sky-500/35 border-sky-400 text-white'
                       : 'bg-[#090d14] border-white/15 text-slate-200'
@@ -1681,6 +2202,113 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
         return (
           <div className="pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex flex-col">
+            {/* ROADSIDE FUEL STATION SAFETY INTERLOCK & SLOW FILL CARD */}
+            {drive3dState.inFuelStationZone && (() => {
+              const stopped = drive3dState.worldSpeedKmh < 2.0;
+              const engineOff = !simState.isRunning && simState.ignition === 'OFF';
+              const isIgnOnFuel = simState.ignition === 'ON' || simState.ignition === 'START';
+              const lowLitFuel =
+                simState.headlightMode === 'LOW' ||
+                (simState.headlightMode === 'AUTO' && isIgnOnFuel);
+              const parkLitFuel = simState.headlightMode === 'PARK' || lowLitFuel;
+              const lightsOff =
+                !parkLitFuel &&
+                !lowLitFuel &&
+                !(isIgnOnFuel && simState.highBeam) &&
+                !simState.fogLights;
+              const pct = Math.round(simState.fuelLevel * 100);
+              const isFull = simState.fuelLevel >= 0.999;
+              const allReady = stopped && engineOff && lightsOff;
+
+              return (
+                <div className="mx-auto mb-2 w-[calc(100%-16px)] max-w-[390px] rounded-xl bg-[#090d14] border border-emerald-400/55 px-3 py-2 text-[10.5px] font-mono-tabular text-slate-200 shadow-2xl">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <div className="flex items-center gap-1.5 font-bold text-emerald-300">
+                      <Fuel className="w-3.5 h-3.5" />
+                      <span>{activeMapMeta.fuelStation.brandName}</span>
+                    </div>
+                    <span className="font-bold text-white">{pct}%</span>
+                  </div>
+
+                  <div className="h-2 w-full rounded bg-slate-800 overflow-hidden mb-2">
+                    <div
+                      className={`h-full transition-[width] duration-150 ${
+                        isFull
+                          ? 'bg-emerald-400'
+                          : drive3dState.fuelingActive
+                          ? 'bg-amber-400'
+                          : 'bg-sky-500'
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9.5px] ${
+                        stopped
+                          ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                          : 'bg-amber-500/15 border-amber-400/45 text-amber-200'
+                      }`}
+                    >
+                      {stopped ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+                      Stopped
+                    </span>
+
+                    {engineOff ? (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9.5px] bg-emerald-500/20 border-emerald-400/50 text-emerald-200">
+                        <CheckCircle2 className="w-3 h-3" />
+                        Engine Off
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        {...instantPointerButton(() => onSetIgnition('OFF'))}
+                        className="touch-none inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9.5px] font-bold bg-red-500/25 hover:bg-red-500/35 border-red-400/60 text-red-100 cursor-pointer"
+                      >
+                        <AlertTriangle className="w-3 h-3" />
+                        Shut Off Engine
+                      </button>
+                    )}
+
+                    {lightsOff ? (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9.5px] bg-emerald-500/20 border-emerald-400/50 text-emerald-200">
+                        <CheckCircle2 className="w-3 h-3" />
+                        Lights Off
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        {...instantPointerButton(onTurnOffAllLights)}
+                        className="touch-none inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9.5px] font-bold bg-amber-500/25 hover:bg-amber-500/35 border-amber-400/60 text-amber-100 cursor-pointer"
+                      >
+                        <Lightbulb className="w-3 h-3" />
+                        Turn Off Lights
+                      </button>
+                    )}
+                  </div>
+
+                  <div
+                    className={`text-[9.5px] font-semibold ${
+                      isFull
+                        ? 'text-emerald-300'
+                        : drive3dState.fuelingActive
+                        ? 'text-amber-300'
+                        : allReady
+                        ? 'text-sky-300'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {isFull
+                      ? 'Tank full — safe to start engine and depart'
+                      : drive3dState.fuelingActive
+                      ? 'Refueling slowly... please wait'
+                      : 'Complete safety checks above to begin refueling'}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* COLLAPSIBLE FULL MAIN-GAME COCKPIT DRAWER (True Compact Scale + 100% of Main Controls) */}
             {drawerOpen && (
               <div
@@ -1700,7 +2328,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         <span>{spec.layoutBadge}</span>
                         <span>·</span>
                         <span className="text-slate-200">{Math.round(simState.rpm)} RPM</span>
-                        {spec.hasTurbo && (
+                        {tunedSpec.hasTurbo && (
                           <>
                             <span>·</span>
                             <span className="text-sky-300">
@@ -1737,6 +2365,20 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {onOpenGarage && (
+                      <button
+                        type="button"
+                        {...scrollSafePointerButton(onOpenGarage)}
+                        className={`touch-pan-y min-h-[30px] px-2 rounded-lg border text-[10.5px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                          isModdedCar
+                            ? 'bg-amber-500/25 border-amber-400/60 text-amber-100'
+                            : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-amber-300'
+                        }`}
+                      >
+                        <Wrench className="w-3 h-3" />
+                        <span>Garage</span>
+                      </button>
+                    )}
                     {(simState.batteryTooLow || simState.batteryVoltage < 11.4 || simState.jumpStartTimer > 0) && (
                       <button
                         type="button"
@@ -2122,7 +2764,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                               : 'bg-black/40 border-white/12 text-slate-300'
                           }`}
                         >
-                          {removeSpeedLimiter ? 'No Limiter' : `Lim ${spec.topSpeedKmh}`}
+                          {removeSpeedLimiter ? 'No Limiter' : `Lim ${tunedSpec.topSpeedKmh}`}
                         </button>
 
                         <button
@@ -2206,16 +2848,16 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               </div>
             )}
 
-            {/* SLEEK BOTTOM COCKPIT DECK (Phone Landscape adapts into slim low-profile racing HUD) */}
+            {/* SLEEK BOTTOM COCKPIT DECK (Safe-area inset away from OS edge back-swipe gestures!) */}
             <div
-              className={`relative bg-gradient-to-b from-[#1a202c] via-[#10141d] to-[#080b10] border-t-2 border-white/15 shadow-[0_-8px_28px_rgba(0,0,0,0.85)] ${
+              className={`relative touch-none overscroll-none bg-gradient-to-b from-[#1a202c] via-[#10141d] to-[#080b10] border-t-2 border-white/15 shadow-[0_-8px_28px_rgba(0,0,0,0.85)] ${
                 isPhoneLandscape
-                  ? 'rounded-t-[14px] px-1.5 pt-1 pb-1'
-                  : 'rounded-t-[20px] sm:rounded-t-[30px] px-2 pt-1.5 pb-1.5 sm:px-4 sm:pt-2 sm:pb-2'
+                  ? 'rounded-t-[14px] pt-1 pl-[max(26px,calc(env(safe-area-inset-left)+14px))] pr-[max(26px,calc(env(safe-area-inset-right)+14px))] pb-[max(12px,calc(env(safe-area-inset-bottom)+6px))]'
+                  : 'rounded-t-[20px] sm:rounded-t-[30px] pt-1.5 sm:pt-2 pl-[max(22px,calc(env(safe-area-inset-left)+10px))] pr-[max(22px,calc(env(safe-area-inset-right)+10px))] pb-[max(12px,calc(env(safe-area-inset-bottom)+6px))]'
               }`}
             >
               {/* Centered Drawer Handle Bar sitting cleanly on top rim of bottom dock */}
-              <div className={`flex justify-center ${isPhoneLandscape ? '-mt-3.5 mb-0.5' : '-mt-4 mb-1'}`}>
+              <div className={`flex justify-center ${isPhoneLandscape ? '-mt-3.5 mb-1' : '-mt-4 mb-1'}`}>
                 <button
                   type="button"
                   {...instantPointerButton(() => setDrawerOpen((o) => !o))}
@@ -2236,11 +2878,18 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 </button>
               </div>
 
+              {/* Phone Landscape Spacious Quick-Controls Row (Eliminates cramped 2-col misinputs!) */}
+              {isPhoneLandscape && (
+                <div className="mb-1.5 pb-1 border-b border-white/[0.08]">
+                  {quickDockControlsBlock}
+                </div>
+              )}
+
               <div
                 className={
                   isPhoneLandscape
-                    ? 'flex flex-nowrap items-end justify-between gap-1.5 w-full'
-                    : 'flex flex-wrap sm:flex-nowrap items-end justify-between gap-x-2 gap-y-1.5 lg:gap-3 max-w-[1320px] mx-auto'
+                    ? 'flex flex-nowrap items-end justify-between gap-2.5 w-full'
+                    : 'flex flex-wrap sm:flex-nowrap items-end justify-between gap-x-2.5 gap-y-1.5 lg:gap-3.5 max-w-[1320px] mx-auto'
                 }
               >
                 {/* Real Cockpit Simulator Gauges (Single mounted instance) */}
@@ -2258,6 +2907,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                     redlineRpm={redlineRpm}
                     speedUnit={speedUnit}
                     ambientTempC={ambientTempC}
+                    bloomIntensity={bloomIntensity}
+                    motionBlurIntensity={motionBlurIntensity}
                     onToggleOdoMode={onToggleOdoMode}
                     onResetTrip={onResetTrip}
                     onToggleSeatbelt={onToggleSeatbelt}
@@ -2267,31 +2918,33 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                   />
                 </div>
 
-                {/* Left: Ribbed Metallic Pedals */}
+                {/* Left: Authentic Steering Wheel / Arrow Pads */}
                 <div className={isPhoneLandscape ? 'order-1 shrink-0' : 'order-3 sm:order-1 shrink-0'}>
-                  {pedalsBlock}
+                  {steeringWheelBlock}
                 </div>
 
-                {/* Portrait quick bar sits cleanly between gauges and main Pedals | Shifter | Wheel row */}
+                {/* Portrait quick bar sits cleanly between gauges and main Steering | Shifter | Pedals row */}
                 {!isPhoneLandscape && (
                   <div className="order-2 w-full sm:hidden">
                     {quickDockControlsBlock}
                   </div>
                 )}
 
-                {/* Right: Real Gated / H-Gate Shifter + Quick Controls + Authentic Steering Wheel */}
+                {/* Right: Real Gated / H-Gate Shifter + Quick Controls (desktop/tablet) + Ribbed Metallic Pedals */}
                 <div
                   className={`order-3 flex items-end ${
                     isPhoneLandscape
-                      ? 'gap-1.5 shrink-0'
-                      : 'gap-1.5 sm:gap-2 shrink-0'
+                      ? 'gap-2.5 shrink-0'
+                      : 'gap-2 sm:gap-2.5 shrink-0'
                   }`}
                 >
                   {mainDockShifterBlock}
-                  <div className={isPhoneLandscape ? 'flex items-end' : 'hidden sm:flex items-end'}>
-                    {quickDockControlsBlock}
-                  </div>
-                  {steeringWheelBlock}
+                  {!isPhoneLandscape && (
+                    <div className="hidden sm:flex items-end">
+                      {quickDockControlsBlock}
+                    </div>
+                  )}
+                  {pedalsBlock}
                 </div>
               </div>
             </div>

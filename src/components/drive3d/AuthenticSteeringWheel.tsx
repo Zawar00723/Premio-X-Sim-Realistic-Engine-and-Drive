@@ -10,6 +10,7 @@ interface AuthenticSteeringWheelProps {
 
 type WheelArchetype =
   | 'PREMIO_WOOD'
+  | 'COROLLA_XLI'
   | 'SUPRA_RZ'
   | 'EK9_MOMO'
   | 'S2000_AP'
@@ -29,6 +30,8 @@ function getWheelArchetype(variant: EngineVariant): WheelArchetype {
     case '1AZ-FSE':
     case '1NZ-FE':
       return 'PREMIO_WOOD';
+    case '2NZ-FE':
+      return 'COROLLA_XLI';
     case '2JZ-GTE':
       return 'SUPRA_RZ';
     case 'B16B-VTEC':
@@ -51,6 +54,10 @@ function getWheelArchetype(variant: EngineVariant): WheelArchetype {
       return 'WRX_STI_MOMO';
     case '13B-ROTARY':
       return 'RX7_FD_NARDI';
+    case '1LR-V10':
+      return 'GTR_R35';
+    case 'F140-V12':
+      return 'AMG_W204';
   }
 }
 
@@ -72,7 +79,7 @@ export const AuthenticSteeringWheel: React.FC<AuthenticSteeringWheelProps> = ({
   const emblemSize =
     arch === 'F250_KING_RANCH'
       ? 26
-      : arch === 'PREMIO_WOOD' || arch === 'BMW_E46_M3' || arch === 'GOLF_GTI_TDI'
+      : arch === 'PREMIO_WOOD' || arch === 'COROLLA_XLI' || arch === 'BMW_E46_M3' || arch === 'GOLF_GTI_TDI'
       ? 27
       : arch === 'WRX_STI_MOMO' || arch === 'RX7_FD_NARDI'
       ? 24
@@ -299,6 +306,32 @@ export const AuthenticSteeringWheel: React.FC<AuthenticSteeringWheelProps> = ({
               strokeWidth="1.5"
             />
             <circle cx="60" cy="59" r="15" fill="#474a50" stroke="#717680" strokeWidth="1" />
+          </g>
+        )}
+
+        {arch === 'COROLLA_XLI' && (
+          <g>
+            {/* 2012 Corolla E140 3-Spoke Charcoal Wheel with Satin Silver Lower Trim */}
+            <path
+              d="M 16 51 Q 34 47 45 49 L 75 49 Q 86 47 104 51 L 101 66 Q 82 68 74 75 L 67 102 L 53 102 L 46 75 Q 38 68 19 66 Z"
+              fill="#272a30"
+              stroke="#14161a"
+              strokeWidth="1.4"
+            />
+            {/* Signature Corolla Silver Twin Lower Spoke Trim Accents */}
+            <path
+              d="M 52 75 L 55.5 101 L 58.2 101 L 57.5 78 Z M 68 75 L 64.5 101 L 61.8 101 L 62.5 78 Z"
+              fill={`url(#silver-${uid})`}
+              opacity="0.72"
+            />
+            {/* Trapezoidal Toyota Corolla Airbag Cover */}
+            <path
+              d="M 37 45 Q 60 38 83 45 Q 87 60 75 75 Q 60 83 45 75 Q 33 60 37 45 Z"
+              fill="#2e323a"
+              stroke="#191c22"
+              strokeWidth="1.5"
+            />
+            <circle cx="60" cy="59" r="14.5" fill="#23262d" stroke="#525866" strokeWidth="0.9" />
           </g>
         )}
 

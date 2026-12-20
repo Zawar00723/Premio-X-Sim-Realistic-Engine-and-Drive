@@ -1,11 +1,21 @@
 import React from 'react';
-import { BrandClusterProps, arcPath, polar } from './ClusterPrimitives';
+import { BrandClusterProps, arcPath, computeCoolantNormCH, polar, renderNeedleMotionTrails } from './ClusterPrimitives';
+import { CorollaXliCluster } from './CorollaXliCluster';
 import { EuroMuscleClusters } from './EuroMuscleClusters';
+import { ExoticClusters } from './ExoticClusters';
 import { JdmClusters } from './JdmClusters';
 
 export type { BrandClusterProps };
 
 export const BrandClusters: React.FC<BrandClusterProps> = (props) => {
+  if (props.variant === '2NZ-FE') {
+    return <CorollaXliCluster {...props} />;
+  }
+
+  if (props.variant === '1LR-V10' || props.variant === 'F140-V12') {
+    return <ExoticClusters {...props} />;
+  }
+
   if (
     props.variant === 'F20C-VTEC' ||
     props.variant === 'VR38-V6TT' ||
@@ -62,21 +72,21 @@ export const BrandClusters: React.FC<BrandClusterProps> = (props) => {
   // 1. 1998 HONDA CIVIC TYPE R (EK9) — AUTHENTIC CARBON-BEZEL 3-DIAL CLUSTER
   // ===========================================================================
   {
+    const nm = props.needleMotion ?? { rpmPerSec: 0, speedKmhPerSec: 0, boostPsiPerSec: 0 };
     // Left Tachometer (0..10 x1000 r/min): 136 deg -> 414 deg (278 deg sweep)
-    const ekRpmClamped = Math.max(0, Math.min(9800, displayRpm));
+    const ekRpmClamped = Math.max(0, displayRpm);
     const ekRpmAngle = 136 + (ekRpmClamped / 10000) * 278;
+    const ekRpmVelDeg = (nm.rpmPerSec / 10000) * 278;
 
     // Center Speedometer (0..180 km/h or 0..120 mph): 138 deg -> 381 deg (243 deg sweep)
     const ekMaxSpeed = isMph ? 120 : 180;
     const ekDispSpeed = isMph ? Math.max(0, displaySpeedKmh) * 0.621371 : Math.max(0, displaySpeedKmh);
-    const ekSpeedAngle = 138 + Math.min(360, (ekDispSpeed / ekMaxSpeed) * 243);
+    const ekSpeedAngle = 138 + (ekDispSpeed / ekMaxSpeed) * 243;
+    const ekSpeedVelDeg = ((nm.speedKmhPerSec * (isMph ? 0.621371 : 1)) / ekMaxSpeed) * 243;
 
     // Right Dual Pod: Fuel (left inward arc) & Coolant Temp (right inward arc)
     const ekFuelAngle = 52 - effectiveFuel * 104; // E=52 deg (bottom-right) -> F=-52 deg (top-right)
-    const ekTempAngle =
-      tempClamped <= 89
-        ? 132 + ((tempClamped + 20) / 109) * 48
-        : 180 + ((tempClamped - 89) / 29) * 48;
+    const ekTempAngle = 132 + computeCoolantNormCH(tempClamped) * 96;
 
     const vtecLit = isPowered && (bulbCheck || state.vtecEngaged);
     const shiftLit =
@@ -228,12 +238,23 @@ export const BrandClusters: React.FC<BrandClusterProps> = (props) => {
             <stop offset="65%" stopColor="#b91c1c" stopOpacity="0.1" />
             <stop offset="100%" stopColor="#7f1d1d" stopOpacity="0" />
           </radialGradient>
-          <filter id="ek9RedBacklight" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="1.35" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
+          <filter id="ek9RedBacklight" x="-85%" y="-85%" width="270%" height="270%">
+            {(props.bloomIntensity ?? 1.25) > 0.02 ? (
+              <>
+                <feGaussianBlur stdDeviation={(0.85 + (props.bloomIntensity ?? 1.25) * 1.1).toFixed(2)} in="SourceGraphic" result="b1" />
+                <feGaussianBlur stdDeviation={(2.1 + (props.bloomIntensity ?? 1.25) * 3.2).toFixed(2)} in="SourceGraphic" result="b2" />
+                <feMerge>
+                  {(props.bloomIntensity ?? 1.25) > 1.25 && <feMergeNode in="b2" />}
+                  <feMergeNode in="b2" />
+                  <feMergeNode in="b1" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </>
+            ) : (
+              <feMerge>
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            )}
           </filter>
           <clipPath id="ek9WedgeClip">
             <path d={ekRingSector(178, 180, 40, 74, redlineStartDeg + 3, redlineEndDeg - 2)} />
@@ -955,54 +976,59 @@ export const BrandClusters: React.FC<BrandClusterProps> = (props) => {
               length: number,
               halfBase: number,
               halfTip: number,
-              capRadius: number
+              capRadius: number,
+              velDegPerSec = 0
             ) => (
-              <g transform={`rotate(${angle} ${cx} ${cy})`}>
-                {/* Subtle shadow underneath blade */}
-                <path
-                  d={`M ${cx - 2} ${cy - halfBase + 1.2} L ${cx + length - halfTip} ${cy - halfTip + 1.2} A ${halfTip} ${halfTip} 0 0 1 ${cx + length - halfTip} ${cy + halfTip + 1.2} L ${cx - 2} ${cy + halfBase + 1.2} Z`}
-                  fill="rgba(0, 0, 0, 0.45)"
-                />
-                {/* Thick chunky Type R yellow bar pointer with rounded tip */}
-                <path
-                  d={`M ${cx - 2} ${cy - halfBase} L ${cx + length - halfTip} ${cy - halfTip} A ${halfTip} ${halfTip} 0 0 1 ${cx + length - halfTip} ${cy + halfTip} L ${cx - 2} ${cy + halfBase} Z`}
-                  fill={ekNeedleColor}
-                  stroke={ekNeedleStroke}
-                  strokeWidth="0.65"
-                />
-                {/* Bright yellow-gold center spine */}
-                <line
-                  x1={cx + capRadius * 0.6}
-                  y1={cy}
-                  x2={cx + length - halfTip - 1}
-                  y2={cy}
-                  stroke={ekNeedleSpine}
-                  strokeOpacity={ekDashLightsOn ? 0.8 : 0.65}
-                  strokeWidth={Math.max(1.1, halfTip * 0.7)}
-                  strokeLinecap="round"
-                />
-                {/* Smooth solid charcoal-grey hub cap matching photo */}
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={capRadius}
-                  fill="#373c46"
-                  stroke="#5b6270"
-                  strokeWidth="1.3"
-                />
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={capRadius * 0.62}
-                  fill="#262a31"
-                />
+              <g>
+                {renderNeedleMotionTrails(cx, cy, angle, capRadius * 0.65, length, velDegPerSec, ekNeedleColor, halfBase, halfTip)}
+                <g transform={`rotate(${angle} ${cx} ${cy})`}>
+                  {/* Subtle shadow underneath blade */}
+                  <path
+                    d={`M ${cx - 2} ${cy - halfBase + 1.2} L ${cx + length - halfTip} ${cy - halfTip + 1.2} A ${halfTip} ${halfTip} 0 0 1 ${cx + length - halfTip} ${cy + halfTip + 1.2} L ${cx - 2} ${cy + halfBase + 1.2} Z`}
+                    fill="rgba(0, 0, 0, 0.45)"
+                  />
+                  {/* Thick chunky Type R yellow bar pointer with rounded tip */}
+                  <path
+                    d={`M ${cx - 2} ${cy - halfBase} L ${cx + length - halfTip} ${cy - halfTip} A ${halfTip} ${halfTip} 0 0 1 ${cx + length - halfTip} ${cy + halfTip} L ${cx - 2} ${cy + halfBase} Z`}
+                    fill={ekNeedleColor}
+                    stroke={ekNeedleStroke}
+                    strokeWidth="0.65"
+                    filter={ekDashLightsOn ? 'url(#dashGlowAmber)' : undefined}
+                  />
+                  {/* Bright yellow-gold center spine */}
+                  <line
+                    x1={cx + capRadius * 0.6}
+                    y1={cy}
+                    x2={cx + length - halfTip - 1}
+                    y2={cy}
+                    stroke={ekNeedleSpine}
+                    strokeOpacity={ekDashLightsOn ? 0.85 : 0.65}
+                    strokeWidth={Math.max(1.1, halfTip * 0.7)}
+                    strokeLinecap="round"
+                  />
+                  {/* Smooth solid charcoal-grey hub cap matching photo */}
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={capRadius}
+                    fill="#373c46"
+                    stroke="#5b6270"
+                    strokeWidth="1.3"
+                  />
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={capRadius * 0.62}
+                    fill="#262a31"
+                  />
+                </g>
               </g>
             );
 
             return (
               <>
-                {renderEkNeedle(178, 180, ekRpmAngle, 91, 3.2, 2.4, 10.5)}
-                {renderEkNeedle(456, 166, ekSpeedAngle, 108, 3.4, 2.5, 11.5)}
+                {renderEkNeedle(178, 180, ekRpmAngle, 91, 3.2, 2.4, 10.5, ekRpmVelDeg)}
+                {renderEkNeedle(456, 166, ekSpeedAngle, 108, 3.4, 2.5, 11.5, ekSpeedVelDeg)}
                 {renderEkNeedle(686, 184, ekFuelAngle, 44, 2.3, 1.8, 7.5)}
                 {renderEkNeedle(802, 184, ekTempAngle, 44, 2.3, 1.8, 7.5)}
               </>

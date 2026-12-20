@@ -2,6 +2,7 @@ import {
   AppMode,
   Drive3DCameraMode,
   Drive3DCameraSettings,
+  Drive3DMapId,
   Drive3DPreferences,
   Drive3DSteerStyle,
   Drive3DTimeOfDay,
@@ -12,13 +13,17 @@ import {
   BuzzerSettings,
   DEFAULT_AUDIO_MIXER_SETTINGS,
   DEFAULT_BUZZER_SETTINGS,
+  DEFAULT_GARAGE_MODS,
+  DEFAULT_MECHANICAL_CONDITION,
   EngineVariant,
   ManualControlMode,
+  MechanicalConditionSettings,
   RoadSurface,
   SimulatorSettings,
   SpeedUnit,
   TransmissionOverride,
 } from '../types/simulator';
+import { sanitizeGarageMods } from '../engine/garageMods';
 
 export const ACTIVE_PROFILE_STORAGE_KEY = 'premio-app-profile-v1';
 export const CUSTOM_DEFAULT_STORAGE_KEY = 'premio-custom-default-v1';
@@ -33,6 +38,7 @@ const VALID_ENGINE_VARIANTS: ReadonlySet<EngineVariant> = new Set([
   '1ZZ-FE',
   '1ZZ-FE-4WD',
   '1NZ-FE',
+  '2NZ-FE',
   '1AZ-FSE',
   '2JZ-GTE',
   '2.0-TDI',
@@ -45,6 +51,8 @@ const VALID_ENGINE_VARIANTS: ReadonlySet<EngineVariant> = new Set([
   'S54-I6',
   'EJ257-BOXER',
   '13B-ROTARY',
+  '1LR-V10',
+  'F140-V12',
 ]);
 
 export const FACTORY_CAMERA_SETTINGS: Drive3DCameraSettings = {
@@ -70,6 +78,8 @@ export const FACTORY_SIMULATOR_SETTINGS: SimulatorSettings = {
   removeSpeedLimiter: false,
   speedUnit: 'KMH',
   roadSurface: 'DRY',
+  bloomIntensity: 1.25,
+  motionBlurIntensity: 1.3,
   buzzers: {
     volume: DEFAULT_BUZZER_SETTINGS.volume,
     keyReminder: { ...DEFAULT_BUZZER_SETTINGS.keyReminder },
@@ -78,6 +88,8 @@ export const FACTORY_SIMULATOR_SETTINGS: SimulatorSettings = {
     lightsOn: { ...DEFAULT_BUZZER_SETTINGS.lightsOn },
     moneyShift: { ...DEFAULT_BUZZER_SETTINGS.moneyShift },
   },
+  service: { ...DEFAULT_MECHANICAL_CONDITION },
+  mods: { ...DEFAULT_GARAGE_MODS },
 };
 
 export const FACTORY_DRIVE3D_PREFS: Drive3DPreferences = {
@@ -86,6 +98,7 @@ export const FACTORY_DRIVE3D_PREFS: Drive3DPreferences = {
   timeOfDay: 'DAY',
   trafficEnabled: true,
   steerStyle: 'WHEEL',
+  mapId: 'CIRCUIT',
   cameraSettings: { ...FACTORY_CAMERA_SETTINGS },
 };
 
@@ -193,6 +206,41 @@ export function sanitizeAudioMixerSettings(raw: unknown): AudioMixerSettings {
   };
 }
 
+export function sanitizeMechanicalCondition(raw: unknown): MechanicalConditionSettings {
+  const obj = asObj(raw);
+  const roundCond = (v: unknown, fb: number) => Math.round(clampNum(v, 0, 1, fb) * 1000) / 1000;
+  return {
+    gradualWearEnabled: boolVal(
+      obj.gradualWearEnabled,
+      DEFAULT_MECHANICAL_CONDITION.gradualWearEnabled
+    ),
+    oilCondition: roundCond(obj.oilCondition, DEFAULT_MECHANICAL_CONDITION.oilCondition),
+    oilLevel: roundCond(obj.oilLevel, DEFAULT_MECHANICAL_CONDITION.oilLevel),
+    coolantLevel: roundCond(obj.coolantLevel, DEFAULT_MECHANICAL_CONDITION.coolantLevel),
+    coolingSystemHealth: roundCond(
+      obj.coolingSystemHealth,
+      DEFAULT_MECHANICAL_CONDITION.coolingSystemHealth
+    ),
+    airFilterHealth: roundCond(obj.airFilterHealth, DEFAULT_MECHANICAL_CONDITION.airFilterHealth),
+    ignitionHealth: roundCond(obj.ignitionHealth, DEFAULT_MECHANICAL_CONDITION.ignitionHealth),
+    idleValveHealth: roundCond(obj.idleValveHealth, DEFAULT_MECHANICAL_CONDITION.idleValveHealth),
+    fuelSystemHealth: roundCond(obj.fuelSystemHealth, DEFAULT_MECHANICAL_CONDITION.fuelSystemHealth),
+    transFluidCondition: roundCond(
+      obj.transFluidCondition,
+      DEFAULT_MECHANICAL_CONDITION.transFluidCondition
+    ),
+    transFluidLevel: roundCond(obj.transFluidLevel, DEFAULT_MECHANICAL_CONDITION.transFluidLevel),
+    transClutchHealth: roundCond(
+      obj.transClutchHealth,
+      DEFAULT_MECHANICAL_CONDITION.transClutchHealth
+    ),
+    transSynchroHealth: roundCond(
+      obj.transSynchroHealth,
+      DEFAULT_MECHANICAL_CONDITION.transSynchroHealth
+    ),
+  };
+}
+
 export function sanitizeSimulatorSettings(raw: unknown): SimulatorSettings {
   const obj = asObj(raw);
   const prof = obj.audioOutputProfile;
@@ -245,7 +293,22 @@ export function sanitizeSimulatorSettings(raw: unknown): SimulatorSettings {
     removeSpeedLimiter: boolVal(obj.removeSpeedLimiter, FACTORY_SIMULATOR_SETTINGS.removeSpeedLimiter),
     speedUnit,
     roadSurface,
+    bloomIntensity:
+      Math.round(
+        clampNum(obj.bloomIntensity, 0, 2.5, FACTORY_SIMULATOR_SETTINGS.bloomIntensity) * 100
+      ) / 100,
+    motionBlurIntensity:
+      Math.round(
+        clampNum(
+          obj.motionBlurIntensity,
+          0,
+          2.5,
+          FACTORY_SIMULATOR_SETTINGS.motionBlurIntensity
+        ) * 100
+      ) / 100,
     buzzers: sanitizeBuzzerSettings(obj.buzzers),
+    service: sanitizeMechanicalCondition(obj.service),
+    mods: sanitizeGarageMods(obj.mods),
   };
 }
 
@@ -268,12 +331,19 @@ export function sanitizeDrive3DPrefs(raw: unknown): Drive3DPreferences {
   const steerStyle: Drive3DSteerStyle =
     ss === 'WHEEL' || ss === 'BUTTONS' ? ss : FACTORY_DRIVE3D_PREFS.steerStyle;
 
+  const mp = obj.mapId;
+  const mapId: Drive3DMapId =
+    mp === 'CIRCUIT' || mp === 'MOUNTAIN' || mp === 'HIGHWAY' || mp === 'DRAG_STRIP'
+      ? mp
+      : FACTORY_DRIVE3D_PREFS.mapId;
+
   return {
     appMode,
     cameraMode,
     timeOfDay,
     trafficEnabled: boolVal(obj.trafficEnabled, FACTORY_DRIVE3D_PREFS.trafficEnabled),
     steerStyle,
+    mapId,
     cameraSettings: sanitizeCameraSettings(obj.cameraSettings),
   };
 }

@@ -20,6 +20,13 @@ export function getBrandMeta(variant: EngineVariant): BrandMeta {
         stripeColor: '#94a3b8',
         accentColor: '#38bdf8',
       };
+    case '2NZ-FE':
+      return {
+        brandName: 'Toyota',
+        shortLabel: 'COROLLA',
+        stripeColor: '#f97316',
+        accentColor: '#fb923c',
+      };
     case '2JZ-GTE':
       return {
         brandName: 'Toyota',
@@ -97,6 +104,20 @@ export function getBrandMeta(variant: EngineVariant): BrandMeta {
         stripeColor: '#f97316',
         accentColor: '#fb923c',
       };
+    case '1LR-V10':
+      return {
+        brandName: 'Lexus',
+        shortLabel: 'LFA V10',
+        stripeColor: '#ef4444',
+        accentColor: '#e2e8f0',
+      };
+    case 'F140-V12':
+      return {
+        brandName: 'Ferrari',
+        shortLabel: '812 V12',
+        stripeColor: '#f5c400',
+        accentColor: '#dc2626',
+      };
   }
 }
 
@@ -121,6 +142,7 @@ export const BrandEmblem: React.FC<BrandEmblemProps> = ({
     case '1ZZ-FE-4WD':
     case '1AZ-FSE':
     case '1NZ-FE':
+    case '2NZ-FE':
     case '2JZ-GTE': {
       const isSupra = variant === '2JZ-GTE';
       return (
@@ -489,6 +511,62 @@ export const BrandEmblem: React.FC<BrandEmblemProps> = ({
             stroke="#fb923c"
             strokeWidth="1.4"
           />
+        </svg>
+      );
+
+    // LEXUS LFA: Brushed-Titanium Stylized L Oval
+    case '1LR-V10':
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 40 40"
+          className={className}
+          aria-label="Lexus LFA emblem"
+        >
+          <circle cx="20" cy="20" r="18" fill="#0f172a" stroke="#e2e8f0" strokeWidth="1.8" />
+          <ellipse cx="20" cy="20" rx="14" ry="9.5" fill="none" stroke="#cbd5e1" strokeWidth="2.1" />
+          <path
+            d="M20 11.5 L13.5 24.5 Q13 26 15 26 L29 26"
+            fill="none"
+            stroke="#f8fafc"
+            strokeWidth="2.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    // FERRARI 812 SUPERFAST: Giallo Modena Scuderia Shield
+    case 'F140-V12':
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 40 40"
+          className={className}
+          aria-label="Ferrari 812 emblem"
+        >
+          <path
+            d="M8 7 L32 7 L32 21 C32 30 25 34.5 20 36.5 C15 34.5 8 30 8 21 Z"
+            fill="#f5c400"
+            stroke="#111827"
+            strokeWidth="1.8"
+          />
+          <rect x="9.2" y="8.2" width="7.2" height="3.2" fill="#16a34a" />
+          <rect x="16.4" y="8.2" width="7.2" height="3.2" fill="#f8fafc" />
+          <rect x="23.6" y="8.2" width="7.2" height="3.2" fill="#dc2626" />
+          <text
+            x="20"
+            y="26.5"
+            textAnchor="middle"
+            fill="#09090b"
+            fontSize="11.5"
+            fontWeight="900"
+            fontStyle="italic"
+          >
+            V12
+          </text>
         </svg>
       );
   }

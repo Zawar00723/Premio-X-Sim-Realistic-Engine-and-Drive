@@ -185,7 +185,7 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const rel = 1 - (clientY - rect.top) / rect.height;
-    const clamped = Math.max(0.25, Math.min(1, rel));
+    const clamped = Math.max(0, Math.min(1, (rel - 0.04) / 0.92));
     onClutchChange(clamped);
   };
 
@@ -225,16 +225,25 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
     onClutchChange(next ? 1 : 0);
   };
 
-  // Dynamic pedal-only vibration when brake or throttle is actively pressed
-  const pedalNow = state.brake > 0.05 || (state.throttle > 0.03 && state.isRunning) ? performance.now() : 0;
+  // Dynamic pedal-only vibration when brake, throttle, clutch bite, or manual lug/jerk is active
+  const manualLugAmp = (state.manualLugLevel || 0) * 2.15;
+  const drivelineJerkAmp = Math.min(1.5, Math.abs(state.drivelineOscRpm || 0) / 280);
+  const pedalNow =
+    state.brake > 0.05 ||
+    (state.throttle > 0.03 && state.isRunning) ||
+    manualLugAmp > 0.04 ||
+    drivelineJerkAmp > 0.05
+      ? performance.now()
+      : 0;
 
-  // Brake pedal shake: scales with brake amount applied & current vehicle speed (+ ABS pulse)
+  // Brake pedal shake: scales with brake amount applied & current vehicle speed (+ ABS pulse + lugging shudder)
   const brakeSpeedFactor = Math.min(1.6, Math.pow(Math.max(0, state.speedKmh) / 130, 0.85));
   const brakeAbsBoost = state.absActive ? 1.6 : 1.0;
   const brakeShakeAmp =
-    state.brake > 0.05
+    (state.brake > 0.05
       ? state.brake * (0.28 + brakeSpeedFactor * 2.85) * brakeAbsBoost
-      : 0;
+      : 0) +
+    (state.actualGear >= 1 && state.clutch < 0.7 ? manualLugAmp * 0.65 + drivelineJerkAmp * 0.45 : 0);
   const brakeFreq = state.absActive ? 0.19 : 0.075 + Math.min(0.11, state.speedKmh * 0.00055);
   const brakeShakeStyle: React.CSSProperties | undefined =
     brakeShakeAmp > 0.02
@@ -244,7 +253,7 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
         }
       : undefined;
 
-  // Throttle pedal shake: scales with acceleration intensity (throttle, RPM load, boost, wheelspin) & speed intensity
+  // Throttle pedal shake: scales with acceleration intensity, manual lugging shudder, and 1st-gear driveline bounce
   const rpmLoadFactor = state.isRunning ? Math.min(1.25, Math.max(0.15, state.rpm / 5400)) : 0;
   const accelIntensity =
     state.throttle > 0.03 && state.isRunning
@@ -256,13 +265,33 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
       : 0;
   const speedIntensity = Math.min(1.4, Math.pow(Math.max(0, state.speedKmh) / 145, 0.88));
   const throttleShakeAmp =
-    accelIntensity > 0 ? accelIntensity * (0.55 + speedIntensity * 1.75) : 0;
+    (accelIntensity > 0 ? accelIntensity * (0.55 + speedIntensity * 1.75) : 0) +
+    manualLugAmp * (0.55 + state.throttle * 0.65) +
+    drivelineJerkAmp * 0.72;
   const throttleFreq =
-    0.085 + Math.min(0.14, (state.rpm / 8000) * 0.09 + (state.speedKmh / 300) * 0.05);
+    manualLugAmp > 0.25
+      ? 0.068
+      : 0.085 + Math.min(0.14, (state.rpm / 8000) * 0.09 + (state.speedKmh / 300) * 0.05);
   const throttleShakeStyle: React.CSSProperties | undefined =
     throttleShakeAmp > 0.02
       ? {
           transform: `translate3d(${(Math.sin(pedalNow * throttleFreq) * throttleShakeAmp * 0.8).toFixed(2)}px, ${(Math.cos(pedalNow * (throttleFreq * 1.31)) * throttleShakeAmp).toFixed(2)}px, 0) rotate(${(Math.sin(pedalNow * (throttleFreq * 0.77)) * throttleShakeAmp * 0.28).toFixed(2)}deg)`,
+          willChange: 'transform',
+        }
+      : undefined;
+
+  const clutchBiteFrac =
+    isManual && state.isRunning && state.actualGear !== 0 && state.clutch > 0.05 && state.clutch < 0.72
+      ? 1 - Math.abs(state.clutch - 0.38) / 0.34
+      : 0;
+  const clutchShakeAmp =
+    isManual && state.isRunning
+      ? manualLugAmp * 0.85 + drivelineJerkAmp * 0.8 + Math.max(0, clutchBiteFrac) * 1.15
+      : 0;
+  const clutchShakeStyle: React.CSSProperties | undefined =
+    clutchShakeAmp > 0.03
+      ? {
+          transform: `translate3d(${(Math.sin(pedalNow * 0.072) * clutchShakeAmp * 0.75).toFixed(2)}px, ${(Math.cos(pedalNow * 0.105) * clutchShakeAmp).toFixed(2)}px, 0)`,
           willChange: 'transform',
         }
       : undefined;
@@ -535,7 +564,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                 aria-valuemax={100}
                 aria-valuenow={Math.round(state.clutch * 100)}
                 tabIndex={0}
-                className={`flex-1 min-h-0 relative rounded-lg tex-rubber-pedal border-2 overflow-hidden touch-none select-none flex flex-col justify-between p-1 ${
+                style={clutchShakeStyle}
+                className={`motion-shake flex-1 min-h-0 relative rounded-lg tex-rubber-pedal border-2 overflow-hidden touch-none select-none flex flex-col justify-between p-1 ${
                   state.clutch > 0.42 ? 'border-amber-400/80' : 'border-[#333945]'
                 }`}
               >
@@ -930,7 +960,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
                 aria-valuemax={100}
                 aria-valuenow={Math.round(state.clutch * 100)}
                 tabIndex={0}
-                className={`flex-1 min-h-[225px] relative rounded-xl tex-rubber-pedal border-2 overflow-hidden touch-none select-none cursor-ns-resize flex flex-col justify-between p-2.5 ${
+                style={clutchShakeStyle}
+                className={`motion-shake flex-1 min-h-[225px] relative rounded-xl tex-rubber-pedal border-2 overflow-hidden touch-none select-none cursor-ns-resize flex flex-col justify-between p-2.5 ${
                   state.clutch > 0.42
                     ? 'border-amber-400/80'
                     : 'border-[#333945] hover:border-slate-500'

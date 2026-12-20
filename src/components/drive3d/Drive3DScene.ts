@@ -1,10 +1,28 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { getTrackData } from '../../engine/drive3dTrack';
+import {
+  INFINITE_CHUNK_SAMPLES,
+  getInfiniteChunk,
+  getInfiniteRoadVersion,
+  isInfiniteMap,
+} from '../../engine/drive3dInfiniteRoad';
+import {
+  InfiniteChunkMeshEntry,
+  InfiniteSharedAssets,
+  buildInfiniteRoadChunk,
+  createInfiniteSharedAssets,
+} from './InfiniteChunkBuilder';
 import { getChassisProfile } from '../../engine/drive3dPhysics';
 import {
   Drive3DCameraMode,
   Drive3DCameraSettings,
+  Drive3DMapId,
   Drive3DState,
   Drive3DTimeOfDay,
   TrafficVehicleState,
@@ -22,6 +40,80 @@ import {
   buildEngineBayAssembly,
   updateEngineBayPhysics,
 } from './EngineBayBuilder';
+import {
+  WorldDisposableBag,
+  buildDragStripProps,
+  buildFuelStationGroup,
+  createWorldDisposableBag,
+  disposeWorldBag,
+} from './WorldPropsBuilder';
+import {
+  TrafficCarMeshEntry,
+  TrafficCarPoolResources,
+  createTrafficCarPool,
+} from './TrafficCarBuilder';
+
+const VelocityMotionShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    uBlurStrength: { value: 0.0 },
+    uYawBlur: { value: 0.0 },
+    uChroma: { value: 0.0 },
+    uCenter: { value: new THREE.Vector2(0.5, 0.45) },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float uBlurStrength;
+    uniform float uYawBlur;
+    uniform float uChroma;
+    uniform vec2 uCenter;
+    varying vec2 vUv;
+
+    void main() {
+      vec4 base = texture2D(tDiffuse, vUv);
+      if (uBlurStrength <= 0.0002 && abs(uYawBlur) <= 0.0002 && uChroma <= 0.00005) {
+        gl_FragColor = base;
+        return;
+      }
+
+      vec2 offset = vUv - uCenter;
+      float dist = length(offset);
+      float radialMask = smoothstep(0.06, 0.72, dist);
+      vec2 stepUv = offset * uBlurStrength * radialMask + vec2(uYawBlur, 0.0) * (0.42 + radialMask * 0.58);
+
+      vec3 accum = base.rgb;
+      float wSum = 1.0;
+
+      // 10-tap directional radial & yaw velocity sample
+      for (int i = 1; i <= 9; i++) {
+        float fi = float(i) / 9.0;
+        float w = 1.0 - fi * 0.42;
+        vec2 sampleUv = clamp(vUv - stepUv * fi, 0.001, 0.999);
+        accum += texture2D(tDiffuse, sampleUv).rgb * w;
+        wSum += w;
+      }
+
+      vec3 col = accum / wSum;
+
+      if (uChroma > 0.00005) {
+        vec2 chromaShift = offset * uChroma * radialMask + vec2(uYawBlur * 0.22, 0.0);
+        float rEdge = texture2D(tDiffuse, clamp(vUv + chromaShift, 0.001, 0.999)).r;
+        float bEdge = texture2D(tDiffuse, clamp(vUv - chromaShift, 0.001, 0.999)).b;
+        col.r = mix(col.r, rEdge, 0.54);
+        col.b = mix(col.b, bEdge, 0.54);
+      }
+
+      gl_FragColor = vec4(col, base.a);
+    }
+  `,
+};
 
 // Pre-allocated scratch helpers (zero GC inside animation loop)
 const _v1 = new THREE.Vector3();
@@ -45,6 +137,20 @@ interface SmokeParticle {
 
 const SMOKE_POOL_SIZE = 72;
 
+function getOptimalDpr(): number {
+  const raw = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  // On 1440p+ mobile OLEDs (e.g. S24 Ultra 3.0x DPR), 1.55x renders >1600px native detail while
+  // cutting post-processing fragment fill rate ~40% vs 2.0x to prevent thermal throttling.
+  return raw >= 2.5 ? 1.55 : Math.min(raw, 2);
+}
+
+function freezeStaticObject(obj: THREE.Object3D): void {
+  obj.traverse((child) => {
+    child.updateMatrix();
+    child.matrixAutoUpdate = false;
+  });
+}
+
 function detectSoftwareWebGL(): boolean {
   try {
     const canvas = document.createElement('canvas');
@@ -60,18 +166,24 @@ function detectSoftwareWebGL(): boolean {
   }
 }
 
-function createAsphaltTexture(anisotropy: number, roadSurface: RoadSurface): THREE.CanvasTexture {
+function createAsphaltTexture(
+  anisotropy: number,
+  roadSurface: RoadSurface,
+  mapId: Drive3DMapId = 'CIRCUIT'
+): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 512;
+  c.width = mapId === 'HIGHWAY' ? 1024 : 512;
   c.height = 512;
   const ctx = c.getContext('2d')!;
+  const w = c.width;
 
   ctx.fillStyle = roadSurface === 'SNOW' ? '#6e7b8b' : roadSurface === 'WET' ? '#1c2129' : '#262930';
-  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillRect(0, 0, w, 512);
 
   // Aggregate mineral speckle
-  for (let i = 0; i < 6500; i++) {
-    const x = (i * 73) % 512;
+  const speckles = mapId === 'HIGHWAY' ? 11000 : 6500;
+  for (let i = 0; i < speckles; i++) {
+    const x = (i * 73) % w;
     const y = (i * 199 + Math.floor(i / 7) * 13) % 512;
     const shade = roadSurface === 'SNOW' ? 140 + (i % 70) : 28 + (i % 42);
     ctx.fillStyle = `rgb(${shade},${shade + 2},${shade + 5})`;
@@ -80,22 +192,74 @@ function createAsphaltTexture(anisotropy: number, roadSurface: RoadSurface): THR
 
   // Snow patches if SNOW mode
   if (roadSurface === 'SNOW') {
-    ctx.fillStyle = 'rgba(235, 244, 255, 0.36)';
-    ctx.fillRect(0, 0, 120, 512);
-    ctx.fillRect(392, 0, 120, 512);
-    ctx.fillStyle = 'rgba(226, 238, 250, 0.22)';
-    ctx.fillRect(216, 0, 80, 512);
+    ctx.fillStyle = 'rgba(235, 244, 255, 0.34)';
+    ctx.fillRect(0, 0, w * 0.16, 512);
+    ctx.fillRect(w * 0.84, 0, w * 0.16, 512);
+    ctx.fillStyle = 'rgba(226, 238, 250, 0.2)';
+    ctx.fillRect(w * 0.42, 0, w * 0.16, 512);
   }
 
-  // Left & Right white road edge lines
-  ctx.fillStyle = 'rgba(238, 242, 246, 0.85)';
-  ctx.fillRect(20, 0, 10, 512);
-  ctx.fillRect(482, 0, 10, 512);
+  if (mapId === 'HIGHWAY') {
+    // 6-Lane Divided Highway: 3 oncoming lanes | median divider | 3 forward lanes
+    // Base halfWidth = 11.95m, medianHalfWidth = 1.15m => median spans ±9.62% from center
+    const medL = w * 0.452;
+    const medR = w * 0.548;
 
-  // Center dashed yellow/white highway divider
-  ctx.fillStyle = roadSurface === 'SNOW' ? 'rgba(250, 204, 21, 0.55)' : 'rgba(250, 204, 21, 0.9)';
-  ctx.fillRect(251, 32, 10, 196);
-  ctx.fillRect(251, 288, 10, 196);
+    // Outer white edge lines
+    ctx.fillStyle = 'rgba(238, 242, 246, 0.9)';
+    ctx.fillRect(14, 0, 10, 512);
+    ctx.fillRect(w - 24, 0, 10, 512);
+
+    // Concrete median apron strip
+    ctx.fillStyle = roadSurface === 'SNOW' ? '#94a3b8' : '#4b5563';
+    ctx.fillRect(medL, 0, medR - medL, 512);
+
+    // Twin yellow median edge lines
+    ctx.fillStyle = roadSurface === 'SNOW' ? 'rgba(250, 204, 21, 0.65)' : 'rgba(250, 204, 21, 0.95)';
+    ctx.fillRect(medL - 10, 0, 8, 512);
+    ctx.fillRect(medR + 2, 0, 8, 512);
+
+    // 2 dashed white lane dividers on LEFT side (3 forward LHT lanes)
+    const leftSpan = medL - 24;
+    ctx.fillStyle = roadSurface === 'SNOW' ? 'rgba(241, 245, 249, 0.6)' : 'rgba(241, 245, 249, 0.88)';
+    for (let lane = 1; lane <= 2; lane++) {
+      const lx = Math.round(24 + (leftSpan * lane) / 3) - 4;
+      ctx.fillRect(lx, 24, 7, 175);
+      ctx.fillRect(lx, 280, 7, 175);
+    }
+
+    // 2 dashed white lane dividers on RIGHT side (3 oncoming LHT lanes)
+    const rightSpan = w - 24 - medR;
+    for (let lane = 1; lane <= 2; lane++) {
+      const rx = Math.round(medR + (rightSpan * lane) / 3) - 4;
+      ctx.fillRect(rx, 24, 7, 175);
+      ctx.fillRect(rx, 280, 7, 175);
+    }
+  } else if (mapId === 'DRAG_STRIP') {
+    // Twin dark rubberized drag groove strips
+    ctx.fillStyle = roadSurface === 'SNOW' ? 'rgba(90,100,115,0.28)' : 'rgba(10,12,16,0.52)';
+    ctx.fillRect(92, 0, 128, 512);
+    ctx.fillRect(292, 0, 128, 512);
+
+    // Outer white lane edges
+    ctx.fillStyle = 'rgba(238, 242, 246, 0.92)';
+    ctx.fillRect(18, 0, 10, 512);
+    ctx.fillRect(484, 0, 10, 512);
+
+    // Crisp solid white double centerline
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.9)';
+    ctx.fillRect(247, 0, 6, 512);
+    ctx.fillRect(259, 0, 6, 512);
+  } else {
+    // Standard 2-lane Circuit / Mountain Pass
+    ctx.fillStyle = 'rgba(238, 242, 246, 0.85)';
+    ctx.fillRect(20, 0, 10, 512);
+    ctx.fillRect(482, 0, 10, 512);
+
+    ctx.fillStyle = roadSurface === 'SNOW' ? 'rgba(250, 204, 21, 0.55)' : 'rgba(250, 204, 21, 0.9)';
+    ctx.fillRect(251, 32, 10, 196);
+    ctx.fillRect(251, 288, 10, 196);
+  }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -194,18 +358,20 @@ export class Drive3DScene {
   private groundMat!: THREE.MeshStandardMaterial;
   private roadSurfaceCached: RoadSurface = 'DRY';
   private timeOfDayCached: Drive3DTimeOfDay = 'DAY';
+  private mapIdCached: Drive3DMapId = 'CIRCUIT';
+  private worldGroup: THREE.Group;
+  private worldBag: WorldDisposableBag = createWorldDisposableBag();
   private lampBulbs: THREE.MeshStandardMaterial[] = [];
+  private groundMesh: THREE.Mesh | null = null;
+  private infiniteShared: InfiniteSharedAssets | null = null;
+  private infiniteChunkEntries: Map<number, InfiniteChunkMeshEntry> = new Map();
+  private infiniteRoadVersionCached = -1;
+  private infiniteCenterChunkCached = -999999;
 
-  // Traffic 3D Vehicle Pool
+  // Traffic 3D Vehicle Pool (5 distinct multi-part archetypes: Sedan, Coupe, SUV, Pickup, Van)
   private trafficGroup: THREE.Group;
-  private trafficEntries: {
-    root: THREE.Group;
-    bodyMat: THREE.MeshPhysicalMaterial;
-    colorCached: number;
-    wheels: THREE.Mesh[];
-    headMat: THREE.MeshStandardMaterial;
-    tailMat: THREE.MeshStandardMaterial;
-  }[] = [];
+  private trafficPool: TrafficCarPoolResources | null = null;
+  private trafficEntries: TrafficCarMeshEntry[] = [];
 
   // Vehicle & Openable Hood / Engine Bay / Wipers hierarchy
   private carRoot: THREE.Group;
@@ -216,6 +382,7 @@ export class Drive3DScene {
   private hoodStrutL!: THREE.Mesh;
   private hoodStrutR!: THREE.Mesh;
   private hoodOpenFrac = 0;
+  private smoothedRoadPitchRad = 0;
   private engineBayHandle: EngineBayHandle | null = null;
   private wiperLeftPivot!: THREE.Group;
   private wiperRightPivot!: THREE.Group;
@@ -266,32 +433,58 @@ export class Drive3DScene {
   private swRenderBusy = false;
   private lastSwRenderMs = 0;
 
+  // Post-processing HDR Bloom + Radial Speed Motion Blur (GPU path)
+  private composer: EffectComposer | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
+  private motionBlurPass: ShaderPass | null = null;
+  private baseBloomStrength = 0.52;
+  private baseBloomThreshold = 0.72;
+  private baseBloomRadius = 0.62;
+  private blurStrengthSmoothed = 0;
+  private yawBlurSmoothed = 0;
+  private backfireFlashLevel = 0;
+  private exhaustFlameMeshes: THREE.Mesh[] = [];
+  private exhaustFlameMat: THREE.MeshBasicMaterial | null = null;
+
+  // Smart Shadow-Map Update State (zero visual loss, eliminates idle 2048px shadow pass overhead)
+  private shadowDirty = true;
+  private lastShadowX = NaN;
+  private lastShadowY = NaN;
+  private lastShadowZ = NaN;
+  private lastShadowYaw = NaN;
+  private shadowIdleSkip = 0;
+
   constructor(
     container: HTMLElement,
     initialVariant: EngineVariant,
     roadSurface: RoadSurface,
     timeOfDay: Drive3DTimeOfDay,
-    onContextStatusChange?: (lost: boolean) => void
+    onContextStatusChange?: (lost: boolean) => void,
+    initialMapId: Drive3DMapId = 'CIRCUIT'
   ) {
     this.container = container;
     this.profile = getChassisProfile(initialVariant);
     this.roadSurfaceCached = roadSurface;
     this.timeOfDayCached = timeOfDay;
+    this.mapIdCached = initialMapId;
     this.onContextStatusChange = onContextStatusChange;
 
     this.isSoftwareGl = detectSoftwareWebGL();
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      // EffectComposer renders into HalfFloatType target and outputs via OutputPass;
+      // keeping backbuffer antialias false avoids wasted tile MSAA memory bandwidth on mobile GPUs.
+      antialias: false,
       powerPreference: 'high-performance',
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
-    this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2)
-    );
+    const targetDpr = this.isSoftwareGl ? 1 : getOptimalDpr();
+    this.renderer.setPixelRatio(targetDpr);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
 
     const w = Math.max(320, container.clientWidth || window.innerWidth);
     const h = Math.max(240, container.clientHeight || window.innerHeight);
@@ -308,8 +501,8 @@ export class Drive3DScene {
     this.scene.fog = this.fog;
     this.scene.background = new THREE.Color(0x9bc4e8);
 
-    // Procedural Atmospheric Sky Dome (2300m radius for sweeping long-distance horizon)
-    const skyGeo = new THREE.SphereGeometry(2300, 24, 16);
+    // Procedural Atmospheric Sky Dome (3100m radius for sweeping long-distance horizon)
+    const skyGeo = new THREE.SphereGeometry(3100, 24, 16);
     this.skyMat = new THREE.MeshBasicMaterial({
       map: createSkyTexture(timeOfDay),
       side: THREE.BackSide,
@@ -328,8 +521,8 @@ export class Drive3DScene {
     this.disposableTextures.push(envTex);
     pmrem.dispose();
 
-    // Far render distance 2600m + crisp open-windshield FOV
-    this.camera = new THREE.PerspectiveCamera(68, w / h, 0.08, 2600);
+    // Far render distance 3400m + crisp open-windshield FOV
+    this.camera = new THREE.PerspectiveCamera(68, w / h, 0.08, 3400);
 
     // 3-Point Outdoor Daylight Rig
     this.hemiLight = new THREE.HemisphereLight(0xcbe6ff, 0x3b4d36, 0.85);
@@ -356,8 +549,10 @@ export class Drive3DScene {
     this.rimLight.position.set(-100, 60, -120);
     this.scene.add(this.rimLight);
 
-    // Build World + Track
-    this.buildWorldAndTrack(roadSurface);
+    // Build World + Track inside dedicated swappable group
+    this.worldGroup = new THREE.Group();
+    this.scene.add(this.worldGroup);
+    this.buildWorldAndTrack(roadSurface, this.mapIdCached);
 
     // Build Vehicle & Open Hood Hierarchy
     this.carRoot = new THREE.Group();
@@ -414,6 +609,30 @@ export class Drive3DScene {
     this.applyAtmosphere(timeOfDay, roadSurface);
 
     if (!this.isSoftwareGl) {
+      const renderTarget = new THREE.WebGLRenderTarget(w, h, {
+        type: THREE.HalfFloatType,
+        samples: 0,
+      });
+      this.composer = new EffectComposer(this.renderer, renderTarget);
+      this.composer.setPixelRatio(targetDpr);
+      this.composer.setSize(w, h);
+
+      const renderPass = new RenderPass(this.scene, this.camera);
+      this.bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(Math.max(160, Math.floor(w * 0.5)), Math.max(120, Math.floor(h * 0.5))),
+        this.baseBloomStrength,
+        this.baseBloomRadius,
+        this.baseBloomThreshold
+      );
+      this.motionBlurPass = new ShaderPass(VelocityMotionShader);
+      const outputPass = new OutputPass();
+
+      this.composer.addPass(renderPass);
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(this.motionBlurPass);
+      this.composer.addPass(outputPass);
+
+      this.applyAtmosphere(timeOfDay, roadSurface);
       this.renderer.compile(this.scene, this.camera);
     }
 
@@ -453,6 +672,15 @@ export class Drive3DScene {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    if (this.composer) {
+      this.composer.setSize(w, h);
+    }
+    if (this.bloomPass) {
+      this.bloomPass.resolution.set(
+        Math.max(160, Math.floor(w * 0.5)),
+        Math.max(120, Math.floor(h * 0.5))
+      );
+    }
   }
 
   public adjustEngineBayOrbit(dYawRad: number, dPitchRad: number, dZoom = 0) {
@@ -467,6 +695,70 @@ export class Drive3DScene {
     this.bayOrbitYaw = 0.42;
     this.bayOrbitPitch = 0.48;
     this.bayZoomDist = 1.72;
+  }
+
+  public rebuildWorld(mapId: Drive3DMapId, roadSurface: RoadSurface) {
+    if (this.disposed) return;
+    if (this.mapIdCached === mapId && this.roadSurfaceCached === roadSurface) return;
+    this.mapIdCached = mapId;
+    this.roadSurfaceCached = roadSurface;
+
+    // Cleanly remove & dispose previous world meshes without touching WebGL context or vehicle
+    this.clearInfiniteChunks();
+    while (this.worldGroup.children.length > 0) {
+      this.worldGroup.remove(this.worldGroup.children[0]);
+    }
+    disposeWorldBag(this.worldBag);
+    this.lampBulbs = [];
+    this.groundMesh = null;
+
+    this.buildWorldAndTrack(roadSurface, mapId);
+    this.applyAtmosphere(this.timeOfDayCached, roadSurface);
+    this.chaseInitialized = false;
+    this.shadowDirty = true;
+  }
+
+  private clearInfiniteChunks() {
+    this.infiniteChunkEntries.forEach((entry) => {
+      this.worldGroup.remove(entry.group);
+      entry.dispose();
+    });
+    this.infiniteChunkEntries.clear();
+    if (this.infiniteShared) {
+      this.infiniteShared.dispose();
+      this.infiniteShared = null;
+    }
+    this.infiniteCenterChunkCached = -999999;
+  }
+
+  private syncInfiniteChunks(centerChunk: number) {
+    if (!isInfiniteMap(this.mapIdCached) || !this.infiniteShared) return;
+    const minKeep = centerChunk - 3;
+    const maxKeep = centerChunk + 7;
+    const minLoad = centerChunk - 2;
+    const maxLoad = centerChunk + 6;
+
+    // Remove & dispose chunks outside keep window
+    this.infiniteChunkEntries.forEach((entry, cIdx) => {
+      if (cIdx < minKeep || cIdx > maxKeep) {
+        this.worldGroup.remove(entry.group);
+        entry.dispose();
+        this.infiniteChunkEntries.delete(cIdx);
+      }
+    });
+
+    // Build any newly entered chunks
+    const dayOrNightIntensity =
+      this.timeOfDayCached === 'NIGHT' ? 52 : this.timeOfDayCached === 'DUSK' ? 34 : 10;
+    for (let c = minLoad; c <= maxLoad; c++) {
+      if (this.infiniteChunkEntries.has(c)) continue;
+      const data = getInfiniteChunk(this.mapIdCached, c);
+      const entry = buildInfiniteRoadChunk(data, this.infiniteShared, this.anisotropy);
+      entry.extraBag.canopyLights.forEach((l) => (l.intensity = dayOrNightIntensity));
+      this.worldGroup.add(entry.group);
+      this.infiniteChunkEntries.set(c, entry);
+    }
+    this.infiniteCenterChunkCached = centerChunk;
   }
 
   public updateAtmosphere(timeOfDay: Drive3DTimeOfDay, roadSurface: RoadSurface) {
@@ -485,9 +777,13 @@ export class Drive3DScene {
       this.skyMat.needsUpdate = true;
     }
 
-    // Update asphalt PBR & texture for Dry/Wet/Snow
-    const newRoadTex = createAsphaltTexture(this.anisotropy, roadSurface);
-    newRoadTex.repeat.set(1, 310);
+    // Update asphalt PBR & texture for Dry/Wet/Snow preserving active map lane markings
+    const track = getTrackData(this.mapIdCached);
+    const repeatLen = isInfiniteMap(this.mapIdCached)
+      ? 1
+      : Math.max(120, Math.round(track.totalLengthM / 12));
+    const newRoadTex = createAsphaltTexture(this.anisotropy, roadSurface, this.mapIdCached);
+    newRoadTex.repeat.set(1, repeatLen);
     if (this.roadMat.map) {
       this.roadMat.map.dispose();
     }
@@ -516,7 +812,13 @@ export class Drive3DScene {
       this.sunLight.position.set(120, 160, 80);
       this.rimLight.intensity = 0.55;
       this.renderer.toneMappingExposure = 1.08;
-      this.lampBulbs.forEach((m) => (m.emissiveIntensity = 0.05));
+      this.lampBulbs.forEach((m) => (m.emissiveIntensity = 0.25));
+      this.worldBag.canopyLights.forEach((l) => (l.intensity = 10));
+      this.infiniteChunkEntries.forEach((e) => e.extraBag.canopyLights.forEach((l) => (l.intensity = 10)));
+      this.infiniteChunkEntries.forEach((e) => e.extraBag.lampBulbs.forEach((m) => (m.emissiveIntensity = 0.25)));
+      this.baseBloomStrength = 0.52;
+      this.baseBloomThreshold = 0.72;
+      this.baseBloomRadius = 0.62;
     } else if (timeOfDay === 'DUSK') {
       const duskSky = 0x523750;
       (this.scene.background as THREE.Color).setHex(duskSky);
@@ -530,7 +832,13 @@ export class Drive3DScene {
       this.sunLight.position.set(-160, 42, -90);
       this.rimLight.intensity = 0.42;
       this.renderer.toneMappingExposure = 1.18;
-      this.lampBulbs.forEach((m) => (m.emissiveIntensity = 2.0));
+      this.lampBulbs.forEach((m) => (m.emissiveIntensity = 3.8));
+      this.worldBag.canopyLights.forEach((l) => (l.intensity = 34));
+      this.infiniteChunkEntries.forEach((e) => e.extraBag.canopyLights.forEach((l) => (l.intensity = 34)));
+      this.infiniteChunkEntries.forEach((e) => e.extraBag.lampBulbs.forEach((m) => (m.emissiveIntensity = 3.8)));
+      this.baseBloomStrength = 0.78;
+      this.baseBloomThreshold = 0.58;
+      this.baseBloomRadius = 0.74;
     } else {
       const nightSky = 0x070d1a;
       (this.scene.background as THREE.Color).setHex(nightSky);
@@ -544,17 +852,86 @@ export class Drive3DScene {
       this.sunLight.position.set(60, 120, -80);
       this.rimLight.intensity = 0.28;
       this.renderer.toneMappingExposure = 1.32;
-      this.lampBulbs.forEach((m) => (m.emissiveIntensity = 3.2));
+      this.lampBulbs.forEach((m) => (m.emissiveIntensity = 6.0));
+      this.worldBag.canopyLights.forEach((l) => (l.intensity = 52));
+      this.infiniteChunkEntries.forEach((e) => e.extraBag.canopyLights.forEach((l) => (l.intensity = 52)));
+      this.infiniteChunkEntries.forEach((e) => e.extraBag.lampBulbs.forEach((m) => (m.emissiveIntensity = 6.0)));
+      this.baseBloomStrength = 1.05;
+      this.baseBloomThreshold = 0.46;
+      this.baseBloomRadius = 0.86;
+    }
+    this.shadowDirty = true;
+    if (this.bloomPass) {
+      this.bloomPass.threshold = this.baseBloomThreshold;
+      this.bloomPass.strength = this.baseBloomStrength;
+      this.bloomPass.radius = this.baseBloomRadius;
     }
   }
 
-  private buildWorldAndTrack(roadSurface: RoadSurface) {
-    const track = getTrackData();
-    const samples = track.samples;
+  private buildWorldAndTrack(roadSurface: RoadSurface, mapId: Drive3DMapId = 'CIRCUIT') {
+    const bag = this.worldBag;
+
+    // ── Infinite Chunk-Streamed World Mode (HIGHWAY & MOUNTAIN ONLY!) ──
+    if (isInfiniteMap(mapId)) {
+      const groundSize = 4200;
+      const groundGeo = new THREE.PlaneGeometry(groundSize, groundSize, 1, 1);
+      groundGeo.rotateX(-Math.PI / 2);
+      this.groundMat = new THREE.MeshStandardMaterial({
+        color: roadSurface === 'SNOW' ? 0xcfdbe6 : 0x2f4b2c,
+        roughness: 0.94,
+        metalness: 0.0,
+      });
+      this.groundMesh = new THREE.Mesh(groundGeo, this.groundMat);
+      this.groundMesh.position.set(0, -0.4, 0);
+      this.groundMesh.receiveShadow = true;
+      this.worldGroup.add(this.groundMesh);
+      bag.geometries.push(groundGeo);
+      bag.materials.push(this.groundMat);
+
+      const roadTex = createAsphaltTexture(this.anisotropy, roadSurface, mapId);
+      roadTex.repeat.set(1, 1);
+      this.roadMat = new THREE.MeshPhysicalMaterial({
+        map: roadTex,
+        roughness: roadSurface === 'WET' ? 0.16 : 0.78,
+        metalness: 0.05,
+        clearcoat: roadSurface === 'WET' ? 0.85 : 0,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      bag.materials.push(this.roadMat);
+
+      const curbTex = createCurbTexture(this.anisotropy);
+      this.infiniteShared = createInfiniteSharedAssets(
+        mapId,
+        roadSurface,
+        this.anisotropy,
+        this.roadMat,
+        curbTex
+      );
+      this.lampBulbs.push(this.infiniteShared.lampMat, this.infiniteShared.reflMat);
+      this.infiniteRoadVersionCached = getInfiniteRoadVersion(mapId);
+      this.syncInfiniteChunks(0);
+      return;
+    }
+
+    const track = getTrackData(mapId);
+    const { samples, meta, bounds, startIdx } = track;
     const n = samples.length;
+    const centerX = (bounds.minX + bounds.maxX) * 0.5;
+    const centerZ = (bounds.minZ + bounds.maxZ) * 0.5;
+    const spanX = bounds.maxX - bounds.minX;
+    const spanZ = bounds.maxZ - bounds.minZ;
+    const worldRadius = Math.max(spanX, spanZ) * 0.65 + 750;
+
+    // Update skyDome position & size so far horizon always wraps the entire map
+    if (this.skyDome) {
+      this.skyDome.position.set(centerX, 0, centerZ);
+    }
 
     // 1. Wide surrounding terrain plane (grass / snow countryside extending to horizon fog)
-    const groundGeo = new THREE.PlaneGeometry(2400, 2400, 1, 1);
+    const groundSize = Math.max(3000, worldRadius * 2.5);
+    const groundGeo = new THREE.PlaneGeometry(groundSize, groundSize, 1, 1);
     groundGeo.rotateX(-Math.PI / 2);
     this.groundMat = new THREE.MeshStandardMaterial({
       color: roadSurface === 'SNOW' ? 0xcfdbe6 : 0x2f4b2c,
@@ -562,16 +939,20 @@ export class Drive3DScene {
       metalness: 0.0,
     });
     const groundMesh = new THREE.Mesh(groundGeo, this.groundMat);
-    groundMesh.position.set(180, -0.35, -120);
+    groundMesh.position.set(centerX, -0.35, centerZ);
     groundMesh.receiveShadow = true;
-    this.scene.add(groundMesh);
-    this.disposableGeometries.push(groundGeo);
-    this.disposableMaterials.push(this.groundMat);
+    freezeStaticObject(groundMesh);
+    this.worldGroup.add(groundMesh);
+    bag.geometries.push(groundGeo);
+    bag.materials.push(this.groundMat);
 
-    // 2. Continuous Asphalt Ribbon Geometry (closed loop)
+    // 2. Continuous Asphalt Ribbon Geometry (closed loop with fuel-bay apron widening + embankment skirts)
     const roadVerts: number[] = [];
     const roadUvs: number[] = [];
     const roadIndices: number[] = [];
+
+    const bayVerts: number[] = [];
+    const bayIndices: number[] = [];
 
     const curbVerts: number[] = [];
     const curbUvs: number[] = [];
@@ -580,14 +961,20 @@ export class Drive3DScene {
     const shoulderVerts: number[] = [];
     const shoulderIndices: number[] = [];
 
+    const skirtVerts: number[] = [];
+    const skirtIndices: number[] = [];
+
     for (let i = 0; i <= n; i++) {
       const s = samples[i % n];
       const vCoord = i / n;
       const hw = s.halfWidth;
+      const lhw = s.leftHalfWidth;
+      const rhw = s.rightHalfWidth;
       const cw = s.curbWidth;
-      const sw = s.barrierHalfWidth + 0.6;
+      const lsw = s.leftBarrierHalfWidth + 0.6;
+      const rsw = s.rightBarrierHalfWidth + 0.6;
 
-      // Road asphalt vertices (left, right)
+      // Main fixed-width road ribbon (keeps lane markings crisp & parallel!)
       roadVerts.push(
         s.x - s.nx * hw,
         s.y + 0.02,
@@ -598,37 +985,73 @@ export class Drive3DScene {
       );
       roadUvs.push(0, vCoord, 1, vCoord);
 
-      // Left & Right Curbs (4 verts per slice)
-      curbVerts.push(
-        s.x - s.nx * (hw + cw),
-        s.y + 0.04,
-        s.z - s.nz * (hw + cw),
+      // Widened fuel-bay pull-off asphalt strip flanking the main carriageway
+      bayVerts.push(
+        s.x - s.nx * lhw,
+        s.y + 0.015,
+        s.z - s.nz * lhw,
         s.x - s.nx * hw,
-        s.y + 0.025,
+        s.y + 0.015,
         s.z - s.nz * hw,
         s.x + s.nx * hw,
-        s.y + 0.025,
+        s.y + 0.015,
         s.z + s.nz * hw,
-        s.x + s.nx * (hw + cw),
-        s.y + 0.04,
-        s.z + s.nz * (hw + cw)
+        s.x + s.nx * rhw,
+        s.y + 0.015,
+        s.z + s.nz * rhw
+      );
+
+      // Left & Right Curbs (skipping raised curb inside fuel station bay entry so car rolls smoothly in)
+      const curbDropL = lhw > hw + 0.4 ? -0.05 : 0.04;
+      const curbDropR = rhw > hw + 0.4 ? -0.05 : 0.04;
+      curbVerts.push(
+        s.x - s.nx * (lhw + cw),
+        s.y + curbDropL,
+        s.z - s.nz * (lhw + cw),
+        s.x - s.nx * lhw,
+        s.y + 0.022,
+        s.z - s.nz * lhw,
+        s.x + s.nx * rhw,
+        s.y + 0.022,
+        s.z + s.nz * rhw,
+        s.x + s.nx * (rhw + cw),
+        s.y + curbDropR,
+        s.z + s.nz * (rhw + cw)
       );
       curbUvs.push(0, vCoord * 240, 1, vCoord * 240, 0, vCoord * 240, 1, vCoord * 240);
 
-      // Runoff grass/gravel apron sloping down smoothly to terrain
+      // Runoff grass/gravel apron
       shoulderVerts.push(
-        s.x - s.nx * sw,
+        s.x - s.nx * lsw,
         s.y - 0.12,
-        s.z - s.nz * sw,
-        s.x - s.nx * (hw + cw),
-        s.y + 0.02,
-        s.z - s.nz * (hw + cw),
-        s.x + s.nx * (hw + cw),
-        s.y + 0.02,
-        s.z + s.nz * (hw + cw),
-        s.x + s.nx * sw,
+        s.z - s.nz * lsw,
+        s.x - s.nx * (lhw + cw),
+        s.y + 0.015,
+        s.z - s.nz * (lhw + cw),
+        s.x + s.nx * (rhw + cw),
+        s.y + 0.015,
+        s.z + s.nz * (rhw + cw),
+        s.x + s.nx * rsw,
         s.y - 0.12,
-        s.z + s.nz * sw
+        s.z + s.nz * rsw
+      );
+
+      // Embankment slope skirt anchoring elevated roads (Mountain Pass slopes!) down to ground
+      const skirtDropL = lsw + Math.max(2.5, (s.y + 2) * 1.15);
+      const skirtDropR = rsw + Math.max(2.5, (s.y + 2) * 1.15);
+      skirtVerts.push(
+        s.x - s.nx * skirtDropL,
+        -1.2,
+        s.z - s.nz * skirtDropL,
+        s.x - s.nx * lsw,
+        s.y - 0.12,
+        s.z - s.nz * lsw,
+        s.x + s.nx * rsw,
+        s.y - 0.12,
+        s.z + s.nz * rsw,
+        s.x + s.nx * skirtDropR,
+        -1.2,
+        s.z + s.nz * skirtDropR
       );
 
       if (i < n) {
@@ -636,14 +1059,17 @@ export class Drive3DScene {
         roadIndices.push(b2, b2 + 1, b2 + 2, b2 + 1, b2 + 3, b2 + 2);
 
         const b4 = i * 4;
-        // Left curb
+        bayIndices.push(b4, b4 + 1, b4 + 4, b4 + 1, b4 + 5, b4 + 4);
+        bayIndices.push(b4 + 2, b4 + 3, b4 + 6, b4 + 3, b4 + 7, b4 + 6);
+
         curbIndices.push(b4, b4 + 1, b4 + 4, b4 + 1, b4 + 5, b4 + 4);
-        // Right curb
         curbIndices.push(b4 + 2, b4 + 3, b4 + 6, b4 + 3, b4 + 7, b4 + 6);
 
-        // Left & Right apron
         shoulderIndices.push(b4, b4 + 1, b4 + 4, b4 + 1, b4 + 5, b4 + 4);
         shoulderIndices.push(b4 + 2, b4 + 3, b4 + 6, b4 + 3, b4 + 7, b4 + 6);
+
+        skirtIndices.push(b4, b4 + 1, b4 + 4, b4 + 1, b4 + 5, b4 + 4);
+        skirtIndices.push(b4 + 2, b4 + 3, b4 + 6, b4 + 3, b4 + 7, b4 + 6);
       }
     }
 
@@ -653,8 +1079,9 @@ export class Drive3DScene {
     roadGeo.setIndex(roadIndices);
     roadGeo.computeVertexNormals();
 
-    const roadTex = createAsphaltTexture(this.anisotropy, roadSurface);
-    roadTex.repeat.set(1, 310);
+    const repeatLen = Math.max(120, Math.round(track.totalLengthM / 12));
+    const roadTex = createAsphaltTexture(this.anisotropy, roadSurface, mapId);
+    roadTex.repeat.set(1, repeatLen);
     this.roadMat = new THREE.MeshPhysicalMaterial({
       map: roadTex,
       roughness: roadSurface === 'WET' ? 0.16 : 0.78,
@@ -666,9 +1093,26 @@ export class Drive3DScene {
     });
     const roadMesh = new THREE.Mesh(roadGeo, this.roadMat);
     roadMesh.receiveShadow = true;
-    this.scene.add(roadMesh);
-    this.disposableGeometries.push(roadGeo);
-    this.disposableMaterials.push(this.roadMat);
+    freezeStaticObject(roadMesh);
+    this.worldGroup.add(roadMesh);
+    bag.geometries.push(roadGeo);
+    bag.materials.push(this.roadMat);
+
+    // Fuel Bay widening tarmac skirt
+    const bayGeo = new THREE.BufferGeometry();
+    bayGeo.setAttribute('position', new THREE.Float32BufferAttribute(bayVerts, 3));
+    bayGeo.setIndex(bayIndices);
+    bayGeo.computeVertexNormals();
+    const bayMat = new THREE.MeshStandardMaterial({
+      color: roadSurface === 'SNOW' ? 0x64748b : 0x323741,
+      roughness: 0.84,
+    });
+    const bayMesh = new THREE.Mesh(bayGeo, bayMat);
+    bayMesh.receiveShadow = true;
+    freezeStaticObject(bayMesh);
+    this.worldGroup.add(bayMesh);
+    bag.geometries.push(bayGeo);
+    bag.materials.push(bayMat);
 
     // Curbs
     const curbGeo = new THREE.BufferGeometry();
@@ -680,27 +1124,50 @@ export class Drive3DScene {
     const curbMat = new THREE.MeshStandardMaterial({ map: curbTex, roughness: 0.72 });
     const curbMesh = new THREE.Mesh(curbGeo, curbMat);
     curbMesh.receiveShadow = true;
-    this.scene.add(curbMesh);
-    this.disposableGeometries.push(curbGeo);
-    this.disposableMaterials.push(curbMat);
-    this.disposableTextures.push(curbTex);
+    freezeStaticObject(curbMesh);
+    this.worldGroup.add(curbMesh);
+    bag.geometries.push(curbGeo);
+    bag.materials.push(curbMat);
+    bag.textures.push(curbTex);
 
     // Apron shoulders
     const shoulderGeo = new THREE.BufferGeometry();
     shoulderGeo.setAttribute('position', new THREE.Float32BufferAttribute(shoulderVerts, 3));
     shoulderGeo.setIndex(shoulderIndices);
     shoulderGeo.computeVertexNormals();
-    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x3b4a36, roughness: 0.92 });
+    const shoulderMat = new THREE.MeshStandardMaterial({
+      color: roadSurface === 'SNOW' ? 0xc8d5e3 : 0x3b4a36,
+      roughness: 0.92,
+    });
     const shoulderMesh = new THREE.Mesh(shoulderGeo, shoulderMat);
     shoulderMesh.receiveShadow = true;
-    this.scene.add(shoulderMesh);
-    this.disposableGeometries.push(shoulderGeo);
-    this.disposableMaterials.push(shoulderMat);
+    freezeStaticObject(shoulderMesh);
+    this.worldGroup.add(shoulderMesh);
+    bag.geometries.push(shoulderGeo);
+    bag.materials.push(shoulderMat);
 
-    // 3. Armco Steel Guardrails (Instanced panels + posts along both sides)
+    // Embankment slope skirts for elevated mountain pass & hills
+    if (bounds.maxY > 2.5) {
+      const skirtGeo = new THREE.BufferGeometry();
+      skirtGeo.setAttribute('position', new THREE.Float32BufferAttribute(skirtVerts, 3));
+      skirtGeo.setIndex(skirtIndices);
+      skirtGeo.computeVertexNormals();
+      const skirtMat = new THREE.MeshStandardMaterial({
+        color: roadSurface === 'SNOW' ? 0xb4c2d1 : 0x454a42,
+        roughness: 0.95,
+      });
+      const skirtMesh = new THREE.Mesh(skirtGeo, skirtMat);
+      skirtMesh.receiveShadow = true;
+      freezeStaticObject(skirtMesh);
+      this.worldGroup.add(skirtMesh);
+      bag.geometries.push(skirtGeo);
+      bag.materials.push(skirtMat);
+    }
+
+    // 3. Outer Armco Steel Guardrails (curve cleanly behind fuel station apron!)
     const railStep = 3;
     const railCount = Math.floor(n / railStep) * 2;
-    const railGeo = new THREE.BoxGeometry(0.16, 0.34, 4.2);
+    const railGeo = new THREE.BoxGeometry(0.16, 0.34, 4.6);
     const railMat = new THREE.MeshStandardMaterial({
       color: 0xbac4d0,
       metalness: 0.75,
@@ -722,10 +1189,12 @@ export class Drive3DScene {
       const headingYaw = Math.atan2(-s.tx, -s.tz);
       for (const side of [-1, 1]) {
         if (rIdx >= railCount) break;
-        const bx = s.x + s.nx * (s.barrierHalfWidth * side);
-        const bz = s.z + s.nz * (s.barrierHalfWidth * side);
+        const bw = side > 0 ? s.rightBarrierHalfWidth : s.leftBarrierHalfWidth;
+        const bx = s.x + s.nx * (bw * side);
+        const bz = s.z + s.nz * (bw * side);
         dummy.position.set(bx, s.y + 0.56, bz);
         dummy.rotation.set(0, headingYaw, 0);
+        dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         railInst.setMatrixAt(rIdx, dummy.matrix);
 
@@ -735,77 +1204,152 @@ export class Drive3DScene {
         rIdx++;
       }
     }
+    railInst.count = rIdx;
+    postInst.count = rIdx;
     railInst.computeBoundingSphere();
     postInst.computeBoundingSphere();
-    this.scene.add(railInst, postInst);
-    this.disposableGeometries.push(railGeo, postGeo);
-    this.disposableMaterials.push(railMat, postMat);
+    freezeStaticObject(railInst);
+    freezeStaticObject(postInst);
+    this.worldGroup.add(railInst, postInst);
+    bag.geometries.push(railGeo, postGeo);
+    bag.materials.push(railMat, postMat);
 
-    // 4. Start / Finish Overhead Gantry Arch (at sample 4)
-    const startS = samples[4];
+    // 3b. 3D Concrete Jersey Central Divider Barrier on 6-Lane Divided Highway!
+    if (meta.hasMedianDivider && meta.medianHalfWidth > 0) {
+      const medStep = 2;
+      const medCount = Math.ceil(n / medStep);
+      const medGeo = new THREE.BoxGeometry(1.15, 0.92, 4.5);
+      const medMat = new THREE.MeshStandardMaterial({
+        color: 0x9ca3af,
+        roughness: 0.85,
+        metalness: 0.05,
+      });
+      const medInst = new THREE.InstancedMesh(medGeo, medMat, medCount);
+
+      const reflGeo = new THREE.BoxGeometry(1.22, 0.14, 0.28);
+      const reflMat = new THREE.MeshStandardMaterial({
+        color: 0xfef08a,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 1.5,
+        roughness: 0.25,
+      });
+      const reflCount = Math.ceil(n / 8);
+      const reflInst = new THREE.InstancedMesh(reflGeo, reflMat, reflCount);
+
+      let mIdx = 0;
+      let rfIdx = 0;
+      for (let i = 0; i < n; i += medStep) {
+        const s = samples[i];
+        const yaw = Math.atan2(-s.tx, -s.tz);
+        dummy.position.set(s.x, s.y + 0.46, s.z);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        if (mIdx < medCount) medInst.setMatrixAt(mIdx++, dummy.matrix);
+
+        if (i % 8 === 0 && rfIdx < reflCount) {
+          dummy.position.set(s.x, s.y + 0.88, s.z);
+          dummy.updateMatrix();
+          reflInst.setMatrixAt(rfIdx++, dummy.matrix);
+        }
+      }
+      medInst.count = mIdx;
+      reflInst.count = rfIdx;
+      medInst.computeBoundingSphere();
+      reflInst.computeBoundingSphere();
+      freezeStaticObject(medInst);
+      freezeStaticObject(reflInst);
+      this.worldGroup.add(medInst, reflInst);
+      bag.geometries.push(medGeo, reflGeo);
+      bag.materials.push(medMat, reflMat);
+      this.lampBulbs.push(reflMat);
+    }
+
+    // 4. Start / Finish Overhead Gantry Arch (sized dynamically for 2-lane vs 6-lane highway!)
+    const startS = samples[startIdx];
     const startYaw = Math.atan2(-startS.tx, -startS.tz);
+    const gantryHalfSpan = startS.barrierHalfWidth - 0.8;
     const gantry = new THREE.Group();
     gantry.position.set(startS.x, startS.y, startS.z);
     gantry.rotation.y = startYaw;
-    const pillarGeo = new THREE.BoxGeometry(0.45, 5.8, 0.45);
+    const pillarGeo = new THREE.BoxGeometry(0.45, 6.2, 0.45);
     const gantryMat = new THREE.MeshStandardMaterial({
       color: 0x1e293b,
       metalness: 0.65,
       roughness: 0.38,
     });
     const pLeft = new THREE.Mesh(pillarGeo, gantryMat);
-    pLeft.position.set(-8.6, 2.9, 0);
+    pLeft.position.set(-gantryHalfSpan, 3.1, 0);
     const pRight = new THREE.Mesh(pillarGeo, gantryMat);
-    pRight.position.set(8.6, 2.9, 0);
-    const crossBeamGeo = new THREE.BoxGeometry(17.8, 1.1, 0.7);
+    pRight.position.set(gantryHalfSpan, 3.1, 0);
+    const crossBeamGeo = new THREE.BoxGeometry(gantryHalfSpan * 2 + 0.8, 1.1, 0.7);
     const crossBeam = new THREE.Mesh(crossBeamGeo, gantryMat);
-    crossBeam.position.set(0, 5.4, 0);
-    const bannerGeo = new THREE.BoxGeometry(11.5, 0.72, 0.76);
+    crossBeam.position.set(0, 5.8, 0);
+    const bannerGeo = new THREE.BoxGeometry(Math.min(18, gantryHalfSpan * 1.25), 0.72, 0.76);
     const bannerMat = new THREE.MeshStandardMaterial({
-      color: 0xdc2626,
-      emissive: 0x991b1b,
-      emissiveIntensity: 0.35,
+      color: meta.isDragStrip ? 0xf59e0b : meta.hasMedianDivider ? 0x059669 : 0xdc2626,
+      emissive: meta.isDragStrip ? 0xb45309 : meta.hasMedianDivider ? 0x047857 : 0x991b1b,
+      emissiveIntensity: 0.65,
       roughness: 0.4,
     });
     const banner = new THREE.Mesh(bannerGeo, bannerMat);
-    banner.position.set(0, 5.4, 0);
+    banner.position.set(0, 5.8, 0);
     gantry.add(pLeft, pRight, crossBeam, banner);
-    this.scene.add(gantry);
-    this.disposableGeometries.push(pillarGeo, crossBeamGeo, bannerGeo);
-    this.disposableMaterials.push(gantryMat, bannerMat);
+    freezeStaticObject(gantry);
+    this.worldGroup.add(gantry);
+    bag.geometries.push(pillarGeo, crossBeamGeo, bannerGeo);
+    bag.materials.push(gantryMat, bannerMat);
 
-    // 5. Trackside Street Lamps (every ~28 samples)
+    // 4b. Multi-part Roadside Fuel Station on EVERY map
+    const fuelS = samples[meta.fuelStation.sampleIdx];
+    const fuelGroup = buildFuelStationGroup(fuelS, meta.fuelStation, this.anisotropy, bag);
+    this.worldGroup.add(fuelGroup);
+    bag.lampBulbs.forEach((b) => this.lampBulbs.push(b));
+
+    // 4c. Map-specific signature scenery & landmarks (fixed maps only; Highway & Mountain use infinite chunks)
+    if (mapId === 'DRAG_STRIP') {
+      const dg = buildDragStripProps(samples, startIdx, this.anisotropy, bag);
+      freezeStaticObject(dg);
+      this.worldGroup.add(dg);
+    }
+
+    // 5. Trackside Street Lamps (skipping inside fuel station zone)
     const lampMat = new THREE.MeshStandardMaterial({
       color: 0xffe4b5,
       emissive: 0xffd28a,
-      emissiveIntensity: 0.1,
+      emissiveIntensity: 0.25,
       roughness: 0.2,
     });
     this.lampBulbs.push(lampMat);
-    const lampPoleGeo = new THREE.CylinderGeometry(0.08, 0.12, 6.2, 8);
-    const lampHeadGeo = new THREE.BoxGeometry(1.1, 0.16, 0.38);
-    const lampBulbGeo = new THREE.BoxGeometry(0.85, 0.1, 0.28);
+    const lampHeight = meta.hasMedianDivider ? 7.8 : 6.2;
+    const lampPoleGeo = new THREE.CylinderGeometry(0.08, 0.12, lampHeight, 8);
+    const lampHeadGeo = new THREE.BoxGeometry(1.2, 0.16, 0.38);
+    const lampBulbGeo = new THREE.BoxGeometry(0.95, 0.1, 0.28);
 
-    for (let i = 10; i < n; i += 24) {
+    const lampStep = meta.hasMedianDivider ? 20 : 24;
+    for (let i = 10; i < n; i += lampStep) {
       const s = samples[i];
-      const side = (i / 24) % 2 === 0 ? 1 : -1;
-      const lx = s.x + s.nx * (s.barrierHalfWidth + 0.9) * side;
-      const lz = s.z + s.nz * (s.barrierHalfWidth + 0.9) * side;
+      if (s.inFuelBay) continue;
+      const side = Math.floor(i / lampStep) % 2 === 0 ? 1 : -1;
+      const bw = side > 0 ? s.rightBarrierHalfWidth : s.leftBarrierHalfWidth;
+      const lx = s.x + s.nx * (bw + 0.9) * side;
+      const lz = s.z + s.nz * (bw + 0.9) * side;
       const pole = new THREE.Group();
       pole.position.set(lx, s.y, lz);
       pole.rotation.y = Math.atan2(-s.tx, -s.tz) + (side > 0 ? 0 : Math.PI);
 
       const post = new THREE.Mesh(lampPoleGeo, postMat);
-      post.position.y = 3.1;
+      post.position.y = lampHeight * 0.5;
       const arm = new THREE.Mesh(lampHeadGeo, gantryMat);
-      arm.position.set(-0.55, 6.15, 0);
+      arm.position.set(-0.6, lampHeight - 0.05, 0);
       const bulb = new THREE.Mesh(lampBulbGeo, lampMat);
-      bulb.position.set(-0.65, 6.06, 0);
+      bulb.position.set(-0.72, lampHeight - 0.14, 0);
       pole.add(post, arm, bulb);
-      this.scene.add(pole);
+      freezeStaticObject(pole);
+      this.worldGroup.add(pole);
     }
-    this.disposableGeometries.push(lampPoleGeo, lampHeadGeo, lampBulbGeo);
-    this.disposableMaterials.push(lampMat);
+    bag.geometries.push(lampPoleGeo, lampHeadGeo, lampBulbGeo);
+    bag.materials.push(lampMat);
 
     // 6. Instanced Pine Trees + Distant Mountain Perimeter
     const treeCount = 260;
@@ -822,15 +1366,16 @@ export class Drive3DScene {
     let tPlaced = 0;
     for (let i = 0; i < n && tPlaced < treeCount; i += 2) {
       const s = samples[i];
+      if (s.inFuelBay) continue;
       const side = tPlaced % 2 === 0 ? 1 : -1;
-      const lateral = (s.barrierHalfWidth + 6.5 + ((i * 17) % 34)) * side;
+      const bw = side > 0 ? s.rightBarrierHalfWidth : s.leftBarrierHalfWidth;
+      const lateral = (bw + 8.0 + ((i * 17) % 36)) * side;
       const tx = s.x + s.nx * lateral;
       const tz = s.z + s.nz * lateral;
-      // Ensure not overlapping another loop section (keep minimum clearance)
-      const scale = 0.82 + ((i * 29) % 38) / 100;
-      dummy.position.set(tx, Math.max(-0.35, s.y - 0.2), tz);
+      const scale = 0.82 + ((i * 29) % 42) / 100;
+      dummy.position.set(tx, Math.max(-0.35, s.y - 0.35), tz);
       dummy.rotation.set(0, (i * 1.1) % (Math.PI * 2), 0);
-      dummy.scale.set(scale, scale * (0.9 + ((i * 7) % 25) / 100), scale);
+      dummy.scale.set(scale, scale * (0.9 + ((i * 7) % 30) / 100), scale);
       dummy.updateMatrix();
       trunkInst.setMatrixAt(tPlaced, dummy.matrix);
       canopyInst.setMatrixAt(tPlaced, dummy.matrix);
@@ -842,12 +1387,14 @@ export class Drive3DScene {
     canopyInst.count = tPlaced;
     trunkInst.computeBoundingSphere();
     canopyInst.computeBoundingSphere();
-    this.scene.add(trunkInst, canopyInst);
-    this.disposableGeometries.push(trunkGeo, canopyGeo);
-    this.disposableMaterials.push(trunkMat, canopyMat);
+    freezeStaticObject(trunkInst);
+    freezeStaticObject(canopyInst);
+    this.worldGroup.add(trunkInst, canopyInst);
+    bag.geometries.push(trunkGeo, canopyGeo);
+    bag.materials.push(trunkMat, canopyMat);
 
-    // Distant Perimeter Hills/Mountains (2 layered rings for sweeping alpine depth)
-    const hillGeo = new THREE.ConeGeometry(165, 110, 7);
+    // Distant Perimeter Hills/Mountains scaled cleanly around track bounds
+    const hillGeo = new THREE.ConeGeometry(185, 130, 7);
     const hillMat = new THREE.MeshStandardMaterial({
       color: 0x2f4354,
       roughness: 0.94,
@@ -855,166 +1402,59 @@ export class Drive3DScene {
     });
     for (let i = 0; i < 24; i++) {
       const ang = (i / 24) * Math.PI * 2;
-      const rad = 980 + (i % 3) * 180;
+      const rad = worldRadius + 240 + (i % 3) * 180;
       const hill = new THREE.Mesh(hillGeo, hillMat);
-      hill.position.set(180 + Math.cos(ang) * rad, 45, -120 + Math.sin(ang) * rad);
-      hill.scale.set(1.3 + (i % 3) * 0.4, 0.95 + (i % 4) * 0.35, 1.2);
+      const heightScale = 1.0 + (i % 4) * 0.35;
+      hill.position.set(centerX + Math.cos(ang) * rad, 55, centerZ + Math.sin(ang) * rad);
+      hill.scale.set(1.4 + (i % 3) * 0.45, heightScale, 1.3);
       hill.rotation.y = ang;
-      this.scene.add(hill);
+      freezeStaticObject(hill);
+      this.worldGroup.add(hill);
     }
-    this.disposableGeometries.push(hillGeo);
-    this.disposableMaterials.push(hillMat);
+    bag.geometries.push(hillGeo);
+    bag.materials.push(hillMat);
 
-    // Reflective Centerline Cat's-Eye Highway Studs (glow crisply at Dusk/Night)
-    const studStep = 4;
-    const studCount = Math.floor(n / studStep);
-    const studGeo = new THREE.BoxGeometry(0.14, 0.035, 0.22);
-    const studMat = new THREE.MeshStandardMaterial({
-      color: 0xfef08a,
-      emissive: 0xfacc15,
-      emissiveIntensity: 0.65,
-      roughness: 0.25,
-    });
-    const studInst = new THREE.InstancedMesh(studGeo, studMat, studCount);
-    let sIdx = 0;
-    for (let i = 0; i < n && sIdx < studCount; i += studStep) {
-      const s = samples[i];
-      dummy.position.set(s.x, s.y + 0.03, s.z);
-      dummy.rotation.set(0, Math.atan2(-s.tx, -s.tz), 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      studInst.setMatrixAt(sIdx++, dummy.matrix);
+    // Reflective Centerline Cat's-Eye Studs (only on undivided roads)
+    if (!meta.hasMedianDivider) {
+      const studStep = 4;
+      const studCount = Math.floor(n / studStep);
+      const studGeo = new THREE.BoxGeometry(0.14, 0.035, 0.22);
+      const studMat = new THREE.MeshStandardMaterial({
+        color: 0xfef08a,
+        emissive: 0xfacc15,
+        emissiveIntensity: 1.45,
+        roughness: 0.25,
+      });
+      const studInst = new THREE.InstancedMesh(studGeo, studMat, studCount);
+      let sIdx = 0;
+      for (let i = 0; i < n && sIdx < studCount; i += studStep) {
+        const s = samples[i];
+        dummy.position.set(s.x, s.y + 0.03, s.z);
+        dummy.rotation.set(0, Math.atan2(-s.tx, -s.tz), 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        studInst.setMatrixAt(sIdx++, dummy.matrix);
+      }
+      studInst.count = sIdx;
+      studInst.computeBoundingSphere();
+      freezeStaticObject(studInst);
+      this.worldGroup.add(studInst);
+      bag.geometries.push(studGeo);
+      bag.materials.push(studMat);
     }
-    studInst.count = sIdx;
-    studInst.computeBoundingSphere();
-    this.scene.add(studInst);
-    this.disposableGeometries.push(studGeo);
-    this.disposableMaterials.push(studMat);
   }
 
   private buildTrafficPool() {
-    const winMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
-      metalness: 0.72,
-      roughness: 0.12,
-    });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.8 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.82, roughness: 0.22 });
-    this.disposableMaterials.push(winMat, darkMat, rimMat);
-
-    const wGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.22, 16);
-    wGeo.rotateZ(Math.PI / 2);
-
-    // Sculpted sloped sedan profile extruded smoothly along X
-    const profileShape = new THREE.Shape();
-    profileShape.moveTo(-2.25, 0.22);
-    profileShape.lineTo(2.22, 0.22);
-    profileShape.lineTo(2.26, 0.76);
-    profileShape.lineTo(1.66, 0.86);
-    profileShape.lineTo(1.04, 1.36);
-    profileShape.lineTo(-0.46, 1.38);
-    profileShape.lineTo(-1.18, 0.92);
-    profileShape.lineTo(-2.14, 0.76);
-    profileShape.lineTo(-2.25, 0.45);
-    profileShape.closePath();
-
-    const sculptedBodyGeo = new THREE.ExtrudeGeometry(profileShape, {
-      depth: 1.72,
-      bevelEnabled: true,
-      bevelThickness: 0.06,
-      bevelSize: 0.05,
-      bevelSegments: 2,
-    });
-    sculptedBodyGeo.translate(0, 0, -0.86);
-    sculptedBodyGeo.rotateY(-Math.PI / 2); // +X side profile -> -Z forward nose
-
-    const glassShape = new THREE.Shape();
-    glassShape.moveTo(1.58, 0.88);
-    glassShape.lineTo(1.0, 1.31);
-    glassShape.lineTo(-0.44, 1.33);
-    glassShape.lineTo(-1.12, 0.93);
-    glassShape.closePath();
-    const sculptedGlassGeo = new THREE.ExtrudeGeometry(glassShape, {
-      depth: 1.56,
-      bevelEnabled: false,
-    });
-    sculptedGlassGeo.translate(0, 0, -0.78);
-    sculptedGlassGeo.rotateY(-Math.PI / 2);
-
-    this.disposableGeometries.push(wGeo, sculptedBodyGeo, sculptedGlassGeo);
-
-    for (let i = 0; i < TRAFFIC_VEHICLE_COUNT; i++) {
-      const root = new THREE.Group();
-      const bodyMat = new THREE.MeshPhysicalMaterial({
-        color: 0xe2e8f0,
-        metalness: 0.45,
-        roughness: 0.24,
-        clearcoat: 0.95,
-      });
-      const headMat = new THREE.MeshStandardMaterial({
-        color: 0xf8fafc,
-        emissive: 0xfff3d1,
-        emissiveIntensity: 1.8,
-        roughness: 0.15,
-      });
-      const tailMat = new THREE.MeshStandardMaterial({
-        color: 0x7f1d1d,
-        emissive: 0xef4444,
-        emissiveIntensity: 0.9,
-        roughness: 0.25,
-      });
-      this.disposableMaterials.push(bodyMat, headMat, tailMat);
-
-      const shell = new THREE.Mesh(sculptedBodyGeo, bodyMat);
-      shell.castShadow = true;
-      shell.receiveShadow = true;
-      const glass = new THREE.Mesh(sculptedGlassGeo, winMat);
-
-      const grille = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.24, 0.08), darkMat);
-      grille.position.set(0, 0.5, -2.26);
-
-      const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.08), headMat);
-      hlL.position.set(-0.62, 0.64, -2.26);
-      const hlR = hlL.clone();
-      hlR.position.x = 0.62;
-
-      const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.08), tailMat);
-      tlL.position.set(-0.62, 0.72, 2.26);
-      const tlR = tlL.clone();
-      tlR.position.x = 0.62;
-
-      const wheels: THREE.Mesh[] = [];
-      const wCoords: [number, number][] = [
-        [-0.86, -1.35],
-        [0.86, -1.35],
-        [-0.86, 1.35],
-        [0.86, 1.35],
-      ];
-      for (const [wx, wz] of wCoords) {
-        const wm = new THREE.Mesh(wGeo, darkMat);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.24, 12), rimMat);
-        hub.rotation.z = Math.PI / 2;
-        wm.add(hub);
-        wm.position.set(wx, 0.34, wz);
-        wheels.push(wm);
-        root.add(wm);
-      }
-
-      root.add(shell, glass, grille, hlL, hlR, tlL, tlR);
-      this.trafficGroup.add(root);
-      this.trafficEntries.push({
-        root,
-        bodyMat,
-        colorCached: 0xe2e8f0,
-        wheels,
-        headMat,
-        tailMat,
-      });
+    this.trafficPool = createTrafficCarPool(TRAFFIC_VEHICLE_COUNT, this.anisotropy);
+    this.trafficEntries = this.trafficPool.entries;
+    for (let i = 0; i < this.trafficEntries.length; i++) {
+      this.trafficGroup.add(this.trafficEntries[i].root);
     }
   }
 
   public rebuildVehicle(variant: EngineVariant) {
     this.profile = getChassisProfile(variant);
+    this.shadowDirty = true;
     const p = this.profile;
 
     // Clean up previous engine bay GPU resources before clearing
@@ -1026,7 +1466,12 @@ export class Drive3DScene {
       this.engineBayHandle = null;
     }
 
-    // Clear previous vehicle / hood / wheels
+    // Clear previous vehicle / hood / wheels / flames
+    if (this.exhaustFlameMat) {
+      this.exhaustFlameMat.dispose();
+      this.exhaustFlameMat = null;
+    }
+    this.exhaustFlameMeshes = [];
     this.exteriorShellGroup.clear();
     this.hoodViewGroup.clear();
     this.wheelSteerPivots.forEach((w) => this.carRoot.remove(w));
@@ -1140,6 +1585,26 @@ export class Drive3DScene {
     const pipeR = new THREE.Mesh(pipeGeo, alloyMat);
     pipeR.position.set(W * 0.3, groundClear + 0.08, L * 0.5 + 0.06);
     this.exteriorShellGroup.add(pipeL, pipeR);
+
+    // Blooming additive 3D exhaust backfire flame cones
+    const flameGeo = new THREE.ConeGeometry(0.065, 0.44, 10);
+    flameGeo.rotateX(Math.PI / 2);
+    flameGeo.translate(0, 0, 0.22);
+    this.exhaustFlameMat = new THREE.MeshBasicMaterial({
+      color: 0xff8c1a,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const flameL = new THREE.Mesh(flameGeo, this.exhaustFlameMat);
+    flameL.position.set(-W * 0.3, groundClear + 0.08, L * 0.5 + 0.15);
+    flameL.visible = false;
+    const flameR = new THREE.Mesh(flameGeo, this.exhaustFlameMat);
+    flameR.position.set(W * 0.3, groundClear + 0.08, L * 0.5 + 0.15);
+    flameR.visible = false;
+    this.exteriorShellGroup.add(flameL, flameR);
+    this.exhaustFlameMeshes = [flameL, flameR];
 
     // Greenhouse Cabin Roof & Rear Deck (or Truck Bed)
     if (p.isTruck) {
@@ -1374,18 +1839,45 @@ export class Drive3DScene {
     trafficVehicles?: TrafficVehicleState[],
     trafficEnabled = true,
     cameraSettings?: Drive3DCameraSettings,
-    hoodOpen = false
+    hoodOpen = false,
+    bloomIntensity = 1.25,
+    motionBlurIntensity = 1.3,
+    flashActive = false
   ) {
     if (this.disposed) return;
 
     this.updateAtmosphere(timeOfDay, roadSurface);
 
-    // Keep sky dome centered on camera/car so horizon is infinite in every direction
+    // Keep sky dome & infinite terrain ground plane centered on player forever
     this.skyDome.position.set(drive3d.x, drive3d.y, drive3d.z);
+    if (isInfiniteMap(this.mapIdCached)) {
+      if (this.groundMesh) {
+        this.groundMesh.position.set(drive3d.x, -0.4, drive3d.z);
+      }
+      const latestVer = getInfiniteRoadVersion(this.mapIdCached);
+      if (latestVer !== this.infiniteRoadVersionCached) {
+        this.infiniteRoadVersionCached = latestVer;
+        this.infiniteChunkEntries.forEach((entry) => {
+          this.worldGroup.remove(entry.group);
+          entry.dispose();
+        });
+        this.infiniteChunkEntries.clear();
+        this.infiniteCenterChunkCached = -999999;
+      }
+      const centerChunk = Math.floor(drive3d.nearestTrackIdx / INFINITE_CHUNK_SAMPLES);
+      if (centerChunk !== this.infiniteCenterChunkCached) {
+        this.syncInfiniteChunks(centerChunk);
+      }
+    }
 
-    // 1. Update Car Root & Suspended Chassis Pitch / Roll / Heave
+    // 1. Update Car Root (including true road slope pitch) & Suspended Chassis Pitch / Roll / Heave
+    const targetRoadPitch = drive3d.roadPitchRad ?? 0;
+    const safePitchDt = Math.max(0.001, Math.min(0.05, dt));
+    this.smoothedRoadPitchRad +=
+      (targetRoadPitch - this.smoothedRoadPitchRad) * (1 - Math.exp(-10 * safePitchDt));
     this.carRoot.position.set(drive3d.x, drive3d.y, drive3d.z);
-    this.carRoot.rotation.set(0, drive3d.yaw, 0);
+    this.carRoot.rotation.order = 'YXZ';
+    this.carRoot.rotation.set(this.smoothedRoadPitchRad, drive3d.yaw, 0);
 
     this.chassisGroup.position.set(0, drive3d.heaveM, 0);
     // Outward 4-wheel suspension roll (+rollRad lowers outside -X / raises inside +X on right turns)
@@ -1422,10 +1914,11 @@ export class Drive3DScene {
 
     void speedUnit;
 
-    // Sync Traffic Vehicle Meshes
+    // Sync Traffic Vehicle Meshes (true 1:1 archetype proportions + slope/brake pitch + hazard/turn blinkers)
     this.trafficGroup.visible = trafficEnabled && Boolean(trafficVehicles && trafficVehicles.length > 0);
     if (this.trafficGroup.visible && trafficVehicles) {
       const darkLights = timeOfDay !== 'DAY';
+      const blinkOn = Math.floor(performance.now() / 240) % 2 === 0;
       for (let i = 0; i < this.trafficEntries.length; i++) {
         const entry = this.trafficEntries[i];
         const tv = trafficVehicles[i];
@@ -1435,32 +1928,54 @@ export class Drive3DScene {
         }
         entry.root.visible = true;
         entry.root.position.set(tv.x, tv.y, tv.z);
-        entry.root.rotation.set(0, tv.yaw, 0);
-        entry.root.scale.set(
-          tv.widthM / 1.78,
-          tv.heightM / 1.44,
-          tv.lengthM / 4.55
+        entry.root.rotation.order = 'YXZ';
+        entry.root.rotation.set(
+          (tv.roadPitchRad ?? 0) + (tv.brakePitchRad ?? 0),
+          tv.yaw,
+          0
         );
         if (entry.colorCached !== tv.colorHex) {
           entry.bodyMat.color.setHex(tv.colorHex);
           entry.colorCached = tv.colorHex;
         }
-        entry.headMat.emissiveIntensity = darkLights ? 3.2 : 1.1;
-        entry.tailMat.emissiveIntensity = tv.braking ? 3.4 : darkLights ? 1.5 : 0.45;
+        entry.headMat.emissiveIntensity = darkLights ? 3.2 : 1.35;
+        entry.tailMat.emissiveIntensity = tv.braking ? 4.2 : darkLights ? 1.6 : 0.55;
+        const leftBlink = Boolean((tv.hazardOn || tv.signalSide === -1) && blinkOn);
+        const rightBlink = Boolean((tv.hazardOn || tv.signalSide === 1) && blinkOn);
+        entry.blinkerLMat.emissiveIntensity = leftBlink ? 4.6 : 0;
+        entry.blinkerRMat.emissiveIntensity = rightBlink ? 4.6 : 0;
         for (let wi = 0; wi < entry.wheels.length; wi++) {
           entry.wheels[wi].rotation.x = -tv.wheelSpinRad;
         }
       }
     }
 
-    // Sun shadow follows car tightly
-    this.sunLight.target.position.set(drive3d.x, drive3d.y, drive3d.z);
-    if (timeOfDay === 'DAY') {
-      this.sunLight.position.set(drive3d.x + 80, drive3d.y + 120, drive3d.z + 60);
-    } else if (timeOfDay === 'DUSK') {
-      this.sunLight.position.set(drive3d.x - 110, drive3d.y + 32, drive3d.z - 70);
-    } else {
-      this.sunLight.position.set(drive3d.x + 40, drive3d.y + 85, drive3d.z - 55);
+    // Sun shadow follows car tightly — skip redundant 2048px shadow pass when completely parked
+    const carMovedForShadow =
+      this.shadowDirty ||
+      Math.abs(drive3d.x - this.lastShadowX) > 0.04 ||
+      Math.abs(drive3d.y - this.lastShadowY) > 0.04 ||
+      Math.abs(drive3d.z - this.lastShadowZ) > 0.04 ||
+      Math.abs(drive3d.yaw - this.lastShadowYaw) > 0.008 ||
+      Math.abs(this.hoodOpenFrac - targetHoodOpen) > 0.015;
+    if (carMovedForShadow || (this.trafficGroup.visible && ++this.shadowIdleSkip >= 6)) {
+      this.sunLight.target.position.set(drive3d.x, drive3d.y, drive3d.z);
+      if (timeOfDay === 'DAY') {
+        this.sunLight.position.set(drive3d.x + 80, drive3d.y + 120, drive3d.z + 60);
+      } else if (timeOfDay === 'DUSK') {
+        this.sunLight.position.set(drive3d.x - 110, drive3d.y + 32, drive3d.z - 70);
+      } else {
+        this.sunLight.position.set(drive3d.x + 40, drive3d.y + 85, drive3d.z - 55);
+      }
+      if (!this.isSoftwareGl) {
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+      this.lastShadowX = drive3d.x;
+      this.lastShadowY = drive3d.y;
+      this.lastShadowZ = drive3d.z;
+      this.lastShadowYaw = drive3d.yaw;
+      this.shadowDirty = false;
+      this.shadowIdleSkip = 0;
     }
 
     // 2. Articulate 4 Wheels (Steering on FL/FR, Wheel Spin, Suspension Vertical Travel)
@@ -1491,38 +2006,64 @@ export class Drive3DScene {
       this.wiperRightPivot.rotation.z = 0;
     }
 
-    // 5. Working Headlights, High Beams, Brake Lights, Reverse Lights & Turn Signals
+    // 5. Working Headlights, High Beams (+ momentary Flash-to-Pass), Brake Lights, Reverse Lights & Turn Signals
     const lowLit = sim.headlightMode === 'LOW' || (sim.headlightMode === 'AUTO' && isIgnOn);
-    const highLit = lowLit && isIgnOn && sim.highBeam;
+    const highLit = flashActive || (lowLit && isIgnOn && sim.highBeam);
     const parkLit = sim.headlightMode === 'PARK' || lowLit;
-    const beamIntensity = highLit ? 95 : lowLit ? 55 : parkLit ? 14 : 0;
-    const beamDist = highLit ? 190 : 120;
+    const beamIntensity = flashActive ? 130 : highLit ? 95 : lowLit ? 55 : parkLit ? 14 : 0;
+    const beamDist = highLit ? 205 : 120;
     this.headlightSpotL.intensity = beamIntensity;
     this.headlightSpotR.intensity = beamIntensity;
     this.headlightSpotL.distance = beamDist;
     this.headlightSpotR.distance = beamDist;
-    this.headlightSpotL.angle = highLit ? Math.PI / 4.2 : Math.PI / 5.5;
-    this.headlightSpotR.angle = highLit ? Math.PI / 4.2 : Math.PI / 5.5;
-    this.headlightLensMat.emissiveIntensity = highLit ? 3.2 : lowLit ? 2.2 : parkLit ? 0.9 : 0.05;
+    this.headlightSpotL.angle = highLit ? Math.PI / 4.0 : Math.PI / 5.5;
+    this.headlightSpotR.angle = highLit ? Math.PI / 4.0 : Math.PI / 5.5;
+    this.headlightLensMat.emissiveIntensity = flashActive ? 5.6 : highLit ? 4.8 : lowLit ? 3.2 : parkLit ? 1.4 : 0.08;
 
     const brakingNow = sim.brake > 0.08 || sim.brakeHold || sim.parkingBrake;
-    this.brakeLightMat.emissiveIntensity = brakingNow ? 2.6 : parkLit ? 0.8 : 0.05;
-    this.reverseLightMat.emissiveIntensity = isIgnOn && sim.gearSelector === 'R' ? 2.2 : 0;
+    this.brakeLightMat.emissiveIntensity = brakingNow ? 4.0 : parkLit ? 1.35 : 0.08;
+    this.reverseLightMat.emissiveIntensity = isIgnOn && sim.gearSelector === 'R' ? 3.4 : 0;
     this.turnLeftMat.emissiveIntensity =
-      sim.flasherPhaseOn && (sim.hazardOn || (isIgnOn && sim.turnSignal === 'LEFT')) ? 2.6 : 0;
+      sim.flasherPhaseOn && (sim.hazardOn || (isIgnOn && sim.turnSignal === 'LEFT')) ? 3.8 : 0;
     this.turnRightMat.emissiveIntensity =
-      sim.flasherPhaseOn && (sim.hazardOn || (isIgnOn && sim.turnSignal === 'RIGHT')) ? 2.6 : 0;
+      sim.flasherPhaseOn && (sim.hazardOn || (isIgnOn && sim.turnSignal === 'RIGHT')) ? 3.8 : 0;
 
-    // 6. Tire Smoke / Wet Spray / Snow Particle Emitter & Simulation
-    if (drive3d.tireSquealLevel > 0.14 || sim.tireSmokeAmount > 0.12) {
-      const spawnProb = Math.min(1, (drive3d.tireSquealLevel + sim.tireSmokeAmount) * 0.75);
+    // 6. Tire Smoke / Wet Spray / Snow + Overheating Engine Bay Steam Plumes
+    if (sim.engineSteamIntensity > 0.06 && Math.random() < Math.min(0.85, sim.engineSteamIntensity * 0.72)) {
+      const bayP = this.smokePool[this.smokeCursor];
+      this.smokeCursor = (this.smokeCursor + 1) % SMOKE_POOL_SIZE;
+      _v1.set((Math.random() - 0.5) * 0.44, this.hoodOpenFrac > 0.15 ? 0.85 : 0.72, -1.62 + (Math.random() - 0.5) * 0.35);
+      this.carRoot.localToWorld(_v1);
+      bayP.x = _v1.x;
+      bayP.y = _v1.y;
+      bayP.z = _v1.z;
+      bayP.vx = (Math.random() - 0.5) * 0.7;
+      bayP.vy = 1.45 + sim.engineSteamIntensity * 1.9 + Math.random() * 0.8;
+      bayP.vz = (Math.random() - 0.5) * 0.6 + (drive3d.worldSpeedKmh > 6 ? 0.5 : 0);
+      bayP.life = 0.001;
+      bayP.maxLife = 0.7 + Math.random() * 0.55;
+      bayP.scale = 0.28 + sim.engineSteamIntensity * 0.24;
+    }
+
+    if (
+      drive3d.tireSquealLevel > 0.14 ||
+      sim.tireSmokeAmount > 0.12 ||
+      ((drive3d.brakeTempC ?? 25) > 460 && sim.brake > 0.08 && drive3d.worldSpeedKmh > 12)
+    ) {
+      const hotBrakeSmoke = (drive3d.brakeTempC ?? 25) > 460 && sim.brake > 0.08;
+      const spawnProb = Math.min(
+        1,
+        (drive3d.tireSquealLevel + sim.tireSmokeAmount + (hotBrakeSmoke ? 0.55 : 0)) * 0.75
+      );
       if (Math.random() < spawnProb) {
-        const isRearSpin = sim.wheelSlipRatio > 0.08 || drive3d.rearOversteerRatio > drive3d.frontUndersteerRatio;
+        const isRearSpin =
+          !hotBrakeSmoke &&
+          (sim.wheelSlipRatio > 0.08 || drive3d.rearOversteerRatio > drive3d.frontUndersteerRatio);
         const startIdx = isRearSpin ? 2 : 0;
         const corner = this.wheelBasePositions[startIdx + (Math.random() > 0.5 ? 1 : 0)];
         if (corner) {
           _v1.copy(corner);
-          _v1.y = 0.18;
+          _v1.y = hotBrakeSmoke ? 0.34 : 0.18;
           this.carRoot.localToWorld(_v1);
           const p = this.smokePool[this.smokeCursor];
           this.smokeCursor = (this.smokeCursor + 1) % SMOKE_POOL_SIZE;
@@ -1530,11 +2071,11 @@ export class Drive3DScene {
           p.y = _v1.y;
           p.z = _v1.z + (Math.random() - 0.5) * 0.25;
           p.vx = (Math.random() - 0.5) * 1.4;
-          p.vy = 0.8 + Math.random() * 1.1;
+          p.vy = (hotBrakeSmoke ? 1.35 : 0.8) + Math.random() * 1.1;
           p.vz = (Math.random() - 0.5) * 1.4;
           p.life = 0.001;
-          p.maxLife = 0.55 + Math.random() * 0.45;
-          p.scale = 0.35;
+          p.maxLife = hotBrakeSmoke ? 0.72 + Math.random() * 0.45 : 0.55 + Math.random() * 0.45;
+          p.scale = hotBrakeSmoke ? 0.28 : 0.35;
         }
       }
     }
@@ -1710,8 +2251,145 @@ export class Drive3DScene {
     void _v3;
     void _quat;
 
+    // 8. Drive 3D Backfire Flame Bloom + Dynamic Radial Speed Motion Blur & Chroma
+    const safePostDt = Math.max(0.001, Math.min(0.05, dt));
+    const triggerFlame =
+      sim.isRunning &&
+      ((sim.shiftShock > 0.22 && sim.rpm > 3400) ||
+        sim.turboFlutterAmount > 0.44 ||
+        (sim.misfireActive && sim.misfireIntensity > 0.42 && sim.rpm > 1400) ||
+        (sim.rpm > 6400 && sim.throttle < 0.08 && sim.combustionRichness > 0.15));
+    const targetFlame = triggerFlame
+      ? Math.min(
+          1.25,
+          Math.max(
+            sim.shiftShock * 1.15,
+            sim.turboFlutterAmount * 0.95,
+            sim.rpm > 6400 && sim.throttle < 0.08 ? 0.78 : 0,
+            sim.misfireActive ? sim.misfireIntensity * 0.9 : 0
+          )
+        )
+      : 0;
+    this.backfireFlashLevel = Math.max(
+      targetFlame,
+      this.backfireFlashLevel * Math.exp(-15 * safePostDt)
+    );
+
+    if (this.exhaustFlameMat && this.exhaustFlameMeshes.length > 0) {
+      const showFlame = this.backfireFlashLevel > 0.05 && cameraMode === 'CHASE';
+      const flicker = 0.8 + Math.random() * 0.45;
+      const flameIntensity = this.backfireFlashLevel * flicker;
+      // HDR color (>1.0) so UnrealBloomPass blooms exhaust pops cleanly
+      this.exhaustFlameMat.color.setRGB(
+        2.6 * Math.max(0.4, flameIntensity),
+        1.15 * Math.max(0.3, flameIntensity),
+        0.28 + Math.max(0, flameIntensity - 0.5) * 0.9
+      );
+      this.exhaustFlameMat.opacity = Math.min(1, flameIntensity * 0.95);
+      for (let fi = 0; fi < this.exhaustFlameMeshes.length; fi++) {
+        const fm = this.exhaustFlameMeshes[fi];
+        fm.visible = showFlame;
+        if (showFlame) {
+          const zLen = 0.55 + flameIntensity * 1.25;
+          const rScale = 0.72 + flameIntensity * 0.55;
+          fm.scale.set(rScale, rScale, zLen);
+        }
+      }
+    }
+
+    const bloomScale = Math.max(0, Math.min(2.5, bloomIntensity));
+    const blurScale = Math.max(0, Math.min(2.5, motionBlurIntensity));
+
+    if (this.bloomPass) {
+      this.bloomPass.enabled = bloomScale > 0.015;
+      if (this.bloomPass.enabled) {
+        const steamBloom = Math.min(0.24, (sim.engineSteamIntensity || 0) * 0.24);
+        const speedBloom = Math.min(0.22, Math.max(0, drive3d.worldSpeedKmh - 70) / 850);
+        this.bloomPass.threshold = Math.max(
+          0.26,
+          this.baseBloomThreshold - Math.max(0, bloomScale - 1.0) * 0.16
+        );
+        this.bloomPass.strength =
+          (this.baseBloomStrength + this.backfireFlashLevel * 0.58 + steamBloom + speedBloom) *
+          bloomScale;
+        this.bloomPass.radius = Math.min(
+          1.25,
+          this.baseBloomRadius * (0.76 + Math.min(1.6, bloomScale) * 0.3)
+        );
+      }
+    }
+
+    if (this.motionBlurPass) {
+      const isEngineBay = cameraMode === 'ENGINE_BAY';
+      const camFactor = cameraMode === 'CHASE' ? 0.85 : cameraMode === 'HOOD' ? 1.12 : 1.0;
+      const speedBlur =
+        isEngineBay || blurScale <= 0.015
+          ? 0
+          : Math.pow(Math.max(0, drive3d.worldSpeedKmh - 14) / 175, 1.15) *
+            0.056 *
+            camFactor *
+            blurScale;
+      const throttlePunchBlur =
+        isEngineBay || blurScale <= 0.015
+          ? 0
+          : sim.isRunning && sim.throttle > 0.25 && sim.clutch < 0.4
+          ? (sim.throttle - 0.25) * 0.014 * Math.min(1.5, blurScale)
+          : 0;
+      const driftBlur =
+        isEngineBay || blurScale <= 0.015
+          ? 0
+          : Math.min(0.022, Math.max(0, Math.abs(drive3d.driftAngleDeg) - 5) * 0.00075) * blurScale;
+      const shiftKickBlur =
+        isEngineBay || blurScale <= 0.015
+          ? 0
+          : (Math.min(0.02, sim.shiftShock * 0.018) + this.backfireFlashLevel * 0.012) * blurScale;
+      const targetBlur = Math.min(0.15, speedBlur + throttlePunchBlur + driftBlur + shiftKickBlur);
+
+      const targetYawBlur =
+        isEngineBay || blurScale <= 0.015
+          ? 0
+          : Math.max(
+              -0.055,
+              Math.min(0.055, (drive3d.yawRate * 0.018 + (drive3d.driftAngleDeg / 55) * 0.02) * blurScale)
+            );
+
+      this.blurStrengthSmoothed +=
+        (targetBlur - this.blurStrengthSmoothed) * (1 - Math.exp(-12 * safePostDt));
+      if (this.blurStrengthSmoothed < 0.00015 && targetBlur === 0) {
+        this.blurStrengthSmoothed = 0;
+      }
+
+      this.yawBlurSmoothed +=
+        (targetYawBlur - this.yawBlurSmoothed) * (1 - Math.exp(-12 * safePostDt));
+      if (Math.abs(this.yawBlurSmoothed) < 0.00015 && targetYawBlur === 0) {
+        this.yawBlurSmoothed = 0;
+      }
+
+      const chromaTarget =
+        isEngineBay || blurScale <= 0.015
+          ? 0
+          : Math.min(
+              0.0065,
+              (Math.max(0, drive3d.worldSpeedKmh - 55) * 0.000022 + sim.shiftShock * 0.0022) *
+                blurScale
+            );
+      this.motionBlurPass.enabled =
+        this.blurStrengthSmoothed > 0.00015 ||
+        Math.abs(this.yawBlurSmoothed) > 0.00015 ||
+        chromaTarget > 0.00005;
+      this.motionBlurPass.uniforms.uBlurStrength.value = this.blurStrengthSmoothed;
+      this.motionBlurPass.uniforms.uYawBlur.value = this.yawBlurSmoothed;
+      this.motionBlurPass.uniforms.uChroma.value = chromaTarget;
+      const centerUniform = this.motionBlurPass.uniforms.uCenter.value as THREE.Vector2;
+      centerUniform.set(0.5, cameraMode === 'CHASE' ? 0.42 : 0.47);
+    }
+
     if (!this.isSoftwareGl) {
-      this.renderer.render(this.scene, this.camera);
+      if (this.composer) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
     } else {
       const nowMs = performance.now();
       if (!this.swRenderBusy && nowMs - this.lastSwRenderMs >= 65) {
@@ -1774,9 +2452,23 @@ export class Drive3DScene {
       this.engineBayHandle = null;
     }
 
+    this.clearInfiniteChunks();
+    disposeWorldBag(this.worldBag);
+    if (this.trafficPool) {
+      this.trafficPool.dispose();
+      this.trafficPool = null;
+    }
     this.disposableGeometries.forEach((g) => g.dispose());
     this.disposableMaterials.forEach((m) => m.dispose());
     this.disposableTextures.forEach((t) => t.dispose());
+    if (this.exhaustFlameMat) {
+      this.exhaustFlameMat.dispose();
+      this.exhaustFlameMat = null;
+    }
+    this.composer?.dispose();
+    this.composer = null;
+    this.bloomPass = null;
+    this.motionBlurPass = null;
     this.renderer.dispose();
 
     if (this.renderer.domElement.parentNode === this.container) {

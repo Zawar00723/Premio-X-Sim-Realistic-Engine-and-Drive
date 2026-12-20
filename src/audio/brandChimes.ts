@@ -2,6 +2,7 @@ import { BuzzerMode, EngineVariant } from '../types/simulator';
 
 export type BrandChimeProfile =
   | 'PREMIO'
+  | 'COROLLA_E140'
   | 'SUPRA_90S'
   | 'HONDA_VTEC'
   | 'FORD'
@@ -10,7 +11,9 @@ export type BrandChimeProfile =
   | 'MERCEDES_AMG'
   | 'NISSAN_GTR'
   | 'SUBARU_STI'
-  | 'MAZDA_FD3S';
+  | 'MAZDA_FD3S'
+  | 'LEXUS_LFA'
+  | 'FERRARI_812';
 
 export type ChimeAlertType =
   | 'STARTER'
@@ -20,6 +23,8 @@ export type ChimeAlertType =
 
 export function getBrandChimeProfile(variant: EngineVariant): BrandChimeProfile {
   switch (variant) {
+    case '2NZ-FE':
+      return 'COROLLA_E140';
     case '2JZ-GTE':
       return 'SUPRA_90S';
     case 'B16B-VTEC':
@@ -40,6 +45,10 @@ export function getBrandChimeProfile(variant: EngineVariant): BrandChimeProfile 
       return 'SUBARU_STI';
     case '13B-ROTARY':
       return 'MAZDA_FD3S';
+    case '1LR-V10':
+      return 'LEXUS_LFA';
+    case 'F140-V12':
+      return 'FERRARI_812';
     default:
       return 'PREMIO';
   }
@@ -48,15 +57,15 @@ export function getBrandChimeProfile(variant: EngineVariant): BrandChimeProfile 
 /**
  * Physical-model one-shot primitives:
  * Each brand sounds physically distinct (not just different pitch on the same oscillator):
- * - Ford: warm soft speaker-cone module with rounded "Doo" body + gentle octave warmth
- * - BMW E46: electromagnetic striker hitting a brass Check-Control gong cup (inharmonic partials + 2ms strike)
- * - VW: mellow German cabin-speaker "Ding-Dong" chordal chime with soft lowpass sheen
- * - Mercedes-AMG: crisp W204 luxury FM/glass-harpsichord chime
- * - Honda VTEC: '90s Nippon Seiki aluminum chime-bar bell with inharmonic 2.756x / 5.40x ring
- * - Toyota Supra: '90s tuned dual-bar steel "Kin-Kon" mechanical chime bell
- * - Nissan GT-R: ultra-clean modern R35 MFD polyphonic crystal chirp
- * - Subaru STI: razor-crisp quartz-crystal high cluster ping
- * - Mazda RX-7: '90s gritty analog reed buzzer + vintage analog bell + 2850 Hz rotary buzz
+ * - Ford: warm soft speaker-cone module ("Doo-Doo-Doo" A5-E5-C#5 triad chime)
+ * - BMW E46: under-dash gong module (OEM 65818360995) ~750 Hz @ 1.6 Hz reminder cadence
+ * - VW Mk5: VDO cluster board micro-speaker ~2150 Hz crisp single "ding" chime
+ * - Mercedes-AMG W204: cluster speaker ~2450 Hz rapid 3-beep seatbelt cadence
+ * - Honda VTEC (EK9/AP1): late-90s/00s sharp ~2950 Hz integrated piezo buzzer
+ * - Toyota Supra JZA80: '90s ~2220 Hz cluster electronic buzzer + steel "Kin-Kon" reverse chime
+ * - Nissan GT-R R35: ~2093 Hz clean combination-meter digital beep
+ * - Subaru STI (GD): ~2600 Hz insistent fast cluster magnetic/piezo buzzer
+ * - Mazda RX-7 FD3S: ~2480 Hz CPU dash electronic buzzer + 2850 Hz rotary shift alarm
  */
 
 function emitFordSpeakerChime(
@@ -512,6 +521,187 @@ function emitMazdaReedOrBell(
 }
 
 /**
+ * Soldered PCB instrument-cluster micro-speaker / piezo transducer emitter.
+ * Accurately models the narrowband ~2–3 kHz resonant cavity of OEM cluster buzzers
+ * (VW Mk5 SEI-SPEAKER03, Mercedes W204 IC piezo, Honda EK9/AP1, Supra JZA80,
+ * Nissan R35 combination meter, Subaru GD STI, Mazda FD3S CPU unit).
+ */
+function emitClusterSpeakerPulse(
+  ctx: AudioContext,
+  dest: AudioNode,
+  t: number,
+  hz: number,
+  dur: number,
+  amp: number,
+  opts: {
+    waveform?: OscillatorType;
+    decayMode?: 'CHIME' | 'BEEP';
+    resonanceQ?: number;
+    harmonicMix?: number;
+  } = {}
+): void {
+  const {
+    waveform = 'square',
+    decayMode = 'BEEP',
+    resonanceQ = 1.8,
+    harmonicMix = 0.28,
+  } = opts;
+
+  const mainOsc = ctx.createOscillator();
+  mainOsc.type = waveform;
+  mainOsc.frequency.setValueAtTime(hz, t);
+
+  // Subtle fundamental reinforcement so ~2.1–3.0 kHz transducers keep weight without piercing harshness
+  const bodyOsc = ctx.createOscillator();
+  bodyOsc.type = 'sine';
+  bodyOsc.frequency.setValueAtTime(hz, t);
+
+  const cavityBp = ctx.createBiquadFilter();
+  cavityBp.type = 'bandpass';
+  cavityBp.frequency.setValueAtTime(hz * 1.04, t);
+  cavityBp.Q.setValueAtTime(resonanceQ, t);
+
+  const highCut = ctx.createBiquadFilter();
+  highCut.type = 'lowpass';
+  highCut.frequency.setValueAtTime(Math.min(5800, hz * 2.15), t);
+  highCut.Q.value = 0.7;
+
+  const mainMix = ctx.createGain();
+  mainMix.gain.value = harmonicMix;
+
+  const bodyMix = ctx.createGain();
+  bodyMix.gain.value = 1 - harmonicMix * 0.5;
+
+  const env = ctx.createGain();
+  const peak = amp * 0.76;
+  env.gain.setValueAtTime(0.0005, t);
+  env.gain.linearRampToValueAtTime(peak, t + 0.0025);
+  if (decayMode === 'CHIME') {
+    env.gain.exponentialRampToValueAtTime(peak * 0.35, t + Math.min(0.08, dur * 0.35));
+    env.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+  } else {
+    env.gain.setValueAtTime(peak * 0.94, t + Math.max(0.015, dur - 0.012));
+    env.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+  }
+
+  mainOsc.connect(mainMix);
+  mainMix.connect(cavityBp);
+  bodyOsc.connect(bodyMix);
+  bodyMix.connect(cavityBp);
+  cavityBp.connect(highCut);
+  highCut.connect(env);
+  env.connect(dest);
+
+  mainOsc.start(t);
+  bodyOsc.start(t);
+  const stopAt = t + dur + 0.025;
+  mainOsc.stop(stopAt);
+  bodyOsc.stop(stopAt);
+}
+
+/**
+ * Lexus LFA (Yamaha-tuned luxury crystal bell chime):
+ * Pure fundamental sine + subtle octave shimmer & gentle 5th harmonic.
+ */
+function emitLexusCrystalChime(
+  ctx: AudioContext,
+  dest: AudioNode,
+  t: number,
+  hz: number,
+  dur: number,
+  amp: number
+): void {
+  const f1 = ctx.createOscillator();
+  const f2 = ctx.createOscillator();
+  const f3 = ctx.createOscillator();
+  const g2 = ctx.createGain();
+  const g3 = ctx.createGain();
+  const lp = ctx.createBiquadFilter();
+  const env = ctx.createGain();
+
+  f1.type = 'sine';
+  f1.frequency.setValueAtTime(hz, t);
+  f2.type = 'sine';
+  f2.frequency.setValueAtTime(hz * 2.002, t);
+  g2.gain.value = 0.16;
+  f3.type = 'sine';
+  f3.frequency.setValueAtTime(hz * 2.998, t);
+  g3.gain.value = 0.06;
+
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(4200, t);
+  lp.Q.value = 0.7;
+
+  env.gain.setValueAtTime(0.0005, t);
+  env.gain.linearRampToValueAtTime(amp * 0.92, t + 0.008);
+  env.gain.exponentialRampToValueAtTime(amp * 0.36, t + Math.min(0.11, dur * 0.42));
+  env.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+
+  f1.connect(lp);
+  f2.connect(g2);
+  g2.connect(lp);
+  f3.connect(g3);
+  g3.connect(lp);
+  lp.connect(env);
+  env.connect(dest);
+
+  const stopAt = t + dur + 0.03;
+  f1.start(t);
+  f2.start(t);
+  f3.start(t);
+  f1.stop(stopAt);
+  f2.stop(stopAt);
+  f3.stop(stopAt);
+}
+
+/**
+ * Ferrari 812 Superfast (Italian TFT precision metallic ding & F1 alert speaker):
+ * Crisp triangle core + subtle inharmonic metallic ping filtered through small aluminum dash bezel.
+ */
+function emitFerrariTftDing(
+  ctx: AudioContext,
+  dest: AudioNode,
+  t: number,
+  hz: number,
+  dur: number,
+  amp: number
+): void {
+  const core = ctx.createOscillator();
+  const ping = ctx.createOscillator();
+  const pingGain = ctx.createGain();
+  const bp = ctx.createBiquadFilter();
+  const env = ctx.createGain();
+
+  core.type = 'triangle';
+  core.frequency.setValueAtTime(hz, t);
+  ping.type = 'sine';
+  ping.frequency.setValueAtTime(hz * 1.498, t);
+  pingGain.gain.setValueAtTime(0.24, t);
+  pingGain.gain.exponentialRampToValueAtTime(0.02, t + Math.min(0.09, dur * 0.45));
+
+  bp.type = 'lowpass';
+  bp.frequency.setValueAtTime(Math.min(5200, hz * 3.1), t);
+  bp.Q.value = 1.3;
+
+  env.gain.setValueAtTime(0.0005, t);
+  env.gain.linearRampToValueAtTime(amp * 0.96, t + 0.004);
+  env.gain.exponentialRampToValueAtTime(amp * 0.3, t + Math.min(0.085, dur * 0.38));
+  env.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+
+  core.connect(bp);
+  ping.connect(pingGain);
+  pingGain.connect(bp);
+  bp.connect(env);
+  env.connect(dest);
+
+  const stopAt = t + dur + 0.025;
+  core.start(t);
+  ping.start(t);
+  core.stop(stopAt);
+  ping.stop(stopAt);
+}
+
+/**
  * Schedules one complete, brand-authentic multi-note or percussive chime phrase
  * at `startTime`, returning the exact total duration (in seconds) before the
  * next cycle should begin.
@@ -557,9 +747,17 @@ export function scheduleBrandChimeCycle(
         });
         return 1.75;
       }
-      // KEY_REMINDER, LIGHTS_ON, SEATBELT: Signature Ford 3-note "Doo-Doo-Doo" cadence
+      if (alert === 'SEATBELT') {
+        // Ford Belt-Minder (Mustang / F-250): iconic warm A-Major triad "Doo-Doo-Doo" (A5 -> E5 -> C#5)
+        const step = 0.21;
+        emitFordSpeakerChime(ctx, dest, startTime, 880.0, 0.2, amp);
+        emitFordSpeakerChime(ctx, dest, startTime + step, 659.25, 0.2, amp);
+        emitFordSpeakerChime(ctx, dest, startTime + step * 2, 554.37, 0.28, amp);
+        return 1.18;
+      }
+      // KEY_REMINDER, LIGHTS_ON: Signature Ford 3-note "Doo-Doo-Doo" cadence
       const step = alert === 'LIGHTS_ON' ? 0.19 : 0.24;
-      const pause = alert === 'LIGHTS_ON' ? 0.38 : alert === 'KEY_REMINDER' ? 0.68 : 0.85;
+      const pause = alert === 'LIGHTS_ON' ? 0.38 : 0.68;
       const lowNote = alert === 'LIGHTS_ON' ? 622.25 : 659.25;
       emitFordSpeakerChime(ctx, dest, startTime, 783.99, 0.2, amp);
       emitFordSpeakerChime(ctx, dest, startTime + step, lowNote, 0.2, amp);
@@ -591,9 +789,9 @@ export function scheduleBrandChimeCycle(
         emitBmwBrassGong(ctx, dest, startTime, 440.0, 0.85, amp * 1.12);
         return 1.15;
       }
-      // SEATBELT
-      emitBmwBrassGong(ctx, dest, startTime, 523.25, 0.78, amp * 1.05);
-      return 1.5;
+      // SEATBELT: BMW E46 under-dash gong module (~750 Hz hollow tone @ 1.6 Hz reminder rate)
+      emitBmwBrassGong(ctx, dest, startTime, 750.0, 0.42, amp * 1.02);
+      return 0.625;
     }
 
     case 'VW': {
@@ -634,10 +832,14 @@ export function scheduleBrandChimeCycle(
         emitVwMellowGong(ctx, dest, startTime, 739.99, 0.46, amp);
         return 0.85;
       }
-      // SEATBELT
-      emitVwMellowGong(ctx, dest, startTime, 880.0, 0.34, amp);
-      emitVwMellowGong(ctx, dest, startTime + 0.25, 659.25, 0.52, amp);
-      return 1.45;
+      // SEATBELT: VW Golf Mk5 VDO cluster PCB speaker (~2150 Hz crisp single VAG "ding")
+      emitClusterSpeakerPulse(ctx, dest, startTime, 2150.0, 0.3, amp * 0.95, {
+        waveform: 'triangle',
+        decayMode: 'CHIME',
+        resonanceQ: 2.1,
+        harmonicMix: 0.32,
+      });
+      return 0.82;
     }
 
     case 'MERCEDES_AMG': {
@@ -669,9 +871,16 @@ export function scheduleBrandChimeCycle(
         emitMercedesLuxuryChime(ctx, dest, startTime + 0.18, 987.77, 0.26, amp);
         return 1.15;
       }
-      // SEATBELT
-      emitMercedesLuxuryChime(ctx, dest, startTime, 880.0, 0.38, amp);
-      return 0.88;
+      // SEATBELT: Mercedes W204 IC cluster piezo rapid repeating 3-beep warning cadence (~2450 Hz)
+      [0, 0.16, 0.32].forEach((offset) => {
+        emitClusterSpeakerPulse(ctx, dest, startTime + offset, 2450.0, 0.095, amp * 0.88, {
+          waveform: 'square',
+          decayMode: 'BEEP',
+          resonanceQ: 2.2,
+          harmonicMix: 0.24,
+        });
+      });
+      return 1.02;
     }
 
     case 'HONDA_VTEC': {
@@ -699,9 +908,14 @@ export function scheduleBrandChimeCycle(
         emitHondaAluminumBell(ctx, dest, startTime, 1318.51, 0.24, amp * 0.98);
         return 0.39;
       }
-      // SEATBELT
-      emitHondaAluminumBell(ctx, dest, startTime, 1318.51, 0.28, amp * 0.95);
-      return 0.56;
+      // SEATBELT: Late-90s/00s Honda EK9/S2000 sharp integrated piezo warning beep (~2950 Hz)
+      emitClusterSpeakerPulse(ctx, dest, startTime, 2950.0, 0.18, amp * 0.85, {
+        waveform: 'square',
+        decayMode: 'BEEP',
+        resonanceQ: 2.4,
+        harmonicMix: 0.36,
+      });
+      return 0.52;
     }
 
     case 'SUPRA_90S': {
@@ -732,9 +946,14 @@ export function scheduleBrandChimeCycle(
         emitSupraKinKonBell(ctx, dest, startTime + 0.22, 783.99, 0.38, amp);
         return 1.12;
       }
-      // SEATBELT
-      emitSupraKinKonBell(ctx, dest, startTime, 987.77, 0.36, amp);
-      return 0.85;
+      // SEATBELT: '90s JZA80 Supra combination-meter ~2220 Hz piezo buzzer pulse
+      emitClusterSpeakerPulse(ctx, dest, startTime, 2220.0, 0.27, amp * 0.86, {
+        waveform: 'square',
+        decayMode: 'BEEP',
+        resonanceQ: 2.0,
+        harmonicMix: 0.32,
+      });
+      return 0.68;
     }
 
     case 'NISSAN_GTR': {
@@ -767,11 +986,14 @@ export function scheduleBrandChimeCycle(
         emitGtrDigitalChirp(ctx, dest, startTime + 0.1, 1567.98, 0.085, amp * 0.95);
         return 0.95;
       }
-      // SEATBELT: ascending 3-note modern Nissan chime
-      emitGtrDigitalChirp(ctx, dest, startTime, 987.77, 0.12, amp * 0.9);
-      emitGtrDigitalChirp(ctx, dest, startTime + 0.14, 1174.66, 0.12, amp * 0.92);
-      emitGtrDigitalChirp(ctx, dest, startTime + 0.28, 1479.98, 0.2, amp * 0.96);
-      return 1.4;
+      // SEATBELT: Nissan GT-R R35 combination meter steady medium-high electronic beep (~2093 Hz)
+      emitClusterSpeakerPulse(ctx, dest, startTime, 2093.0, 0.16, amp * 0.88, {
+        waveform: 'triangle',
+        decayMode: 'BEEP',
+        resonanceQ: 1.7,
+        harmonicMix: 0.22,
+      });
+      return 0.62;
     }
 
     case 'SUBARU_STI': {
@@ -801,9 +1023,14 @@ export function scheduleBrandChimeCycle(
         emitSubaruQuartzPing(ctx, dest, startTime, 1396.91, 0.14, amp * 0.96);
         return 0.31;
       }
-      // SEATBELT
-      emitSubaruQuartzPing(ctx, dest, startTime, 1396.91, 0.16, amp * 0.96);
-      return 0.5;
+      // SEATBELT: 2006 WRX STI insistent rapid high-pitched cluster buzzer (~2600 Hz)
+      emitClusterSpeakerPulse(ctx, dest, startTime, 2600.0, 0.16, amp * 0.86, {
+        waveform: 'square',
+        decayMode: 'BEEP',
+        resonanceQ: 2.3,
+        harmonicMix: 0.34,
+      });
+      return 0.42;
     }
 
     case 'MAZDA_FD3S': {
@@ -830,9 +1057,116 @@ export function scheduleBrandChimeCycle(
         emitMazdaReedOrBell(ctx, dest, startTime, 523.25, 0.24, amp * 0.88, 'REED_BUZZ');
         return 0.62;
       }
-      // SEATBELT
-      emitMazdaReedOrBell(ctx, dest, startTime, 698.46, 0.32, amp * 0.95, 'ANALOG_BELL');
+      // SEATBELT: '90s FD3S under-dash CPU rhythmic electronic buzzer (~2480 Hz)
+      emitClusterSpeakerPulse(ctx, dest, startTime, 2480.0, 0.22, amp * 0.85, {
+        waveform: 'square',
+        decayMode: 'BEEP',
+        resonanceQ: 2.2,
+        harmonicMix: 0.38,
+      });
+      return 0.64;
+    }
+
+    case 'COROLLA_E140': {
+      // 2012 Toyota Corolla E140 cluster micro-speaker chime (warm mellow sine/triangle electronic tone, slower relaxed pulse vs Premio piezo)
+      if (alert === 'REVERSE') {
+        emitVwMellowGong(ctx, dest, startTime, 1046.5, 0.16, amp * 0.88);
+        return 0.68;
+      }
+      if (alert === 'MONEY_SHIFT') {
+        emitGtrDigitalChirp(ctx, dest, startTime, 2349.32, 0.08, amp * 1.05);
+        return 0.16;
+      }
+      if (alert === 'STARTER') {
+        // Gentle E140 key-on confirmation chimes (G5-C6 clean soft electronic pings)
+        emitVwMellowGong(ctx, dest, startTime, 1567.98, 0.17, amp * 0.90);
+        emitVwMellowGong(ctx, dest, startTime + 0.21, 2093.0, 0.21, amp * 0.92);
+        return 0.65;
+      }
+      if (alert === 'LIGHTS_ON') {
+        emitVwMellowGong(ctx, dest, startTime, 1975.53, 0.34, amp * 0.88);
+        return 0.52;
+      }
+      if (alert === 'KEY_REMINDER') {
+        // Classic slow relaxed E140 door/key electronic ding-pause-ding (~1,760 Hz mellow)
+        emitVwMellowGong(ctx, dest, startTime, 1760.0, 0.20, amp * 0.92);
+        return 0.62;
+      }
+      // SEATBELT: E140 Corolla smooth 1,975 Hz rounded electronic chime (not Premio's sharp square piezo)
+      emitClusterSpeakerPulse(ctx, dest, startTime, 1975.53, 0.16, amp * 0.82, {
+        waveform: 'triangle',
+        decayMode: 'CHIME',
+        resonanceQ: 1.4,
+        harmonicMix: 0.16,
+      });
+      return 0.88;
+    }
+
+    case 'LEXUS_LFA': {
+      if (alert === 'REVERSE') {
+        emitLexusCrystalChime(ctx, dest, startTime, 1174.66, 0.24, amp * 0.82);
+        emitLexusCrystalChime(ctx, dest, startTime + 0.22, 1174.66, 0.26, amp * 0.72);
+        return 1.55;
+      }
+      if (alert === 'MONEY_SHIFT') {
+        [0, 0.075, 0.15].forEach((o) =>
+          emitLexusCrystalChime(ctx, dest, startTime + o, 2489.02, 0.11, amp * 0.98)
+        );
+        return 0.32;
+      }
+      if (alert === 'STARTER') {
+        // Signature Lexus LFA rising crystal glass triad (E6 -> G#6 -> B6)
+        emitLexusCrystalChime(ctx, dest, startTime, 1318.51, 0.28, amp * 0.86);
+        emitLexusCrystalChime(ctx, dest, startTime + 0.14, 1661.22, 0.28, amp * 0.88);
+        emitLexusCrystalChime(ctx, dest, startTime + 0.28, 1975.53, 0.42, amp * 0.92);
+        return 0.95;
+      }
+      if (alert === 'LIGHTS_ON') {
+        emitLexusCrystalChime(ctx, dest, startTime, 1108.73, 0.38, amp * 0.82);
+        emitLexusCrystalChime(ctx, dest, startTime + 0.08, 1318.51, 0.44, amp * 0.78);
+        return 1.1;
+      }
+      if (alert === 'KEY_REMINDER') {
+        emitLexusCrystalChime(ctx, dest, startTime, 880.0, 0.26, amp * 0.84);
+        emitLexusCrystalChime(ctx, dest, startTime + 0.18, 1318.51, 0.3, amp * 0.78);
+        return 1.05;
+      }
+      // SEATBELT: Lexus crystal luxury chime (~1480 Hz pure resonant bell)
+      emitLexusCrystalChime(ctx, dest, startTime, 1479.98, 0.24, amp * 0.84);
       return 0.92;
+    }
+
+    case 'FERRARI_812': {
+      if (alert === 'REVERSE') {
+        emitFerrariTftDing(ctx, dest, startTime, 739.99, 0.16, amp * 0.88);
+        emitFerrariTftDing(ctx, dest, startTime + 0.19, 739.99, 0.18, amp * 0.82);
+        return 1.35;
+      }
+      if (alert === 'MONEY_SHIFT') {
+        [0, 0.065, 0.13].forEach((o) =>
+          emitFerrariTftDing(ctx, dest, startTime + o, 2793.83, 0.09, amp * 1.06)
+        );
+        return 0.28;
+      }
+      if (alert === 'STARTER') {
+        // Signature Maranello ascending TFT check-ding (C6 -> G6)
+        emitFerrariTftDing(ctx, dest, startTime, 1046.5, 0.22, amp * 0.92);
+        emitFerrariTftDing(ctx, dest, startTime + 0.17, 1567.98, 0.34, amp * 0.96);
+        return 0.82;
+      }
+      if (alert === 'LIGHTS_ON') {
+        emitFerrariTftDing(ctx, dest, startTime, 1318.51, 0.16, amp * 0.92);
+        emitFerrariTftDing(ctx, dest, startTime + 0.14, 987.77, 0.26, amp * 0.88);
+        return 0.86;
+      }
+      if (alert === 'KEY_REMINDER') {
+        emitFerrariTftDing(ctx, dest, startTime, 783.99, 0.22, amp * 0.9);
+        return 0.84;
+      }
+      // SEATBELT: Crisp Italian supercar descending double-ding (A5 -> F5)
+      emitFerrariTftDing(ctx, dest, startTime, 880.0, 0.18, amp * 0.9);
+      emitFerrariTftDing(ctx, dest, startTime + 0.16, 698.46, 0.24, amp * 0.88);
+      return 1.05;
     }
 
     case 'PREMIO':
