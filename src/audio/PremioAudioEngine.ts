@@ -400,11 +400,11 @@ export class PremioAudioEngine {
     this.outputHighFilter.gain.value = 0;
 
     this.compressor = ctx.createDynamicsCompressor();
-    this.compressor.threshold.value = -14;
-    this.compressor.knee.value = 14;
-    this.compressor.ratio.value = 5.5;
-    this.compressor.attack.value = 0.003;
-    this.compressor.release.value = 0.16;
+    this.compressor.threshold.value = -6;
+    this.compressor.knee.value = 8;
+    this.compressor.ratio.value = 2.5;
+    this.compressor.attack.value = 0.014;
+    this.compressor.release.value = 0.12;
 
     this.masterGain = ctx.createGain();
     this.masterGain.gain.value = 0;
@@ -494,7 +494,7 @@ export class PremioAudioEngine {
     this.engineSynthBus.gain.value = 1.0;
 
     this.workletGain = ctx.createGain();
-    this.workletGain.gain.value = 1.85;
+    this.workletGain.gain.value = 1.65;
     this.workletGain.connect(this.engineSynthBus);
 
     this.combustPreSatBus.connect(this.vvtiBoostFilter);
@@ -1313,6 +1313,7 @@ export class PremioAudioEngine {
       }
 
       // Dual-Path Cabin vs Open Window Split
+      const isLfa = settings.engineVariant === '1LR-V10';
       const isRotary = spec.isRotary;
       const isSportsVoice =
         !spec.isDiesel &&
@@ -1331,65 +1332,73 @@ export class PremioAudioEngine {
       const acousticOpen = effectiveCrack <= 0.45 ? effectiveCrack : 0.45 + (effectiveCrack - 0.45) * 0.55;
       const exhaustCabinBleed = tuning.exhaustBark * 0.14;
       const cabinWeight = isCoyote
-        ? Math.max(0.45, 0.92 - acousticOpen * 0.6)
+        ? Math.max(0.45, 0.90 - acousticOpen * 0.58)
         : isRotary
         ? Math.max(0.40, 0.88 - acousticOpen * 0.64)
-        : isSportsVoice
+        : isLfa
         ? Math.max(0.38, 0.88 - acousticOpen * 0.65)
+        : isSportsVoice
+        ? Math.max(0.38, 0.88 - acousticOpen * 0.64)
         : isCorollaXli
-        ? Math.max(0.42, 0.91 - acousticOpen * 0.66)
+        ? Math.max(0.42, 0.90 - acousticOpen * 0.62)
         : spec.isDiesel
         ? Math.max(0.44, 0.89 - acousticOpen * 0.62)
-        : Math.max(0.4, 0.92 - acousticOpen * 0.68);
+        : Math.max(0.4, 0.90 - acousticOpen * 0.64);
       const windowWeight = isCoyote
-        ? Math.min(1.08, Math.max(0.16 + exhaustCabinBleed, acousticOpen * 1.05 + exhaustCabinBleed))
+        ? Math.min(1.10, Math.max(0.24 + exhaustCabinBleed, acousticOpen * 1.05 + exhaustCabinBleed))
         : isRotary
         ? Math.min(1.12, Math.max(0.32 + exhaustCabinBleed, acousticOpen * 1.08 + exhaustCabinBleed) + state.turboSpool * 0.08 + state.turboFlutterAmount * 0.10)
-        : isSportsVoice
+        : isLfa
         ? Math.min(1.12, Math.max(0.30 + exhaustCabinBleed, acousticOpen * 1.10 + exhaustCabinBleed) + state.turboSpool * 0.07 + state.turboFlutterAmount * 0.10 + (state.vtecEngaged ? 0.14 : 0))
+        : isSportsVoice
+        ? Math.min(1.14, Math.max(0.34 + exhaustCabinBleed, acousticOpen * 1.10 + exhaustCabinBleed) + state.turboSpool * 0.07 + state.turboFlutterAmount * 0.10 + (state.vtecEngaged ? 0.14 : 0))
         : isCorollaXli
-        ? Math.min(1.0, Math.max(0.06 + exhaustCabinBleed, acousticOpen * 0.98 + exhaustCabinBleed))
+        ? Math.min(1.02, Math.max(0.14 + exhaustCabinBleed, acousticOpen * 0.98 + exhaustCabinBleed))
         : spec.isDiesel
-        ? Math.min(1.06, Math.max(0.2 + exhaustCabinBleed, acousticOpen * 1.08 + exhaustCabinBleed))
-        : Math.min(0.98, acousticOpen * 1.02 + exhaustCabinBleed);
+        ? Math.min(1.08, Math.max(0.26 + exhaustCabinBleed, acousticOpen * 1.08 + exhaustCabinBleed))
+        : Math.min(1.0, Math.max(0.16 + exhaustCabinBleed, acousticOpen * 1.02 + exhaustCabinBleed));
       const rpmNormSafe = Math.min(1.25, (state.rpm * variantPitch) / Math.max(5000, tunedSpec.redlineRpm));
       const loadSafe = Math.max(state.throttle, state.torqueConverterSlip * 0.35);
 
-      const boomHz = isCoyote ? 86 : isRotary ? 82 : isAmgV8 ? 94 : isCorollaXli ? 112 : spec.isDiesel && spec.isV8 ? 90 : 105;
-      const boomDb = (isCoyote ? 5.8 : isRotary ? 3.2 : isAmgV8 ? 4.2 : isCorollaXli ? 2.5 : spec.isDiesel && spec.isV8 ? 3.6 : 2.2) + tuning.exhaustBark * 2.2;
+      const boomHz = isCoyote ? 82 : isRotary ? 82 : isAmgV8 ? 92 : isCorollaXli ? 108 : spec.isDiesel && spec.isV8 ? 88 : 102;
+      const boomDb = (isCoyote ? 5.2 : isRotary ? 3.2 : isAmgV8 ? 4.4 : isCorollaXli ? 2.8 : spec.isDiesel && spec.isV8 ? 3.8 : 2.6) + tuning.exhaustBark * 2.0;
       this.cabinBoomFilter!.frequency.setTargetAtTime(boomHz, now, 0.04);
       this.cabinBoomFilter!.gain.setTargetAtTime(boomDb, now, 0.04);
 
       const exhaustOpenHzBoost = tuning.exhaustBark * 1250 + tuning.intakeRoar * 650;
       const cabinLpHz = isCoyote
-        ? 450 + Math.min(1.15, rpmNormSafe) * 620 + loadSafe * 180 + exhaustOpenHzBoost * 0.65
+        ? 680 + Math.min(1.15, rpmNormSafe) * 1120 + loadSafe * 340 + exhaustOpenHzBoost * 0.65
         : isRotary
         ? 580 + Math.min(1.15, rpmNormSafe) * 1650 + loadSafe * 460 + state.turboSpool * 1250 + state.turboFlutterAmount * 900 + exhaustOpenHzBoost * 0.55
-        : isSportsVoice
+        : isLfa
         ? 880 + Math.min(1.15, rpmNormSafe) * 1150 + state.turboSpool * 1250 + state.turboFlutterAmount * 850 + (state.vtecEngaged ? 520 : 0) + exhaustOpenHzBoost * 0.5
+        : isSportsVoice
+        ? 1040 + Math.min(1.15, rpmNormSafe) * 1680 + loadSafe * 380 + state.turboSpool * 1250 + state.turboFlutterAmount * 850 + (state.vtecEngaged ? 620 : 0) + exhaustOpenHzBoost * 0.55
         : isCorollaXli
-        ? 315 + Math.min(1.15, rpmNormSafe) * 320 + loadSafe * 95 + exhaustOpenHzBoost * 0.55
+        ? 520 + Math.min(1.15, rpmNormSafe) * 780 + loadSafe * 210 + exhaustOpenHzBoost * 0.55
         : spec.isDiesel
-        ? 540 + Math.min(1.1, rpmNormSafe) * 620 + loadSafe * 310 + state.turboSpool * 720 + exhaustOpenHzBoost * 0.45
-        : 282 + Math.min(1, rpmNormSafe) * 42 + loadSafe * 26 + exhaustOpenHzBoost;
+        ? 680 + Math.min(1.1, rpmNormSafe) * 920 + loadSafe * 380 + state.turboSpool * 720 + exhaustOpenHzBoost * 0.45
+        : 540 + Math.min(1.1, rpmNormSafe) * 860 + loadSafe * 260 + exhaustOpenHzBoost;
       this.cabinLowpass1!.frequency.setTargetAtTime(cabinLpHz, now, 0.025);
       this.cabinLowpass2!.frequency.setTargetAtTime(
-        cabinLpHz + (isCoyote ? 180 : isRotary ? 280 : isSportsVoice ? 460 : isCorollaXli ? 110 : spec.isDiesel ? 240 : 40 + tuning.exhaustBark * 320),
+        cabinLpHz + (isCoyote ? 380 : isRotary ? 280 : isLfa ? 460 : isSportsVoice ? 760 : isCorollaXli ? 280 : spec.isDiesel ? 340 : 280 + tuning.exhaustBark * 320),
         now,
         0.025
       );
       this.windowLowpass!.frequency.setTargetAtTime(
         isCoyote
-          ? 4400 + effectiveCrack * 1600 + tuning.exhaustBark * 1800
+          ? 5200 + effectiveCrack * 2600 + tuning.exhaustBark * 1800
           : isRotary
           ? 3400 + effectiveCrack * 3600 + Math.min(1.1, rpmNormSafe) * 1400 + tuning.exhaustBark * 1200
-          : isSportsVoice
+          : isLfa
           ? 3600 + effectiveCrack * 4400 + tuning.exhaustBark * 1200
+          : isSportsVoice
+          ? 5200 + effectiveCrack * 5600 + tuning.exhaustBark * 1400
           : isCorollaXli
-          ? 2200 + effectiveCrack * 1600 + tuning.exhaustBark * 1500
+          ? 3400 + effectiveCrack * 2400 + tuning.exhaustBark * 1500
           : spec.isDiesel
-          ? 4200 + effectiveCrack * 1800 + tuning.exhaustBark * 1200
-          : 3600 + effectiveCrack * 2200 + tuning.exhaustBark * 1800,
+          ? 4800 + effectiveCrack * 2400 + tuning.exhaustBark * 1200
+          : 4200 + effectiveCrack * 2800 + tuning.exhaustBark * 1800,
         now,
         0.04
       );

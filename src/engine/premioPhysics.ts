@@ -460,7 +460,13 @@ function computeTarget6SpeedAutoGear(
   const wheelRpm = (speedKmh * 1000) / (60 * spec.tireCircumferenceM);
   const ratios = spec.gearRatios || GEAR_RATIOS_DSG_DQ250;
   const gearRpm = (g: number) => wheelRpm * (ratios[g] || 0) * spec.finalDrive;
-  const isSport = selector === 'S' || (brandModeActive && (spec.id === 'M156-V8' || spec.id === 'VR38-V6TT'));
+  const isSport =
+    selector === 'S' ||
+    (brandModeActive &&
+      (spec.id === 'M156-V8' ||
+        spec.id === 'VR38-V6TT' ||
+        spec.id === '1LR-V10' ||
+        spec.id === 'F140-V12'));
   const isTow = brandModeActive && spec.id === 'POWERSTROKE-V8';
   const isWinter2ndStart = brandModeActive && spec.id === '2.0-TDI' && selector === 'D';
   const kickPedal = rawPedal >= 0.72 ? Math.max(throttle, rawPedal) : throttle;
@@ -485,6 +491,13 @@ function computeTarget6SpeedAutoGear(
     spanUp = isSport || isTow ? 1550 : 1980;
     downRpmFloor = isTow ? 1320 : isSport ? 1220 : 920;
     kickdownCap = isSport || isTow ? 3250 : 2950;
+  } else if (spec.id === '1LR-V10' || spec.id === 'F140-V12') {
+    // High-revving NA V10/V12 supercars: smooth in D, screams to redline in SPORT/RACE or WOT
+    const red = spec.redlineRpm;
+    minUp = isSport ? 3600 : 2100;
+    spanUp = (isSport ? red - 100 : red - 220) - minUp;
+    downRpmFloor = isSport ? 2800 : 1350;
+    kickdownCap = red - 600;
   } else {
     // Petrol 6-DCT (GT-R VR38) & 6AT (AMG M156 V8): high-revving shift schedule
     const red = spec.redlineRpm;
@@ -1624,9 +1637,20 @@ export function stepSimulatorPhysics(
                 isDownshiftOverRev ? predictedTurbineRpm : Math.min(specs.fuelCutRpm - 160, predictedTurbineRpm)
               )
             : 0;
+          const isFerrariPaddle = specs.id === 'F140-V12';
+          const isLfaPaddle = specs.id === '1LR-V10';
+          const exoticFast = s.brandModeActive || s.gearSelector === 'S';
           s.shiftDuration =
             (requestedGear === 0
-              ? 0.10
+              ? 0.08
+              : isPaddlesMode && isFerrariPaddle
+              ? exoticFast
+                ? 0.045
+                : 0.065
+              : isPaddlesMode && isLfaPaddle
+              ? exoticFast
+                ? 0.08
+                : 0.11
               : isPaddlesMode
               ? 0.18
               : isManualRevMatch
@@ -1750,11 +1774,51 @@ export function stepSimulatorPhysics(
         : currentBlendedRatio;
       const fastRMode = specs.id === 'VR38-V6TT' && s.brandModeActive;
       const fastAmg = specs.id === 'M156-V8' && s.brandModeActive;
+      const isFerrariShift = specs.id === 'F140-V12';
+      const isLfaShift = specs.id === '1LR-V10';
+      const exoticSportShift = s.brandModeActive || s.gearSelector === 'S';
       const autoWearDelayMult = 1 + (1 - transFluidQuality) * 0.85 + (prev.transOverheated ? 0.35 : 0);
       const autoSlamMult = 1 + (1 - tfCond) * 0.95 + (1 - clutchHealth) * 0.45;
-      s.shiftDuration = (isEngagementFromNeutral ? 0.26 : fastRMode ? 0.09 : isDsg ? 0.14 : fastAmg ? 0.22 : 0.36) * autoWearDelayMult;
-      s.shiftCooldown = selectorChanged ? 0.18 : fastRMode ? 0.36 : isDsg ? 0.52 : fastAmg ? 0.48 : 0.72;
-      s.shiftShock = Math.max(-1, Math.min(1, (quietIdleDownshift ? 0 : reverseAtSpeed ? -1.0 : isEngagementFromNeutral ? 0.28 : isUpshift ? (isDsg ? 0.22 : 0.18) : -0.18) * (reverseAtSpeed ? 1 : autoSlamMult)));
+      s.shiftDuration =
+        (isEngagementFromNeutral
+          ? isFerrariShift || isLfaShift
+            ? 0.18
+            : 0.26
+          : isFerrariShift
+          ? exoticSportShift
+            ? 0.045
+            : 0.065
+          : isLfaShift
+          ? exoticSportShift
+            ? 0.08
+            : 0.11
+          : fastRMode
+          ? 0.09
+          : isDsg
+          ? 0.14
+          : fastAmg
+          ? 0.22
+          : 0.36) * autoWearDelayMult;
+      s.shiftCooldown = selectorChanged
+        ? isFerrariShift || isLfaShift
+          ? 0.12
+          : 0.18
+        : isFerrariShift
+        ? exoticSportShift
+          ? 0.16
+          : 0.22
+        : isLfaShift
+        ? exoticSportShift
+          ? 0.20
+          : 0.26
+        : fastRMode
+        ? 0.36
+        : isDsg
+        ? 0.52
+        : fastAmg
+        ? 0.48
+        : 0.72;
+      s.shiftShock = Math.max(-1, Math.min(1, (quietIdleDownshift ? 0 : reverseAtSpeed ? -1.0 : isEngagementFromNeutral ? 0.28 : isUpshift ? (isFerrariShift ? 0.32 : isLfaShift ? 0.28 : isDsg ? 0.22 : 0.18) : -0.18) * (reverseAtSpeed ? 1 : autoSlamMult)));
       if (reverseAtSpeed) {
         s.lastEventMessage = 'Reverse lockout · slow down!';
       }
@@ -2644,11 +2708,12 @@ export function stepSimulatorPhysics(
       const isReverse = s.actualGear === -1;
 
       // Wet dual-clutch launch slip & tight locked coupling on DSG6 / 6-DCT, or TC slip on 4AT/6AT/CVT
-      const launchStall = isDsg ? 1680 : specs.stallRpm;
-      const launchFadeSpeed = isDsg ? 14 : isCvt ? 24 : 55;
+      const isExoticDct = specs.id === '1LR-V10' || specs.id === 'F140-V12';
+      const launchStall = isExoticDct ? 4400 : isDsg ? 1680 : specs.stallRpm;
+      const launchFadeSpeed = isExoticDct ? 42 : isDsg ? 14 : isCvt ? 24 : 55;
       const launchBlend = Math.max(0, Math.min(1, 1 - s.speedKmh / launchFadeSpeed));
       const rawSlipRatio = s.rpm > 100 ? Math.max(0, Math.min(1, 1 - turbineRpm / Math.max(1, s.rpm))) : 1;
-      const slipRatio = isManual ? 0 : isDsg ? rawSlipRatio * (shiftActive ? 0.55 : launchBlend * 0.45) : rawSlipRatio * (1 - s.torqueConverterLockupBlend * 0.9);
+      const slipRatio = isManual ? 0 : isDsg ? rawSlipRatio * (shiftActive ? (isExoticDct ? 0.18 : 0.55) : launchBlend * (isExoticDct ? 0.22 : 0.45)) : rawSlipRatio * (1 - s.torqueConverterLockupBlend * 0.9);
       s.torqueConverterSlip = isManual ? (s.speedKmh < 12 && isThrottlePressed ? 0.35 : 0) : Math.max(isDsg ? 0 : 0.02, slipRatio);
 
       // Fluid torque converter stator multiplication (active below ~0.85 coupling speed ratio)
@@ -2951,10 +3016,26 @@ export function stepSimulatorPhysics(
           );
         }
       } else if (isDsg) {
+        const isLfaLaunch = specs.id === '1LR-V10';
+        const isFerrariLaunch = specs.id === 'F140-V12';
+        const isExoticLaunch = isLfaLaunch || isFerrariLaunch;
         const gtrLaunchControl =
           specs.id === 'VR38-V6TT' && s.brandModeActive && s.speedKmh < 3 && s.brake > 0.15 && isThrottlePressed;
+        const exoticLaunchHold =
+          isExoticLaunch && s.speedKmh < 3 && s.brake > 0.15 && isThrottlePressed;
+        const exoticLaunchTarget = isLfaLaunch
+          ? s.brandModeActive || s.gearSelector === 'S'
+            ? 5600
+            : 4600
+          : s.brandModeActive || s.gearSelector === 'S'
+          ? 5200
+          : 4400;
         const dsgSlipRpm = gtrLaunchControl
           ? Math.max(0, 4050 - turbineRpm) * effectiveThrottle
+          : exoticLaunchHold
+          ? Math.max(0, exoticLaunchTarget - turbineRpm) * effectiveThrottle
+          : isExoticLaunch && isThrottlePressed && s.speedKmh < launchFadeSpeed && s.actualGear === 1
+          ? launchBlend * Math.pow(effectiveThrottle, 0.72) * Math.max(0, exoticLaunchTarget - turbineRpm)
           : isThrottlePressed && s.speedKmh < 14
           ? launchBlend * effectiveThrottle * Math.max(0, stallTarget - turbineRpm)
           : 0;
@@ -3052,13 +3133,19 @@ export function stepSimulatorPhysics(
         : isBraking && !isThrottlePressed && !isOverRevMomentum
         ? 2.6
         : shiftActive
-        ? 3.8
+        ? specs.id === 'F140-V12'
+          ? 24.0
+          : specs.id === '1LR-V10'
+          ? 18.0
+          : 3.8
         : isCvt && isThrottlePressed
         ? 3.4
         : turbineRpm > s.rpm + 400
         ? 4.6
         : effectiveTargetRpm > s.rpm + 120 && isThrottlePressed
-        ? !isCvt && !isDsg && s.rpm < launchStall + 450
+        ? specs.id === '1LR-V10' || specs.id === 'F140-V12'
+          ? 11.5
+          : !isCvt && !isDsg && s.rpm < launchStall + 450
           ? 7.2
           : 4.0
         : s.torqueConverterLockupBlend > 0.7
@@ -3078,7 +3165,13 @@ export function stepSimulatorPhysics(
       const gearRpmStep = (effectiveTargetRpm - s.rpm) * Math.min(1, coupleRate * clampedDt);
       const maxGearSlew = isStartFlaringGear
         ? gearStartMaxSlew * clampedDt
-        : (specs.redlineRpm > 7500 ? 6800 : 5400) * (specs.tuning.revSpeedMult || 1.0) * clampedDt;
+        : (specs.id === '1LR-V10' || specs.id === 'F140-V12'
+            ? 12500
+            : specs.redlineRpm > 7500
+            ? 6800
+            : 5400) *
+          (specs.tuning.revSpeedMult || 1.0) *
+          clampedDt;
       s.rpm += gearRpmStep > 0 ? Math.min(gearRpmStep, maxGearSlew) : gearRpmStep;
 
       if (manualStallDragging && s.rpm < 280) {
@@ -3120,8 +3213,11 @@ export function stepSimulatorPhysics(
       // Real SAE crank-to-wheel drivetrain mechanical efficiency (gear mesh, diff, half-shafts, oil pump & CVT belt friction)
       const isOnDemandAtcStandby = specs.diffLockLabel === '4WD LOCK' && !s.diffLocked;
       const awdParasiticLoss = isAwdTraction ? (isOnDemandAtcStandby ? 0.018 : 0.032) : 0;
+      const isExoticTransaxle = specs.id === '1LR-V10' || specs.id === 'F140-V12';
       const drivetrainEff = isManual
         ? 0.895 - awdParasiticLoss
+        : isExoticTransaxle
+        ? 0.935 - awdParasiticLoss
         : isDsg
         ? 0.88 - awdParasiticLoss
         : isCvt
@@ -3189,8 +3285,9 @@ export function stepSimulatorPhysics(
       // During CVT ratio sweep (variator lengthening at near-constant engine RPM), engine flywheel angular acceleration is minimal
       const totalDriveRatio = Math.abs(effectiveLaunchRatio) * specs.finalDrive * transferRangeMult;
       const cvtFlywheelCouple = isCvt && s.cvtRatio < CVT_MAX_RATIO - 0.04 ? 0.25 : 1.0;
-      const rotationalMassFactor =
-        1 + 0.03 + Math.min(0.22, 0.00075 * totalDriveRatio * totalDriveRatio * cvtFlywheelCouple);
+      const rotationalMassFactor = isExoticTransaxle
+        ? 1 + 0.022 + Math.min(0.11, 0.00042 * totalDriveRatio * totalDriveRatio)
+        : 1 + 0.03 + Math.min(0.22, 0.00075 * totalDriveRatio * totalDriveRatio * cvtFlywheelCouple);
       const effectiveMassKg = vehicleMassKg * rotationalMassFactor;
       const brakeEffMassKg = vehicleMassKg * 1.035;
       const rawDriveForceN = driveTorqueAtWheels / wheelRadiusM + oscWheelForceN;
@@ -3227,6 +3324,8 @@ export function stepSimulatorPhysics(
           : 0.94
         : specs.driveLayout === 'FWD'
         ? Math.max(0.47, 0.59 - prevAccelGuess * 0.12)
+        : isExoticTransaxle
+        ? Math.min(0.71, 0.52 + prevAccelGuess * 0.17)
         : Math.min(0.61, 0.47 + prevAccelGuess * 0.13);
       const maxTractionForceN = vehicleMassKg * 9.81 * drivenAxleFrac * effectiveMu;
 

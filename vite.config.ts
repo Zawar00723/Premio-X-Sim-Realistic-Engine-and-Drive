@@ -22,7 +22,7 @@ function pwaDevSafetyPlugin(): Plugin {
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then((regs) => {
       regs.forEach((reg) => {
-        if (reg.active?.scriptURL.includes('dev-sw') || reg.installing?.scriptURL.includes('dev-sw') || reg.waiting?.scriptURL.includes('dev-sw')) {
+        if (reg.active?.scriptURL.includes('dev-sw') || reg.active?.scriptURL.endsWith('/sw.js') || reg.installing?.scriptURL.includes('dev-sw') || reg.installing?.scriptURL.endsWith('/sw.js') || reg.waiting?.scriptURL.includes('dev-sw') || reg.waiting?.scriptURL.endsWith('/sw.js')) {
           reg.unregister();
         }
       });
@@ -34,12 +34,12 @@ function pwaDevSafetyPlugin(): Plugin {
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        if (req.url && req.url.startsWith('/dev-sw.js')) {
+        if (req.url && (req.url.startsWith('/dev-sw.js') || req.url === '/sw.js' || req.url.startsWith('/sw.js?'))) {
           res.statusCode = 200;
           res.setHeader('Content-Type', 'application/javascript');
           res.setHeader('Cache-Control', 'no-store');
           res.end(
-            "self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',()=>self.registration.unregister());"
+            "self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',()=>{self.registration.unregister().then(()=>self.clients.matchAll()).then(cs=>cs.forEach(c=>c.navigate(c.url))).catch(()=>{});});"
           );
           return;
         }
@@ -92,12 +92,16 @@ export default defineConfig(() => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          navigateFallbackDenylist: [/^\/api\//, /^\/assets\//, /^\/audio\//],
         },
         devOptions: {
           enabled: false,
         },
       }),
     ],
+    build: {
+      target: 'es2020',
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

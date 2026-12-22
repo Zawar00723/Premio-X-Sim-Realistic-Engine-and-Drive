@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   BrandClusterProps,
-  ClusterOemTelltales,
+  IsoTelltaleIcon,
   arcPath,
   getClusterCommonFlags,
   polar,
@@ -38,10 +38,21 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
     odoValueText,
     lowFuelOn,
     highTempOn,
+    checkEngineOn,
+    oilWarnOn,
+    batteryWarnOn,
     doorWarnOn,
     brakeWarnOn,
     seatbeltWarnOn,
+    tailLampOn,
+    fogLampOn,
+    highBeamOn,
+    leftTurnOn,
+    rightTurnOn,
     onToggleOdoMode,
+    onToggleSeatbelt,
+    onToggleDoor,
+    onToggleTurn,
     stalkPressed = false,
     onStalkDown,
     onStalkUp,
@@ -55,8 +66,11 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
   const [lfaRevIndOn, setLfaRevIndOn] = useState(true);
   const [lfaLapRunning, setLfaLapRunning] = useState(false);
   const [lfaBrightnessIdx, setLfaBrightnessIdx] = useState(0); // 0=100%, 1=80%, 2=60%
+  // Ferrari 812 Superfast alternate Giallo Modena / Analog Speedo / STATUS view toggle
+  const [ferrariYellowMode, setFerrariYellowMode] = useState(false);
 
-  const { gearLabel, tempFrac } = getClusterCommonFlags(props);
+  const { gearLabel, tempFrac, absWarnOn, espWarnOn, tcsWarnOn } = getClusterCommonFlags(props);
+  const escWarnOn = espWarnOn || tcsWarnOn;
   const isMph = speedUnit === 'MPH';
   const unitLabel = isMph ? 'mph' : 'km/h';
   const speedVal = Math.max(0, isMph ? displaySpeedKmh * 0.621371 : displaySpeedKmh);
@@ -196,8 +210,10 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
         <g
           style={{
             opacity: lfaSlidRight && isPowered ? lfaBrightMult : 0,
-            transform: lfaSlidRight ? 'translateX(0px)' : 'translateX(-24px)',
-            transition: 'opacity 300ms ease, transform 500ms cubic-bezier(0.22, 1, 0.36, 1)',
+            transform: lfaSlidRight ? 'translateX(0px)' : 'translateX(-28px)',
+            transition: lfaSlidRight
+              ? 'opacity 620ms cubic-bezier(0.32, 0.04, 0.22, 1) 360ms, transform 1100ms cubic-bezier(0.32, 0.04, 0.22, 1) 120ms'
+              : 'opacity 320ms ease, transform 900ms cubic-bezier(0.32, 0.04, 0.22, 1)',
             pointerEvents: lfaSlidRight ? 'auto' : 'none',
           }}
         >
@@ -341,7 +357,11 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
         {/* === CURVED OUTER SIDE GAUGES (fade cleanly when motorized ring glides RIGHT) === */}
         <g
           opacity={lfaSlidRight ? 0 : mfdOpacity}
-          style={{ transition: 'opacity 260ms ease' }}
+          style={{
+            transition: lfaSlidRight
+              ? 'opacity 380ms ease'
+              : 'opacity 620ms cubic-bezier(0.32, 0.04, 0.22, 1) 420ms',
+          }}
         >
           {/* Upper-Left Curved Arc: Water Temp */}
           <path d={arcPath(cx, cy, arcR, leftTopStart, leftTopEnd)} fill="none" stroke="#334155" strokeWidth="14" strokeLinecap="butt" />
@@ -389,7 +409,7 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
         <g
           style={{
             transform: `translateX(${ringTranslateX}px)`,
-            transition: 'transform 540ms cubic-bezier(0.22, 1, 0.36, 1)',
+            transition: 'transform 1250ms cubic-bezier(0.32, 0.04, 0.22, 1)',
           }}
         >
           {/* Ambient Ring Warning Glow */}
@@ -579,7 +599,58 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
           </text>
         </g>
 
-        <ClusterOemTelltales props={props} y={312} />
+        {/* === INTEGRATED LEXUS LFA BLINKING TURN ARROWS & LIGHTING/WARNING ICONS === */}
+        {/* Top flanking turn arrows integrated flush into upper black lens */}
+        <IsoTelltaleIcon
+          kind="TURN_LEFT"
+          x={276}
+          y={28}
+          active={leftTurnOn}
+          isPowered={isPowered}
+          scale={1.08}
+          ghostOpacity={0.14}
+          title="Left Turn Signal (Tap to toggle)"
+          onClick={onToggleTurn ? () => onToggleTurn('LEFT') : undefined}
+        />
+        <IsoTelltaleIcon
+          kind="TURN_RIGHT"
+          x={644}
+          y={28}
+          active={rightTurnOn}
+          isPowered={isPowered}
+          scale={1.08}
+          ghostOpacity={0.14}
+          title="Right Turn Signal (Tap to toggle)"
+          onClick={onToggleTurn ? () => onToggleTurn('RIGHT') : undefined}
+        />
+
+        {/* Upper-left recessed lighting indicator pod */}
+        <g>
+          <rect x="20" y="14" width="108" height="28" rx="6" fill="#070a0f" stroke="#1e293b" strokeWidth="1" opacity="0.92" />
+          <IsoTelltaleIcon kind="TAIL_LAMP" x={40} y={28} active={tailLampOn} isPowered={isPowered} scale={0.95} title="Parking / Tail Lights" />
+          <IsoTelltaleIcon kind="HIGH_BEAM" x={74} y={28} active={highBeamOn} isPowered={isPowered} scale={0.95} title="High Beam" />
+          <IsoTelltaleIcon kind="FOG_LAMP" x={108} y={28} active={fogLampOn} isPowered={isPowered} scale={0.95} title="Fog Lights" />
+        </g>
+
+        {/* Lower-left recessed vehicle diagnostics pod */}
+        <g>
+          <rect x="20" y="284" width="164" height="28" rx="6" fill="#070a0f" stroke="#1e293b" strokeWidth="1" opacity="0.92" />
+          <IsoTelltaleIcon kind="CHECK_ENGINE" x={38} y={298} active={checkEngineOn} isPowered={isPowered} scale={0.92} title="Check Engine" />
+          <IsoTelltaleIcon kind="OIL" x={70} y={298} active={oilWarnOn} isPowered={isPowered} scale={0.9} title="Oil Pressure" />
+          <IsoTelltaleIcon kind="BATTERY" x={102} y={298} active={batteryWarnOn} isPowered={isPowered} scale={0.9} title="Battery / Charging" />
+          <IsoTelltaleIcon kind="COOLANT" x={134} y={298} active={highTempOn} isPowered={isPowered} scale={0.9} title="Coolant Temp" />
+          <IsoTelltaleIcon kind="FUEL" x={166} y={298} active={lowFuelOn} isPowered={isPowered} scale={0.9} title="Low Fuel" />
+        </g>
+
+        {/* Lower-right recessed safety & chassis pod */}
+        <g>
+          <rect x="726" y="284" width="174" height="28" rx="6" fill="#070a0f" stroke="#1e293b" strokeWidth="1" opacity="0.92" />
+          <IsoTelltaleIcon kind="BRAKE" x={746} y={298} active={brakeWarnOn} isPowered={isPowered} scale={0.95} title="Parking Brake / Brake System" />
+          <IsoTelltaleIcon kind="ABS" x={780} y={298} active={absWarnOn} isPowered={isPowered} scale={0.95} title="ABS" />
+          <IsoTelltaleIcon kind="ESC" x={814} y={298} active={escWarnOn} isPowered={isPowered} scale={0.95} title="VDIM / Traction Control" />
+          <IsoTelltaleIcon kind="SEATBELT" x={848} y={298} active={seatbeltWarnOn} isPowered={isPowered} scale={0.95} title="Seatbelt (Tap to toggle)" onClick={onToggleSeatbelt} />
+          <IsoTelltaleIcon kind="DOOR" x={880} y={298} active={doorWarnOn} isPowered={isPowered} scale={0.92} title="Door Open (Tap to toggle)" onClick={onToggleDoor} />
+        </g>
       </g>
     );
   }
@@ -654,6 +725,28 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
           <stop offset="0%" stopColor="#1f2024" />
           <stop offset="100%" stopColor="#07080a" />
         </linearGradient>
+        {/* Giallo Modena Yellow Tachometer Dial (matches reference image) */}
+        <radialGradient id="fer812GialloDial" cx="46%" cy="54%" r="58%">
+          <stop offset="0%" stopColor="#f8d81e" />
+          <stop offset="48%" stopColor="#dfb608" />
+          <stop offset="80%" stopColor="#9c7e09" />
+          <stop offset="100%" stopColor="#4f4007" />
+        </radialGradient>
+        {/* Deep Cobalt-Navy TFT Glass Gradients for Giallo / Classic Layout */}
+        <radialGradient id="fer812BlueLeftTft" cx="18%" cy="18%" r="95%">
+          <stop offset="0%" stopColor="#113c73" />
+          <stop offset="42%" stopColor="#071934" />
+          <stop offset="100%" stopColor="#02050c" />
+        </radialGradient>
+        <radialGradient id="fer812BlueRightTft" cx="78%" cy="18%" r="92%">
+          <stop offset="0%" stopColor="#1b58a3" />
+          <stop offset="44%" stopColor="#0a244b" />
+          <stop offset="100%" stopColor="#030711" />
+        </radialGradient>
+        <radialGradient id="fer812GearCavity" cx="50%" cy="40%" r="70%">
+          <stop offset="0%" stopColor="#261717" />
+          <stop offset="100%" stopColor="#0d090a" />
+        </radialGradient>
       </defs>
 
       {/* Outer Sculpted Alcantara / Carbon Housing */}
@@ -678,13 +771,96 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
         })}
       </g>
 
-      {/* === LEFT TFT SCREEN (Exact 2018 812 Superfast Layout) === */}
+      {/* === LEFT TFT SCREEN === */}
+      {ferrariYellowMode ? (() => {
+        const spCx = 171;
+        const spCy = 194;
+        const spStart = 128;
+        const spSweep = 284;
+        const spMax = isMph ? 220 : 360;
+        const spMajorCount = isMph ? 11 : 9;
+        const spFrac = Math.max(0, Math.min(1, speedVal / spMax));
+        const spAngle = spStart + spFrac * spSweep;
+        const spRad = (spAngle * Math.PI) / 180;
+        const snx = Math.cos(spRad);
+        const sny = Math.sin(spRad);
+        const spx = -sny;
+        const spy = snx;
+        const spNeedlePts = [
+          `${(spCx + snx * 74).toFixed(1)},${(spCy + sny * 74).toFixed(1)}`,
+          `${(spCx + snx * 10 + spx * 3.0).toFixed(1)},${(spCy + sny * 10 + spy * 3.0).toFixed(1)}`,
+          `${(spCx - snx * 12 + spx * 2.2).toFixed(1)},${(spCy - sny * 12 + spy * 2.2).toFixed(1)}`,
+          `${(spCx - snx * 12 - spx * 2.2).toFixed(1)},${(spCy - sny * 12 - spy * 2.2).toFixed(1)}`,
+          `${(spCx + snx * 10 - spx * 3.0).toFixed(1)},${(spCy + sny * 10 - spy * 3.0).toFixed(1)}`,
+        ].join(' ');
+        const spNeedleTipPts = [
+          `${(spCx + snx * 74).toFixed(1)},${(spCy + sny * 74).toFixed(1)}`,
+          `${(spCx + snx * 46 + spx * 2.0).toFixed(1)},${(spCy + sny * 46 + spy * 2.0).toFixed(1)}`,
+          `${(spCx + snx * 46 - spx * 2.0).toFixed(1)},${(spCy + sny * 46 - spy * 2.0).toFixed(1)}`,
+        ].join(' ');
+
+        return (
+          <g opacity={mfdOpacity}>
+            <rect x="26" y="88" width="290" height="196" rx="8" fill="url(#fer812BlueLeftTft)" stroke="#64748b" strokeWidth="2.4" />
+            {/* Top-left clock */}
+            <text x="38" y="109" fill="#f1f5f9" fontSize="13.5" fontWeight="700" fontFamily="ui-monospace, monospace">
+              {clockStr}
+            </text>
+            {/* Classic circular analog speedometer dial */}
+            <path d={arcPath(spCx, spCy, 83, spStart, spStart + spSweep)} fill="none" stroke="#dbeafe" strokeWidth="1.6" />
+            <path d={arcPath(spCx, spCy, 78, spStart, spStart + spSweep)} fill="none" stroke="#93c5fd" strokeWidth="0.9" opacity="0.6" />
+            {Array.from({ length: spMajorCount * 4 + 1 }).map((_, idx) => {
+              const frac = idx / (spMajorCount * 4);
+              const ang = spStart + frac * spSweep;
+              const isMajor = idx % 4 === 0;
+              const isHalf = idx % 2 === 0;
+              const p1 = polar(spCx, spCy, 78, ang);
+              const p2 = polar(spCx, spCy, isMajor ? 69 : isHalf ? 72.5 : 75, ang);
+              return (
+                <line
+                  key={`f8g-stk-${idx}`}
+                  x1={p1.x}
+                  y1={p1.y}
+                  x2={p2.x}
+                  y2={p2.y}
+                  stroke="#f8fafc"
+                  strokeWidth={isMajor ? 1.8 : isHalf ? 1.15 : 0.8}
+                  opacity={isMajor ? 1 : 0.82}
+                />
+              );
+            })}
+            {Array.from({ length: spMajorCount + 1 }).map((_, idx) => {
+              const val = Math.round((idx / spMajorCount) * spMax);
+              const ang = spStart + (idx / spMajorCount) * spSweep;
+              const p = polar(spCx, spCy, 56, ang);
+              return (
+                <text
+                  key={`f8g-snum-${idx}`}
+                  x={p.x}
+                  y={p.y + 4}
+                  textAnchor="middle"
+                  fill="#f8fafc"
+                  fontSize="11.5"
+                  fontWeight="700"
+                  fontFamily="ui-sans-serif, system-ui, sans-serif"
+                >
+                  {val}
+                </text>
+              );
+            })}
+            <text x={spCx} y={spCy - 22} textAnchor="middle" fill="#e2e8f0" fontSize="11" fontWeight="600" letterSpacing="0.4">
+              {unitLabel}
+            </text>
+            {/* Subtle blue glow hub & crisp tapered red-white needle */}
+            <polygon points={spNeedlePts} fill="#38bdf8" opacity="0.28" />
+            <polygon points={spNeedlePts} fill="#93c5fd" stroke="#0f172a" strokeWidth="0.6" opacity={isPowered ? 0.92 : 0.3} />
+            <polygon points={spNeedleTipPts} fill="#ef4444" stroke="#ffffff" strokeWidth="0.7" opacity={isPowered ? 1 : 0.3} />
+            <circle cx={spCx} cy={spCy} r="5.5" fill="#0f172a" stroke="#93c5fd" strokeWidth="1.3" />
+          </g>
+        );
+      })() : (
       <g opacity={mfdOpacity}>
         <rect x="26" y="88" width="290" height="196" rx="8" fill="#06070a" stroke="#64748b" strokeWidth="2.4" />
-        {/* Status Indicator Icon above left screen (Seatbelt) */}
-        <text x="190" y="72" textAnchor="middle" fill={seatbeltWarnOn ? '#ef4444' : '#475569'} fontSize="13" fontWeight="900">
-          {seatbeltWarnOn ? '⚠' : '●'}
-        </text>
 
         {/* Bright Yellow Angled Manettino Mode Badge */}
         <polygon points="36,96 154,96 138,118 36,118" fill={isRaceMode ? '#facc15' : '#e2e8f0'} />
@@ -787,18 +963,112 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
           </text>
         </g>
       </g>
+      )}
 
-      {/* === RIGHT TFT SCREEN (Exact 2018 812 Superfast Speedo Glass) === */}
+      {/* === RIGHT TFT SCREEN === */}
+      {ferrariYellowMode ? (
       <g opacity={mfdOpacity}>
-        {/* PARK Warning Light tucked in upper hood */}
-        <text x="652" y="72" fill={brakeWarnOn ? '#ef4444' : '#334155'} fontSize="10.5" fontWeight="900" letterSpacing="1.2">
-          PARK
+        <rect x="604" y="88" width="290" height="196" rx="8" fill="url(#fer812BlueRightTft)" stroke="#64748b" strokeWidth="2.4" />
+        {/* Top-left white/yellow Manettino mode tab */}
+        <polygon points="606,90 676,90 668,113 606,113" fill={isRaceMode ? '#facc15' : '#f1f5f9'} />
+        <text x="614" y="106" fill="#09090b" fontSize="12" fontWeight="900" letterSpacing="0.8">
+          {isRaceMode ? 'RACE' : 'SPORT'}
         </text>
+        {/* Top live lighting indicator icons + outside temp */}
+        <IsoTelltaleIcon kind="TAIL_LAMP" x={718} y={102} active={tailLampOn} isPowered={isPowered} scale={0.9} title="Parking / Tail Lights" />
+        <IsoTelltaleIcon kind="HIGH_BEAM" x={748} y={102} active={highBeamOn} isPowered={isPowered} scale={0.9} title="High Beam" />
+        <IsoTelltaleIcon kind="FOG_LAMP" x={778} y={102} active={fogLampOn} isPowered={isPowered} scale={0.9} title="Fog Lights" />
+        <text x="878" y="109" textAnchor="end" fill="#f8fafc" fontSize="16" fontWeight="700" fontFamily="ui-monospace, monospace">
+          {ambientDisplayVal}{tempUnit}
+        </text>
+
+        {/* Signature 812 superfast script bar across center */}
+        <g transform="translate(749, 174)">
+          <line x1="-132" y1="8" x2="132" y2="8" stroke="#dc2626" strokeWidth="1" opacity="0.55" />
+          <text x="-126" y="0" fill="#f8fafc" fontSize="22" fontWeight="900" fontStyle="italic" letterSpacing="-0.5">
+            812
+          </text>
+          <text x="-76" y="0" fill="#dc2626" fontSize="21" fontWeight="600" fontStyle="italic" letterSpacing="1.2">
+            superfast
+          </text>
+        </g>
+
+        {/* STATUS Header & Mini Bottom Menu Icons */}
+        <text x="749" y="207" textAnchor="middle" fill="#f1f5f9" fontSize="16" fontWeight="600" letterSpacing="2">
+          STATUS
+        </text>
+        <g transform="translate(658, 224)" stroke="#cbd5e1" strokeWidth="1.4" fill="none" opacity="0.88">
+          {/* Lane icon */}
+          <line x1="-6" y1="10" x2="-2" y2="-2" />
+          <line x1="6" y1="10" x2="2" y2="-2" />
+          <line x1="0" y1="10" x2="0" y2="4" />
+          {/* Ambient brightness icon */}
+          <g transform="translate(91, 4)">
+            <circle cx="0" cy="0" r="3.4" fill="#cbd5e1" stroke="none" />
+            <line x1="0" y1="-7" x2="0" y2="-5" />
+            <line x1="0" y1="5" x2="0" y2="7" />
+            <line x1="-7" y1="0" x2="-5" y2="0" />
+            <line x1="5" y1="0" x2="7" y2="0" />
+          </g>
+          {/* Settings gear icon */}
+          <g transform="translate(182, 4)">
+            <circle cx="0" cy="0" r="4.5" />
+            <circle cx="0" cy="0" r="1.6" fill="#cbd5e1" stroke="none" />
+          </g>
+        </g>
+
+        {/* Subtle divider above bottom status strip */}
+        <line x1="612" y1="246" x2="886" y2="246" stroke="#334155" strokeWidth="0.9" opacity="0.8" />
+
+        {/* Bottom Orange Segmented Fuel Bar (0 · 1/2 · 1) */}
+        <g transform="translate(616, 253)">
+          {Array.from({ length: 10 }).map((_, i) => {
+            const lit = isPowered && (i + 0.5) / 10 <= fuelFrac;
+            return (
+              <rect
+                key={`f8g-fl-${i}`}
+                x={i * 10}
+                y="1"
+                width="8"
+                height="11"
+                rx="0.8"
+                fill={lit ? (i <= 1 ? '#ef4444' : '#f97316') : '#1e293b'}
+                stroke={lit ? '#fed7aa' : '#475569'}
+                strokeWidth="0.4"
+              />
+            );
+          })}
+          <text x="0" y="23" fill="#cbd5e1" fontSize="8.5" fontWeight="700">0</text>
+          <text x="49" y="23" textAnchor="middle" fill="#cbd5e1" fontSize="8.5" fontWeight="700">1/2</text>
+          <text x="98" y="23" textAnchor="end" fill="#cbd5e1" fontSize="8.5" fontWeight="700">1</text>
+        </g>
+
+        {/* Bottom-right compact speed + tap-to-toggle ODO/TRIP */}
+        <g
+          onClick={onToggleOdoMode}
+          onPointerDown={onStalkDown}
+          onPointerUp={onStalkUp}
+          onPointerCancel={onStalkCancel}
+          style={{ cursor: 'pointer' }}
+        >
+          <text x="814" y="261" textAnchor="middle" fill="#94a3b8" fontSize="8.5" fontWeight="700">{unitLabel}</text>
+          <text x="814" y="276" textAnchor="middle" fill="#f8fafc" fontSize="16" fontWeight="800" fontFamily="ui-monospace, monospace">{speedDisplay}</text>
+          <text x="880" y="261" textAnchor="end" fill="#94a3b8" fontSize="8" fontWeight="700">{state.odoMode}</text>
+          <text x="880" y="276" textAnchor="end" fill={stalkPressed ? '#facc15' : '#e2e8f0'} fontSize="11.5" fontWeight="800" fontFamily="ui-monospace, monospace">
+            {odoValueText}
+          </text>
+        </g>
+      </g>
+      ) : (
+      <g opacity={mfdOpacity}>
         <rect x="604" y="88" width="290" height="196" rx="8" fill="url(#fer812RightGlass)" stroke="#64748b" strokeWidth="2.4" />
-        {/* Real Clock */}
+        {/* Real Clock + live lighting indicators in Right TFT header */}
         <text x="620" y="114" fill="#f8fafc" fontSize="14.5" fontWeight="700" fontFamily="ui-monospace, monospace">
           {clockStr}
         </text>
+        <IsoTelltaleIcon kind="TAIL_LAMP" x={810} y={108} active={tailLampOn} isPowered={isPowered} scale={0.92} title="Parking / Tail Lights" />
+        <IsoTelltaleIcon kind="HIGH_BEAM" x={840} y={108} active={highBeamOn} isPowered={isPowered} scale={0.92} title="High Beam" />
+        <IsoTelltaleIcon kind="FOG_LAMP" x={870} y={108} active={fogLampOn} isPowered={isPowered} scale={0.92} title="Fog Lights" />
         {/* Subtle Red Horizon Trim Line */}
         <line x1="614" y1="252" x2="884" y2="252" stroke="#dc2626" strokeWidth="1.2" opacity="0.85" />
         {/* Giant Hollow-Accent White Digital Speedometer */}
@@ -835,15 +1105,30 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
           {state.espEnabled ? 'E-DIFF ON' : 'CT OFF'}
         </text>
       </g>
+      )}
 
-      {/* === CENTER: Brushed Metallic Silver-White Ferrari Analog Tachometer === */}
+      {/* === CENTER: Ferrari Analog Tachometer (Silver or Giallo Modena Yellow) === */}
       <g>
         {/* Heavy Machined Carbon & Chrome Bezel Ring */}
         <circle cx={cx} cy={cy} r="138" fill="#18181b" stroke="url(#fer812Ring)" strokeWidth="8.5" />
-        <circle cx={cx} cy={cy} r="127" fill="url(#fer812SilverDial)" opacity={isPowered ? Math.max(0.28, dialOpacity) : 0.18} />
+        <circle
+          cx={cx}
+          cy={cy}
+          r="127"
+          fill={ferrariYellowMode ? 'url(#fer812GialloDial)' : 'url(#fer812SilverDial)'}
+          opacity={isPowered ? Math.max(0.28, dialOpacity) : 0.18}
+        />
         {/* Fine Double Inner Bezel Ring */}
-        <circle cx={cx} cy={cy} r="118" fill="none" stroke="#1f2937" strokeWidth="2.8" />
-        <circle cx={cx} cy={cy} r="113" fill="none" stroke="#475569" strokeWidth="1" opacity="0.55" />
+        <circle cx={cx} cy={cy} r="118" fill="none" stroke={ferrariYellowMode ? '#e5e7eb' : '#1f2937'} strokeWidth={ferrariYellowMode ? '1.8' : '2.8'} />
+        <circle cx={cx} cy={cy} r="113" fill="none" stroke={ferrariYellowMode ? '#fef9c3' : '#475569'} strokeWidth="1" opacity={ferrariYellowMode ? '0.6' : '0.55'} />
+        {ferrariYellowMode && (
+          <>
+            {/* Inner recessed tachometer accent ring seen in reference photo */}
+            <circle cx={cx} cy={cy} r="58" fill="none" stroke="#fef9c3" strokeWidth="1.2" opacity="0.65" />
+            <circle cx={cx} cy={cy} r="53" fill="none" stroke="#713f12" strokeWidth="0.8" opacity="0.55" />
+            <path d={arcPath(cx, cy, 55.5, 290, 355)} fill="none" stroke="#ef4444" strokeWidth="3.5" opacity="0.8" />
+          </>
+        )}
 
         {/* Thin Crisp Redline Arc (8.5..10 x1000) */}
         <path
@@ -851,7 +1136,7 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
           fill="#dc2626"
         />
 
-        {/* Crisp Black & Red Ticks 0..10 */}
+        {/* Crisp Ticks 0..10 */}
         {Array.from({ length: 41 }).map((_, idx) => {
           const val = idx * 250;
           const ang = startDeg + (val / maxRpm) * sweepDeg;
@@ -866,7 +1151,7 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
               y1={p1.y}
               x2={p2.x}
               y2={p2.y}
-              stroke={val >= 8500 ? '#dc2626' : '#0f172a'}
+              stroke={val >= 8500 ? '#dc2626' : ferrariYellowMode ? '#f8fafc' : '#0f172a'}
               strokeWidth={isMajor ? 2.6 : isHalf ? 1.5 : 1.0}
             />
           );
@@ -882,9 +1167,9 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
               x={p.x}
               y={p.y + 7}
               textAnchor="middle"
-              fill="#f8fafc"
-              stroke={num >= 9 ? '#dc2626' : '#09090b'}
-              strokeWidth="1.9"
+              fill={ferrariYellowMode ? (num >= 9 ? '#ef4444' : 'none') : '#f8fafc'}
+              stroke={num >= 9 ? '#dc2626' : ferrariYellowMode ? '#fefce8' : '#09090b'}
+              strokeWidth={ferrariYellowMode ? '1.8' : '1.9'}
               paintOrder="stroke fill"
               fontSize={num === 10 ? '18' : '21'}
               fontWeight="900"
@@ -897,48 +1182,190 @@ export const ExoticClusters: React.FC<BrandClusterProps> = (props) => {
         })}
 
         {/* Signature Left-Side Mini Emblem & Right-Side RPM Label */}
-        <circle cx={cx - 46} cy={cy + 4} r="14" fill="none" stroke="#334155" strokeWidth="1" opacity="0.45" />
-        <text x={cx - 46} y={cy + 8} textAnchor="middle" fill="#09090b" fontSize="9" fontWeight="900" fontStyle="italic">
+        <circle
+          cx={cx - 46}
+          cy={cy + 4}
+          r="14"
+          fill="none"
+          stroke={ferrariYellowMode ? '#fefce8' : '#334155'}
+          strokeWidth="1"
+          opacity={ferrariYellowMode ? '0.6' : '0.45'}
+        />
+        <text
+          x={cx - 46}
+          y={cy + 8}
+          textAnchor="middle"
+          fill={ferrariYellowMode ? '#ffffff' : '#09090b'}
+          fontSize="9"
+          fontWeight="900"
+          fontStyle="italic"
+        >
           V12
         </text>
-        <text x={cx + 42} y={cy - 4} textAnchor="middle" fill="#0f172a" fontSize="10" fontWeight="800" letterSpacing="0.8">
+        <text
+          x={cx + 42}
+          y={cy - 4}
+          textAnchor="middle"
+          fill={ferrariYellowMode ? '#fefce8' : '#0f172a'}
+          fontSize="10"
+          fontWeight="800"
+          letterSpacing="0.8"
+        >
           RPM
         </text>
-        <text x={cx + 42} y={cy + 7} textAnchor="middle" fill="#334155" fontSize="8" fontWeight="700">
+        <text
+          x={cx + 42}
+          y={cy + 7}
+          textAnchor="middle"
+          fill={ferrariYellowMode ? '#fef3c7' : '#334155'}
+          fontSize="8"
+          fontWeight="700"
+        >
           × 1000
         </text>
 
         {/* Iconic Sunken Trapezoidal Lower-Right Digital Gear Window */}
         <path
           d={`M ${cx + 12} ${cy + 16} L ${cx + 76} ${cy + 16} Q ${cx + 72} ${cy + 62} ${cx + 34} ${cy + 78} L ${cx + 6} ${cy + 40} Z`}
-          fill="#09090b"
-          stroke="#475569"
+          fill={ferrariYellowMode ? 'url(#fer812GearCavity)' : '#09090b'}
+          stroke={ferrariYellowMode ? '#78716c' : '#475569'}
           strokeWidth="2.2"
         />
+        {ferrariYellowMode && (
+          <polygon
+            points={`${cx + 19},${cy + 42} ${cx + 27},${cy + 42} ${cx + 23},${cy + 49}`}
+            fill="none"
+            stroke="#fb923c"
+            strokeWidth="1.2"
+            opacity="0.9"
+          />
+        )}
         <text
-          x={cx + 42}
-          y={cy + 52}
+          x={ferrariYellowMode ? cx + 45 : cx + 42}
+          y={ferrariYellowMode ? cy + 49 : cy + 52}
           textAnchor="middle"
-          fill={rpm >= 8500 ? '#ef4444' : '#f8fafc'}
-          fontSize="30"
+          fill={rpm >= 8500 ? '#ef4444' : ferrariYellowMode ? '#f97316' : '#f8fafc'}
+          fontSize={ferrariYellowMode ? '29' : '30'}
           fontWeight="900"
           fontFamily="ui-monospace, monospace"
         >
           {gearLabel}
         </text>
+        {ferrariYellowMode && (
+          <text
+            x={cx + 36}
+            y={cy + 64}
+            textAnchor="middle"
+            fill="#fb923c"
+            fontSize="9"
+            fontWeight="700"
+            letterSpacing="0.5"
+          >
+            {state.manualLockGear !== null ? 'man' : 'auto'}
+          </text>
+        )}
 
         {/* Sleek Metallic Tapered Needle with Blazing Crimson Tip */}
         {isPowered && Math.abs(rpmVelDeg) > 45 &&
           renderNeedleMotionTrails(cx, cy, rpmAngle, 18, 114, rpmVelDeg, '#dc2626', 3.2, 1.0)}
         <g opacity={isPowered || needleOpacity > 0.3 ? 1 : 0.25}>
-          <polygon points={ferNeedleOuter} fill="#334155" stroke="#0f172a" strokeWidth="1" />
+          <polygon
+            points={ferNeedleOuter}
+            fill={ferrariYellowMode ? '#111317' : '#334155'}
+            stroke="#0f172a"
+            strokeWidth="1"
+          />
           <polygon points={ferNeedleTip} fill="#dc2626" />
           <circle cx={cx} cy={cy} r="13" fill="#0f172a" stroke="#94a3b8" strokeWidth="2.2" />
           <circle cx={cx} cy={cy} r="5" fill="#1e293b" />
         </g>
       </g>
 
-      <ClusterOemTelltales props={props} y={311} />
+      {/* === CLICKABLE GIALLO / SILVER CLUSTER THEME TOGGLE BUTTON (matches LFA button placement) === */}
+      <g
+        onClick={(e) => {
+          e.stopPropagation();
+          setFerrariYellowMode((v) => !v);
+        }}
+        style={{ cursor: 'pointer' }}
+      >
+        <rect
+          x="788"
+          y="14"
+          width="116"
+          height="28"
+          rx="6"
+          fill={ferrariYellowMode ? '#facc15' : '#0f172a'}
+          stroke={ferrariYellowMode ? '#fef08a' : '#facc15'}
+          strokeWidth="1.3"
+        />
+        <text
+          x="846"
+          y="32"
+          textAnchor="middle"
+          fill={ferrariYellowMode ? '#09090b' : '#fef08a'}
+          fontSize="10.5"
+          fontWeight="800"
+          letterSpacing="1"
+        >
+          {ferrariYellowMode ? '◀ SILVER' : 'GIALLO ▸'}
+        </text>
+      </g>
+
+      {/* === SCULPTED FERRARI 812 UPPER BROW TELLTALE CHANNELS (matches real photo above both TFTs!) === */}
+      {/* Left Brow Channel above Left TFT */}
+      <g>
+        <path
+          d="M 40 82 Q 178 48 312 60 L 312 83 L 40 83 Z"
+          fill="#07090d"
+          stroke="#27272a"
+          strokeWidth="1"
+          opacity="0.92"
+        />
+        <IsoTelltaleIcon
+          kind="TURN_LEFT"
+          x={68}
+          y={72}
+          active={leftTurnOn}
+          isPowered={isPowered}
+          scale={0.96}
+          ghostOpacity={0.14}
+          title="Left Turn Signal (Tap to toggle)"
+          onClick={onToggleTurn ? () => onToggleTurn('LEFT') : undefined}
+        />
+        <IsoTelltaleIcon kind="CHECK_ENGINE" x={116} y={71} active={checkEngineOn} isPowered={isPowered} scale={0.9} title="Check Engine" />
+        <IsoTelltaleIcon kind="ABS" x={156} y={70} active={absWarnOn} isPowered={isPowered} scale={0.9} title="ABS" />
+        <IsoTelltaleIcon kind="ESC" x={196} y={69} active={escWarnOn} isPowered={isPowered} scale={0.9} title="CST / Traction Control" />
+        <IsoTelltaleIcon kind="SEATBELT" x={236} y={69} active={seatbeltWarnOn} isPowered={isPowered} scale={0.9} title="Seatbelt (Tap to toggle)" onClick={onToggleSeatbelt} />
+        <IsoTelltaleIcon kind="DOOR" x={278} y={69} active={doorWarnOn} isPowered={isPowered} scale={0.88} title="Door Open (Tap to toggle)" onClick={onToggleDoor} />
+      </g>
+
+      {/* Right Brow Channel above Right TFT */}
+      <g>
+        <path
+          d="M 608 60 Q 742 48 880 82 L 880 83 L 608 83 Z"
+          fill="#07090d"
+          stroke="#27272a"
+          strokeWidth="1"
+          opacity="0.92"
+        />
+        <IsoTelltaleIcon kind="BRAKE" x={638} y={69} active={brakeWarnOn} isPowered={isPowered} scale={0.92} title="Parking Brake / Brake System" />
+        <IsoTelltaleIcon kind="BATTERY" x={678} y={69} active={batteryWarnOn} isPowered={isPowered} scale={0.9} title="Battery / Charging" />
+        <IsoTelltaleIcon kind="OIL" x={718} y={69} active={oilWarnOn} isPowered={isPowered} scale={0.88} title="Oil Pressure" />
+        <IsoTelltaleIcon kind="COOLANT" x={758} y={70} active={highTempOn} isPowered={isPowered} scale={0.88} title="Coolant Temp" />
+        <IsoTelltaleIcon kind="FUEL" x={796} y={71} active={lowFuelOn} isPowered={isPowered} scale={0.88} title="Low Fuel" />
+        <IsoTelltaleIcon
+          kind="TURN_RIGHT"
+          x={852}
+          y={72}
+          active={rightTurnOn}
+          isPowered={isPowered}
+          scale={0.96}
+          ghostOpacity={0.14}
+          title="Right Turn Signal (Tap to toggle)"
+          onClick={onToggleTurn ? () => onToggleTurn('RIGHT') : undefined}
+        />
+      </g>
     </g>
   );
 };

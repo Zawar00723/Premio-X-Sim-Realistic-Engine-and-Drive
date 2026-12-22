@@ -6,7 +6,7 @@ export type Drive3DCameraMode = 'CABIN' | 'HOOD' | 'CHASE' | 'ENGINE_BAY';
 
 export type Drive3DTimeOfDay = 'DAY' | 'DUSK' | 'NIGHT';
 
-export type Drive3DSteerStyle = 'WHEEL' | 'BUTTONS';
+export type Drive3DSteerStyle = 'WHEEL' | 'BUTTONS' | 'GYRO';
 
 export type Drive3DMapId = 'CIRCUIT' | 'MOUNTAIN' | 'HIGHWAY' | 'DRAG_STRIP';
 
@@ -45,12 +45,17 @@ export interface Drive3DCameraSettings {
   chaseDistScale: number;
 }
 
+export type TrafficIntensity = 'LOW' | 'NORMAL' | 'HEAVY' | 'RUSH';
+
 export interface Drive3DPreferences {
   appMode: AppMode;
   cameraMode: Drive3DCameraMode;
   timeOfDay: Drive3DTimeOfDay;
   trafficEnabled: boolean;
+  trafficIntensity: TrafficIntensity;
+  trafficManiacs: number;
   steerStyle: Drive3DSteerStyle;
+  gyroSensitivity?: number;
   mapId: Drive3DMapId;
   cameraSettings: Drive3DCameraSettings;
 }
@@ -69,7 +74,15 @@ export type CabinTrimStyle =
   | 'STI_RALLY'
   | 'RX7_JDM';
 
-export type TrafficVehicleKind = 'SEDAN' | 'COUPE' | 'SUV' | 'PICKUP' | 'VAN';
+export type TrafficVehicleKind =
+  | 'SEDAN'
+  | 'COUPE'
+  | 'SUV'
+  | 'PICKUP'
+  | 'VAN'
+  | 'COMPACT'
+  | 'COACH'
+  | 'TRUCK';
 
 export type TrafficVehicleClass = 'LTV' | 'HTV';
 
@@ -78,7 +91,8 @@ export type TrafficDriverBehavior =
   | 'SPEEDER'
   | 'SLOW_CRUISER'
   | 'STUBBORN'
-  | 'AGGRESSIVE';
+  | 'AGGRESSIVE'
+  | 'MANIAC';
 
 export interface TrafficVehicleState {
   id: number;

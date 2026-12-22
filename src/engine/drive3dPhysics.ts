@@ -709,8 +709,11 @@ export function stepDrive3DPhysics(
         (1.0 - (1 - lockBlend3d) * (0.025 + Math.min(0.045, slip3d * 0.07)));
     const isOnDemandAtcStandby3d = fullSpec.diffLockLabel === '4WD LOCK' && !sim.diffLocked;
     const awdLoss3d = isAwd ? (isOnDemandAtcStandby3d ? 0.018 : 0.032) : 0;
+    const isExotic3d = fullSpec.id === '1LR-V10' || fullSpec.id === 'F140-V12';
     const drivetrainEff = isManual
       ? 0.895 - awdLoss3d
+      : isExotic3d
+      ? 0.935 - awdLoss3d
       : isDsg
       ? 0.88 - awdLoss3d
       : isCvt
@@ -734,6 +737,10 @@ export function stepDrive3DPhysics(
       sim.shiftBlendProgress < 0.95
         ? isManual
           ? 0.22
+          : fullSpec.id === 'F140-V12'
+          ? 0.96
+          : fullSpec.id === '1LR-V10'
+          ? 0.92
           : isDsg
           ? 0.80
           : isAt6_3d
@@ -1220,24 +1227,73 @@ export function stepDrive3DPhysics(
     y = postTrack.groundY;
 
     if (postTrack.barrierPenetrationM > 0) {
-      // Push car back inside barrier & reflect outward velocity component
-      x += postTrack.barrierNormalX * postTrack.barrierPenetrationM;
-      z += postTrack.barrierNormalZ * postTrack.barrierPenetrationM;
+      // Decompose world velocity along unit barrier normal & tangent so glancing hits scrape smoothly
+      const nLen = Math.hypot(postTrack.barrierNormalX, postTrack.barrierNormalZ) || 1;
+      const wnx = postTrack.barrierNormalX / nLen;
+      const wnz = postTrack.barrierNormalZ / nLen;
+      x += wnx * (postTrack.barrierPenetrationM + 0.015);
+      z += wnz * (postTrack.barrierPenetrationM + 0.015);
 
-      const vn = worldVx * postTrack.barrierNormalX + worldVz * postTrack.barrierNormalZ;
+      const vn = worldVx * wnx + worldVz * wnz;
+      const wtx = -wnz;
+      const wtz = wnx;
+      let vt = worldVx * wtx + worldVz * wtz;
+      const absVt = Math.abs(vt);
+
+      let newVn = vn;
       if (vn < 0) {
-        const impactStrength = Math.min(1, Math.abs(vn) / 14);
-        wallImpactShock = Math.max(wallImpactShock, impactStrength);
-        // Project bounce back into vehicle local velocities & scrub speed
-        const pushVx = -postTrack.barrierNormalX * vn * 1.32;
-        const pushVz = -postTrack.barrierNormalZ * vn * 1.32;
-        const nextWorldVx = (worldVx + pushVx) * 0.84;
-        const nextWorldVz = (worldVz + pushVz) * 0.84;
+        const absVn = -vn;
+        const impactStrength = Math.min(1, absVn / 15);
+        wallImpactShock = Math.max(wallImpactShock, absVn > 1.2 ? impactStrength : 0.18);
 
-        vx = nextWorldVx * -sinY + nextWorldVz * -cosY;
-        vz = nextWorldVx * cosY + nextWorldVz * -sinY;
-        yawRate *= 0.45;
+        // Controlled low bounce so grazing hits stay along the rail instead of pinballing into traffic
+        newVn = Math.min(2.0, absVn * 0.18);
+
+        // One-shot perpendicular impact scrub only on noticeable hits (never kills speed per substep)
+        if (absVn > 1.8) {
+          const impactScrub = Math.min(0.16, (absVn - 1.8) * 0.012);
+          vt *= 1 - impactScrub;
+        }
+
+        // Gently guide nose parallel to the barrier on glancing contacts so the car scrapes stably without spinning
+        const fwdX = -sinY;
+        const fwdZ = -cosY;
+        const fwdDotN = fwdX * wnx + fwdZ * wnz;
+        if (fwdDotN < 0 && absVt > 3.0) {
+          const fwdDotT = fwdX * wtx + fwdZ * wtz;
+          const wallTanX = fwdDotT >= 0 ? wtx : -wtx;
+          const wallTanZ = fwdDotT >= 0 ? wtz : -wtz;
+          const targetYaw = Math.atan2(-wallTanX, -wallTanZ);
+          let yawErr = targetYaw - yaw;
+          while (yawErr > Math.PI) yawErr -= Math.PI * 2;
+          while (yawErr < -Math.PI) yawErr += Math.PI * 2;
+          if (Math.abs(yawErr) < Math.PI * 0.42) {
+            const alignFrac = Math.min(0.82, 0.28 + absVt * 0.008);
+            yaw += yawErr * alignFrac;
+          }
+          yawRate *= 0.25;
+        } else {
+          yawRate *= 0.5;
+        }
+      } else if (absVt > 1.0) {
+        wallImpactShock = Math.max(wallImpactShock, 0.16);
       }
+
+      // Time-step-independent scraping friction along barrier (~10–40 km/h lost per second of rubbing)
+      if (absVt > 0.05) {
+        const scrapePress = vn < 0 ? Math.min(9.0, -vn * 1.1) : 1.4;
+        const scrapeDecel = (2.6 + scrapePress) * subDt;
+        const nextAbsVt = Math.max(0, absVt - scrapeDecel);
+        vt = Math.sign(vt) * nextAbsVt;
+      }
+
+      const nextWorldVx = wnx * newVn + wtx * vt;
+      const nextWorldVz = wnz * newVn + wtz * vt;
+
+      const postSinY = Math.sin(yaw);
+      const postCosY = Math.cos(yaw);
+      vx = nextWorldVx * -postSinY + nextWorldVz * -postCosY;
+      vz = nextWorldVx * postCosY + nextWorldVz * -postSinY;
     }
 
     // 6b. Traffic Vehicle Oriented Bounding Collision Response
@@ -1248,8 +1304,9 @@ export function stepDrive3DPhysics(
         const tv = trafficVehicles[ti];
         const dx = x - tv.x;
         const dz = z - tv.z;
-        // Quick broadphase sphere check
-        if (dx * dx + dz * dz > 22) continue;
+        // Broadphase sphere check scaled to cover long trucks & touring coaches (~9.4m)
+        const maxBroadR = (tv.lengthM + chassis.bodyLengthM) * 0.55 + 1.5;
+        if (dx * dx + dz * dz > maxBroadR * maxBroadR) continue;
 
         // Transform player center into traffic car local space (fwd = (-sin(tv.yaw), -cos(tv.yaw)))
         const tSin = Math.sin(tv.yaw);
@@ -1288,16 +1345,32 @@ export function stepDrive3DPhysics(
           if (relVn < 0) {
             const hitPower = Math.min(1, Math.abs(relVn) / 16);
             trafficImpactShock = Math.max(trafficImpactShock, hitPower);
-            const bounce = -relVn * 1.18;
-            const nwx = (worldVx + pushNx * bounce) * 0.82;
-            const nwz = (worldVz + pushNz * bounce) * 0.82;
-            vx = nwx * -sinY + nwz * -cosY;
-            vz = nwx * cosY + nwz * -sinY;
-            yawRate += (penW < penL ? (localAlong >= 0 ? 0.8 : -0.8) : 0.4) * hitPower;
+            const isSideSwipe = penW < penL;
+            if (isSideSwipe) {
+              const pTx = -pushNz;
+              const pTz = pushNx;
+              const vtPlayer = worldVx * pTx + worldVz * pTz;
+              const newVn = Math.min(2.4, Math.abs(relVn) * 0.35);
+              const nextAbsVt = Math.max(0, Math.abs(vtPlayer) - (2.8 + Math.abs(relVn) * 0.6) * subDt);
+              const vtScrubbed = Math.sign(vtPlayer) * nextAbsVt * (1 - 0.05 * hitPower);
+              const nwx = pTx * vtScrubbed + pushNx * (newVn + (tvWorldVx * pushNx + tvWorldVz * pushNz));
+              const nwz = pTz * vtScrubbed + pushNz * (newVn + (tvWorldVx * pushNx + tvWorldVz * pushNz));
+              vx = nwx * -sinY + nwz * -cosY;
+              vz = nwx * cosY + nwz * -sinY;
+              yawRate += (localAlong >= 0 ? 0.55 : -0.55) * hitPower;
+            } else {
+              const bounce = -relVn * 1.1;
+              const scrub = 1 - 0.14 * hitPower;
+              const nwx = (worldVx + pushNx * bounce) * scrub;
+              const nwz = (worldVz + pushNz * bounce) * scrub;
+              vx = nwx * -sinY + nwz * -cosY;
+              vz = nwx * cosY + nwz * -sinY;
+              yawRate += 0.35 * hitPower;
+            }
 
             if (tv.hitCooldownSec <= 0) {
               tv.hitCooldownSec = 0.6;
-              tv.speedMs = Math.max(0, tv.speedMs * 0.45);
+              tv.speedMs = Math.max(0, tv.speedMs * (tv.vehicleClass === 'HTV' ? 0.78 : 0.52));
               tv.braking = true;
             }
           }

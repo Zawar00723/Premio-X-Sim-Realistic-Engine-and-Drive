@@ -200,6 +200,39 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
     this.corollaExhResBand = 0;
     this.corollaInLow = 0;
     this.corollaInBand = 0;
+
+    // Physical Cylinder Blowdown & Exhaust Collector Resonance State (non-LFA depth)
+    this.fireEnv = 0;
+    this.fireBankGain = 1;
+    this.exhSlotCount = 0;
+    this.exhFormLow = 0;
+    this.exhFormBand = 0;
+    this.exhBodyLp = 0;
+    this.exhSubLp = 0;
+    this.v12ExhLp = 0;
+  }
+
+  /**
+   * Zero-allocation exhaust blowdown & pipe formant shaper for non-LFA engines.
+   * Replaces flat sine-hum ("vacuum") feel with tactile cylinder pressure pulses,
+   * low-end chest warmth, and resonant metallic exhaust tube depth.
+   */
+  applyExhaustDepth(rawSample, invSr, pipeHz, bodyCutHz, q, formantMix, chestMix) {
+    const fPipe = Math.min(0.55, 2 * Math.sin(Math.PI * pipeHz * invSr));
+    this.exhFormLow += fPipe * this.exhFormBand;
+    this.exhFormBand += fPipe * (rawSample - this.exhFormLow - q * this.exhFormBand);
+
+    const lpAlpha = Math.min(0.68, Math.PI * 2 * bodyCutHz * invSr);
+    this.exhBodyLp += (rawSample - this.exhBodyLp) * lpAlpha;
+    const subAlpha = Math.min(0.22, Math.PI * 2 * 115 * invSr);
+    this.exhSubLp += (rawSample - this.exhSubLp) * subAlpha;
+
+    return (
+      rawSample * 0.56 +
+      this.exhBodyLp * 0.44 +
+      this.exhFormBand * formantMix +
+      this.exhSubLp * chestMix
+    );
   }
 
   nextRand() {
@@ -539,21 +572,38 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
       const cylSlot = Math.floor(this.phase / slotSpan);
       if (cylSlot !== this.prevCylSlot) {
         this.prevCylSlot = cylSlot;
+        this.exhSlotCount = (this.exhSlotCount + 1) & 15;
+        // Trigger physical cylinder exhaust blowdown transient
+        this.fireEnv = 1.0;
+        // Asymmetric bank weighting for authentic UEL Boxer & cross-plane V8 lope
+        if (engineType === 7) {
+          this.fireBankGain = (this.exhSlotCount & 1) === 0 ? 1.18 : 0.78;
+        } else if (engineType === 4) {
+          const pattern = this.exhSlotCount & 3;
+          this.fireBankGain = pattern === 0 ? 1.22 : pattern === 2 ? 1.08 : pattern === 1 ? 0.80 : 0.90;
+        } else {
+          this.fireBankGain = 1 + this.nextRand() * 0.04;
+        }
         const idleRough = Math.max(0.15, 1 - (scaledRpm - 700) / 1100);
         const baseJitter =
           engineType === 8
             ? 0.014 + idleRough * 0.026
             : engineType === 4 || engineType === 7
-            ? 0.007 + idleRough * 0.018
+            ? 0.010 + idleRough * 0.022
             : engineType === 5 || dieselMode
-            ? 0.009 + idleRough * 0.022 + this.coldKnockSmooth * 0.025
-            : engineType === 1 || engineType === 6 || engineType === 11 || engineType === 12
+            ? 0.011 + idleRough * 0.024 + this.coldKnockSmooth * 0.026
+            : engineType === 11
             ? 0.0018 + idleRough * 0.0025
-            : (0.003 + idleRough * 0.007) * (1 - 0.35 * balanceShafts);
+            : engineType === 1 || engineType === 6 || engineType === 12
+            ? 0.0032 + idleRough * 0.0048
+            : (0.0055 + idleRough * 0.011) * (1 - 0.30 * balanceShafts);
         const jitterDepth = baseJitter + this.roughnessSmooth * (0.045 + idleRough * 0.14);
         this.cylJitterTarget = 1 + this.nextRand() * jitterDepth;
       }
-      this.cylJitter += (this.cylJitterTarget - this.cylJitter) * 0.05;
+      // Decay blowdown envelope synced dynamically to crank speed so low RPM thumps and high RPM sings seamlessly
+      const fireDecayRate = Math.min(260, 28 + crankHz * 2.4);
+      this.fireEnv *= Math.exp(-fireDecayRate * invSr);
+      this.cylJitter += (this.cylJitterTarget - this.cylJitter) * 0.06;
 
       const p = this.phase;
       let combustSample = 0;
@@ -578,40 +628,63 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
           o6 * Math.sin(6 * p + 0.30) +
           o75 * Math.sin(7.5 * p + 0.65) +
           o9 * Math.sin(9 * p + 0.52) +
-          o12 * Math.sin(12 * p + 0.88);
+          o12 * Math.sin(12 * p + 0.88) +
+          (0.08 + this.throttleSmooth * 0.14 + rpmNorm * 0.14) * (itbMode ? 1.5 : 1.0) * Math.sin(15 * p + 0.25) +
+          (0.04 + this.throttleSmooth * 0.09 + rpmNorm * 0.10) * (itbMode ? 1.7 : 0.9) * Math.sin(18 * p + 0.68);
 
+        // Asymmetric blowdown pressure snap eliminates smooth organ/vacuum tone
+        const pulseAmt = 0.22 + this.loadSmooth * 0.24 + (itbMode ? 0.14 : 0);
+        const pulsedI6 = rawI6 * (0.82 + this.fireEnv * pulseAmt) + 0.18 * rawI6 * rawI6;
         const white = this.nextRand();
         if (itbMode) {
           // BMW E46 M3 S54: metallic rasp + 6 Individual Throttle Bodies intake honk
           const vanos = Math.max(0, Math.min(1, (scaledRpm - 3400) / 800));
-          const satDrive = 0.82 + this.loadSmooth * 0.62 + vanos * 0.36;
-          const shapedS54 = Math.tanh(rawI6 * satDrive) * 0.47;
-          const baseLevel = (0.31 + rpmNorm * 0.34 + this.loadSmooth * 0.18) * (1 - this.dfcoSmooth * 0.40);
-          combustSample = shapedS54 * baseLevel;
+          const satDrive = 0.96 + this.loadSmooth * 0.72 + vanos * 0.48;
+          const shapedS54 = Math.tanh(pulsedI6 * satDrive) * 0.42;
+          const s54Depth = this.applyExhaustDepth(
+            shapedS54,
+            invSr,
+            340 + rpmNorm * 380,
+            1350 + rpmNorm * 2200,
+            0.40,
+            0.28,
+            0.16
+          );
+          const baseLevel = (0.30 + rpmNorm * 0.31 + this.loadSmooth * 0.18) * (1 - this.dfcoSmooth * 0.36);
+          combustSample = s54Depth * baseLevel;
 
           this.pinkAirState += (white - this.pinkAirState) * 0.20;
-          const itbFreq = 480 + rpmNorm * 760 + this.throttleSmooth * 320;
+          const itbFreq = 460 + rpmNorm * 820 + this.throttleSmooth * 340;
           const fIn = Math.min(0.52, 2 * Math.sin(Math.PI * itbFreq * invSr));
           this.intakeSvfLow += fIn * this.intakeSvfBand;
-          const hpIn = this.pinkAirState * 1.55 - this.intakeSvfLow - 0.38 * this.intakeSvfBand;
+          const hpIn = this.pinkAirState * 1.55 - this.intakeSvfLow - 0.36 * this.intakeSvfBand;
           this.intakeSvfBand += fIn * hpIn;
           combustSample +=
             this.intakeSvfBand *
             (1 - this.dfcoSmooth * 0.92) *
-            Math.pow(this.throttleSmooth, 0.72) *
-            (0.14 + rpmNorm * 0.22);
+            Math.pow(this.throttleSmooth, 0.70) *
+            (0.11 + rpmNorm * 0.16);
         } else {
-          // 2JZ-GTE Twin Turbo
+          // 2JZ-GTE Twin Turbo: iron-block straight-six chest + metallic boost edge
           const vvti = Math.max(0, Math.min(1, (scaledRpm - 3800) / 700));
           const posBoostNorm = Math.max(0, Math.min(1, this.boostSmooth / 14.5));
-          const satDrive = 0.78 + this.loadSmooth * 0.55 + vvti * 0.34 + posBoostNorm * 0.28;
-          const shapedI6 = Math.tanh(rawI6 * satDrive) * 0.46;
+          const satDrive = 0.92 + this.loadSmooth * 0.65 + vvti * 0.42 + posBoostNorm * 0.34;
+          const shapedI6 = Math.tanh(pulsedI6 * satDrive) * 0.49;
+          const jzDepth = this.applyExhaustDepth(
+            shapedI6,
+            invSr,
+            155 + rpmNorm * 240,
+            1050 + rpmNorm * 1850 + posBoostNorm * 450,
+            0.46,
+            0.34,
+            0.24
+          );
           const surgeDuck = 1 - Math.min(0.28, this.flutterSmooth * 0.30);
           const baseI6Level =
-            (0.30 + rpmNorm * 0.32 + this.loadSmooth * 0.16 + posBoostNorm * 0.10) *
-            (1 - this.dfcoSmooth * 0.42) *
+            (0.32 + rpmNorm * 0.34 + this.loadSmooth * 0.19 + posBoostNorm * 0.11) *
+            (1 - this.dfcoSmooth * 0.38) *
             surgeDuck;
-          combustSample = shapedI6 * baseI6Level;
+          combustSample = jzDepth * baseI6Level;
           turboLayer = this.synthPetrolTurboLayer(white, invSr, TWO_PI, 14.5, turboStyle);
         }
       } else if (engineType === 2 || dieselMode) {
@@ -634,50 +707,60 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
             (0.24 + rpmNorm * 0.14) * Math.sin(6 * p + 0.48) +
             (0.14 + this.throttleSmooth * 0.12) * Math.sin(8 * p + 0.72);
 
-        const dieselSat = 0.85 + this.loadSmooth * 0.52 + this.coldKnockSmooth * 0.30;
-        const shapedDieselBottom = Math.tanh(dieselBase * dieselSat) * (isV8D ? 0.50 : 0.45);
+        const dieselSat = 0.96 + this.loadSmooth * 0.62 + this.coldKnockSmooth * 0.36;
+        const pulsedDiesel = dieselBase * (0.78 + this.fireEnv * (0.34 + this.loadSmooth * 0.22)) + 0.16 * dieselBase * dieselBase;
+        const shapedDieselBottom = Math.tanh(pulsedDiesel * dieselSat) * (isV8D ? 0.53 : 0.48);
 
         const pulsesPerRev = isV8D ? 4 : 2;
         const pFire = (pulsesPerRev * p) % TWO_PI;
-        const duty = 0.26;
+        const duty = 0.24;
         const tPulse = pFire / (TWO_PI * duty);
         const knockSpike =
           tPulse < 1 ? Math.pow(Math.sin(Math.PI * tPulse), 2) * (1 - tPulse * 0.45) : 0;
 
         const pilotPos = pFire / (TWO_PI * 0.10);
         const pilotSpike =
-          pilotPos > 0.02 && pilotPos < 0.9 ? Math.sin(Math.PI * pilotPos) * 0.35 : 0;
+          pilotPos > 0.02 && pilotPos < 0.9 ? Math.sin(Math.PI * pilotPos) * 0.40 : 0;
 
         const whiteD = this.nextRand();
         const knockExciter =
-          (knockSpike * 0.75 + pilotSpike * 0.28 + whiteD * (0.18 + knockSpike * 0.92)) *
-          (1 - this.dfcoSmooth * 0.82);
+          (knockSpike * 0.85 + pilotSpike * 0.34 + whiteD * (0.20 + knockSpike * 1.05)) *
+          (1 - this.dfcoSmooth * 0.80);
 
-        const fD1 = (isV8D ? 440 : 540) + rpmNorm * 220 + this.loadSmooth * 130;
+        const fD1 = (isV8D ? 420 : 520) + rpmNorm * 240 + this.loadSmooth * 150;
         const f1D = Math.min(0.75, 2 * Math.sin(Math.PI * fD1 * invSr));
         this.dieselClatterLow1 += f1D * this.dieselClatterBand1;
         const hpD1 = knockExciter - this.dieselClatterLow1 - 0.22 * this.dieselClatterBand1;
         this.dieselClatterBand1 += f1D * hpD1;
 
-        const fD2 = (isV8D ? 1620 : 1880) + rpmNorm * 450 + this.coldKnockSmooth * 260;
+        const fD2 = (isV8D ? 1580 : 1840) + rpmNorm * 480 + this.coldKnockSmooth * 280;
         const f2D = Math.min(0.75, 2 * Math.sin(Math.PI * fD2 * invSr));
         this.dieselClatterLow2 += f2D * this.dieselClatterBand2;
         const hpD2 = knockExciter - this.dieselClatterLow2 - 0.28 * this.dieselClatterBand2;
         this.dieselClatterBand2 += f2D * hpD2;
 
         const clatterAmt =
-          (0.38 + this.coldKnockSmooth * 0.62 + this.loadSmooth * 0.26) *
-          (1 - this.dfcoSmooth * 0.78) *
-          (0.95 - rpmNorm * 0.22);
+          (0.46 + this.coldKnockSmooth * 0.65 + this.loadSmooth * 0.30) *
+          (1 - this.dfcoSmooth * 0.74) *
+          (0.95 - rpmNorm * 0.20);
 
         const clatterSample =
-          Math.tanh(this.dieselClatterBand1 * 1.9 + this.dieselClatterBand2 * (1.2 + this.coldKnockSmooth * 0.8)) *
-          (isV8D ? 0.23 : 0.25) *
+          Math.tanh(this.dieselClatterBand1 * 2.1 + this.dieselClatterBand2 * (1.35 + this.coldKnockSmooth * 0.8)) *
+          (isV8D ? 0.27 : 0.29) *
           clatterAmt;
 
+        const dieselDepth = this.applyExhaustDepth(
+          shapedDieselBottom,
+          invSr,
+          isV8D ? 105 + rpmNorm * 130 : 128 + rpmNorm * 155,
+          isV8D ? 680 + rpmNorm * 950 : 760 + rpmNorm * 1100,
+          0.48,
+          0.32,
+          isV8D ? 0.36 : 0.26
+        );
         const dieselBaseLevel =
-          (0.33 + rpmNorm * 0.26 + this.loadSmooth * 0.16) * (1 - this.dfcoSmooth * 0.44);
-        combustSample = shapedDieselBottom * dieselBaseLevel + clatterSample;
+          (0.35 + rpmNorm * 0.28 + this.loadSmooth * 0.18) * (1 - this.dfcoSmooth * 0.42);
+        combustSample = dieselDepth * dieselBaseLevel + clatterSample;
 
         // Silky Diesel VGT / VNT Turbo Jet-Whistle + Smooth Pressurized Boost WHOOOOSH (Zero Stututu!)
         const posBoostDiesel = Math.max(0, Math.min(1, this.boostSmooth / maxRefPsi));
@@ -730,14 +813,26 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
           o6 * Math.sin(6 * p + 0.52) +
           o8 * Math.sin(8 * p + 0.72) +
           o10 * Math.sin(10 * p + 0.90) +
-          o12 * Math.sin(12 * p + 0.45);
+          o12 * Math.sin(12 * p + 0.45) +
+          (0.06 + this.vtecSmooth * 0.22) * Math.sin(14 * p + 0.22) +
+          (0.03 + this.vtecSmooth * 0.15) * Math.sin(16 * p + 0.68);
 
-        const satDrive = 0.72 + this.loadSmooth * 0.48 + this.vtecSmooth * 0.44;
-        const shapedVtec = Math.tanh(rawVtec * satDrive) * 0.50;
+        const pulsedVtec = rawVtec * (0.80 + this.fireEnv * (0.28 + this.loadSmooth * 0.22 + this.vtecSmooth * 0.16)) + 0.20 * rawVtec * rawVtec;
+        const satDrive = 0.88 + this.loadSmooth * 0.58 + this.vtecSmooth * 0.56;
+        const shapedVtec = Math.tanh(pulsedVtec * satDrive) * 0.52;
+        const vtecDepth = this.applyExhaustDepth(
+          shapedVtec,
+          invSr,
+          240 + rpmNorm * 420 + this.vtecSmooth * 180,
+          1150 + rpmNorm * 2200 + this.vtecSmooth * 900,
+          0.38,
+          0.38,
+          0.18
+        );
         const baseLevel =
-          (0.29 + rpmNorm * 0.34 + this.loadSmooth * 0.16 + this.vtecSmooth * 0.14) *
-          (1 - this.dfcoSmooth * 0.42);
-        combustSample = shapedVtec * baseLevel;
+          (0.32 + rpmNorm * 0.35 + this.loadSmooth * 0.19 + this.vtecSmooth * 0.16) *
+          (1 - this.dfcoSmooth * 0.38);
+        combustSample = vtecDepth * baseLevel;
         turboLayer = 0;
       } else if (engineType === 4) {
         // Cross-Plane V8 Petrol: heavyV8 = Mustang Coyote 5.0L (deep, chesty, heavy, warm) vs AMG M156 6.2L (crisper bark)
@@ -760,29 +855,42 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
           o4 * Math.sin(4 * p + 0.16) +
           o6 * Math.sin(6 * p + 0.52) +
           o8 * Math.sin(8 * p + 0.34) +
-          o12 * Math.sin(12 * p + 0.72);
+          o12 * Math.sin(12 * p + 0.72) +
+          (heavyV8 ? 0.12 : 0.22 + this.throttleSmooth * 0.18) * Math.sin(16 * p + 0.38);
 
+        // Authentic cross-plane V8 bank-firing chug + asymmetric exhaust wave
+        const v8Pulse = this.fireBankGain * (0.76 + this.fireEnv * (0.36 + this.loadSmooth * 0.26));
+        const pulsedV8 = rawV8 * v8Pulse + (heavyV8 ? 0.16 : 0.20) * rawV8 * rawV8;
         const satDrive = heavyV8
-          ? 0.66 + this.loadSmooth * 0.42 + rpmNorm * 0.16
-          : 0.82 + this.loadSmooth * 0.54 + rpmNorm * 0.22;
-        const shapedV8 = Math.tanh(rawV8 * satDrive) * 0.50;
+          ? 0.84 + this.loadSmooth * 0.55 + rpmNorm * 0.24
+          : 0.96 + this.loadSmooth * 0.68 + rpmNorm * 0.32;
+        const shapedV8 = Math.tanh(pulsedV8 * satDrive) * (heavyV8 ? 0.52 : 0.45);
 
-        // Warm 2-pole muffler chest lowpass: eliminates harsh fizz while preserving massive low-end rumble
+        // Open muffler chest lowpass + dual-exhaust pipe throat so V8 roars with zero muffled vacuum feel
         const chestCutHz = heavyV8
-          ? 320 + rpmNorm * 520 + this.throttleSmooth * 240
-          : 540 + rpmNorm * 860 + this.throttleSmooth * 340;
-        const v8Alpha = Math.min(0.65, TWO_PI * chestCutHz * invSr);
+          ? 560 + rpmNorm * 1050 + this.throttleSmooth * 420
+          : 780 + rpmNorm * 1350 + this.throttleSmooth * 520;
+        const v8Alpha = Math.min(0.68, TWO_PI * chestCutHz * invSr);
         this.v8Lp1 += (shapedV8 - this.v8Lp1) * v8Alpha;
         this.v8Lp2 += (this.v8Lp1 - this.v8Lp2) * v8Alpha;
-        const warmBody = heavyV8 ? this.v8Lp2 * 0.82 + shapedV8 * 0.18 : this.v8Lp1 * 0.58 + shapedV8 * 0.42;
+        const warmBody = heavyV8 ? this.v8Lp1 * 0.55 + shapedV8 * 0.45 : this.v8Lp1 * 0.38 + shapedV8 * 0.62;
+        const v8Depth = this.applyExhaustDepth(
+          warmBody,
+          invSr,
+          heavyV8 ? 112 + rpmNorm * 145 : 158 + rpmNorm * 220,
+          chestCutHz + 320,
+          0.44,
+          heavyV8 ? 0.36 : 0.42,
+          heavyV8 ? 0.38 : 0.28
+        );
 
         const burble =
-          this.dfcoSmooth > 0.2 && scaledRpm > 1550
-            ? this.dfcoSmooth * 0.055 * (0.5 + 0.5 * Math.sin(0.5 * p) * Math.cos(1.5 * p))
+          this.dfcoSmooth > 0.2 && scaledRpm > 1450
+            ? this.dfcoSmooth * 0.085 * (0.5 + 0.5 * Math.sin(0.5 * p) * Math.cos(1.5 * p))
             : 0;
         const baseLevel =
-          (0.34 + rpmNorm * 0.30 + this.loadSmooth * 0.19) * (1 - this.dfcoSmooth * 0.34) + burble;
-        combustSample = warmBody * baseLevel;
+          (0.36 + rpmNorm * 0.32 + this.loadSmooth * 0.22) * (1 - this.dfcoSmooth * 0.30) + burble;
+        combustSample = v8Depth * baseLevel;
       } else if (engineType === 6) {
         // GT-R R35 VR38DETT 3.8L V6 Twin Turbo
         sampleOrderTable(RPM_TABLE_V6, scaledRpm, orders);
@@ -801,35 +909,58 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
           o6 * Math.sin(6 * p + 0.32) +
           o75 * Math.sin(7.5 * p + 0.74) +
           o9 * Math.sin(9 * p + 0.48) +
-          o12 * Math.sin(12 * p + 0.84);
+          o12 * Math.sin(12 * p + 0.84) +
+          (0.10 + this.throttleSmooth * 0.16 + rpmNorm * 0.16) * Math.sin(15 * p + 0.30);
 
         const posBoostNorm = Math.max(0, Math.min(1, this.boostSmooth / 16.5));
-        const satDrive = 0.84 + this.loadSmooth * 0.55 + posBoostNorm * 0.30;
-        const shapedV6 = Math.tanh(rawV6 * satDrive) * 0.47;
+        const pulsedV6 = rawV6 * (0.80 + this.fireEnv * (0.26 + this.loadSmooth * 0.24)) + 0.18 * rawV6 * rawV6;
+        const satDrive = 0.96 + this.loadSmooth * 0.65 + posBoostNorm * 0.36;
+        const shapedV6 = Math.tanh(pulsedV6 * satDrive) * 0.50;
+        const v6Depth = this.applyExhaustDepth(
+          shapedV6,
+          invSr,
+          175 + rpmNorm * 260,
+          1100 + rpmNorm * 1950 + posBoostNorm * 450,
+          0.42,
+          0.36,
+          0.22
+        );
         const baseLevel =
-          (0.30 + rpmNorm * 0.31 + this.loadSmooth * 0.17 + posBoostNorm * 0.10) *
-          (1 - this.dfcoSmooth * 0.40);
-        combustSample = shapedV6 * baseLevel;
+          (0.32 + rpmNorm * 0.33 + this.loadSmooth * 0.20 + posBoostNorm * 0.11) *
+          (1 - this.dfcoSmooth * 0.36);
+        combustSample = v6Depth * baseLevel;
         turboLayer = this.synthPetrolTurboLayer(this.nextRand(), invSr, TWO_PI, 16.5, turboStyle);
       } else if (engineType === 7) {
         // Subaru WRX STI EJ257 Unequal-Length Header Boxer Flat-4 Turbo + Atmospheric BOV
         const posBoostNorm = Math.max(0, Math.min(1, this.boostSmooth / 14.7));
-        const rumbleBias = Math.max(0.35, 1 - rpmNorm * 0.45);
+        const rumbleBias = Math.max(0.38, 1 - rpmNorm * 0.42);
         const rawBoxer =
-          (0.76 * rumbleBias + 0.18 * this.loadSmooth) * Math.sin(p + 0.05) +
+          (0.42 * rumbleBias) * Math.sin(0.5 * p + 0.18) +
+          (0.84 * rumbleBias + 0.20 * this.loadSmooth) * Math.sin(p + 0.05) +
           1.0 * Math.sin(2 * p + 0.62) +
-          (0.38 * rumbleBias + 0.20 * this.throttleSmooth) * Math.sin(3 * p + 1.15) +
-          (0.42 + this.loadSmooth * 0.25) * Math.sin(4 * p + 0.28) +
-          0.16 * Math.sin(5 * p + 0.88) +
-          (0.24 + rpmNorm * 0.18) * Math.sin(6 * p + 0.52) +
-          (0.14 + this.throttleSmooth * 0.16) * Math.sin(8 * p + 0.78);
+          (0.44 * rumbleBias + 0.22 * this.throttleSmooth) * Math.sin(3 * p + 1.15) +
+          (0.48 + this.loadSmooth * 0.28) * Math.sin(4 * p + 0.28) +
+          0.20 * Math.sin(5 * p + 0.88) +
+          (0.28 + rpmNorm * 0.20) * Math.sin(6 * p + 0.52) +
+          (0.18 + this.throttleSmooth * 0.18) * Math.sin(8 * p + 0.78) +
+          (0.10 + this.throttleSmooth * 0.12) * Math.sin(10 * p + 0.34);
 
-        const satDrive = 0.88 + this.loadSmooth * 0.54 + posBoostNorm * 0.26;
-        const shapedBoxer = Math.tanh(rawBoxer * satDrive) * 0.48;
+        const pulsedBoxer = rawBoxer * this.fireBankGain * (0.76 + this.fireEnv * (0.34 + this.loadSmooth * 0.24)) + 0.18 * rawBoxer * rawBoxer;
+        const satDrive = 0.96 + this.loadSmooth * 0.64 + posBoostNorm * 0.32;
+        const shapedBoxer = Math.tanh(pulsedBoxer * satDrive) * 0.52;
+        const boxerDepth = this.applyExhaustDepth(
+          shapedBoxer,
+          invSr,
+          122 + rpmNorm * 165,
+          820 + rpmNorm * 1450 + posBoostNorm * 350,
+          0.42,
+          0.38,
+          0.34
+        );
         const baseLevel =
-          (0.31 + rpmNorm * 0.29 + this.loadSmooth * 0.17 + posBoostNorm * 0.09) *
-          (1 - this.dfcoSmooth * 0.42);
-        combustSample = shapedBoxer * baseLevel;
+          (0.34 + rpmNorm * 0.31 + this.loadSmooth * 0.20 + posBoostNorm * 0.10) *
+          (1 - this.dfcoSmooth * 0.38);
+        combustSample = boxerDepth * baseLevel;
         turboLayer = this.synthPetrolTurboLayer(this.nextRand(), invSr, TWO_PI, 14.7, turboStyle);
       } else if (engineType === 8) {
         // Mazda RX-7 FD3S 13B-REW Twin-Rotor Wankel: Authentic 5.7 Hz pulsing "BRAP-BRAP-BRAP" + hollow 145/205/415 Hz rotary reed throat -> 9,000 RPM scream
@@ -935,29 +1066,30 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
           o4 * Math.sin(4 * p + 0.28) +
           o5 * Math.sin(5 * p + 0.65) +
           o6 * Math.sin(6 * p + 0.50) +
-          o8 * Math.sin(8 * p + 0.78);
+          o8 * Math.sin(8 * p + 0.78) +
+          (0.06 + this.throttleSmooth * 0.10) * Math.sin(10 * p + 0.42);
 
         const vvti = Math.max(0, Math.min(1, (scaledRpm - 3850) / 650));
-        // Gentle analog warmth saturation (kept low so zero square-wave arcade buzz)
-        const satDrive = 0.50 + this.loadSmooth * 0.28 + vvti * 0.14;
-        const shaped2NZ = Math.tanh(raw2NZ * satDrive) * 0.54;
+        const pulsed2NZ = raw2NZ * (0.82 + this.fireEnv * (0.24 + this.loadSmooth * 0.18)) + 0.12 * raw2NZ * raw2NZ;
+        const satDrive = 0.68 + this.loadSmooth * 0.40 + vvti * 0.24;
+        const shaped2NZ = Math.tanh(pulsed2NZ * satDrive) * 0.54;
 
-        // Warm 2-pole OEM Corolla acoustic muffler low-pass + subtle low exhaust body resonance (112-195 Hz)
-        const exhBodyCutHz = 320 + rpmNorm * 580 + this.throttleSmooth * 160;
-        const exhAlpha = Math.min(0.55, TWO_PI * exhBodyCutHz * invSr);
+        // Open OEM Corolla acoustic muffler + low exhaust body resonance (118-240 Hz)
+        const exhBodyCutHz = 520 + rpmNorm * 980 + this.throttleSmooth * 280;
+        const exhAlpha = Math.min(0.62, TWO_PI * exhBodyCutHz * invSr);
         this.corollaExhLp1 += (shaped2NZ - this.corollaExhLp1) * exhAlpha;
         this.corollaExhLp2 += (this.corollaExhLp1 - this.corollaExhLp2) * exhAlpha;
-        const mufflerBody = this.corollaExhLp2 * 0.76 + shaped2NZ * 0.24;
+        const mufflerBody = this.corollaExhLp1 * 0.54 + shaped2NZ * 0.46;
 
-        const exhResHz = 112 + rpmNorm * 82;
-        const fExhRes = Math.min(0.35, 2 * Math.sin(Math.PI * exhResHz * invSr));
+        const exhResHz = 118 + rpmNorm * 115;
+        const fExhRes = Math.min(0.38, 2 * Math.sin(Math.PI * exhResHz * invSr));
         this.corollaExhResLow += fExhRes * this.corollaExhResBand;
-        this.corollaExhResBand += fExhRes * (mufflerBody - this.corollaExhResLow - 0.68 * this.corollaExhResBand);
+        this.corollaExhResBand += fExhRes * (mufflerBody - this.corollaExhResLow - 0.52 * this.corollaExhResBand);
 
         const baseLevel =
-          (0.32 + rpmNorm * 0.30 + this.loadSmooth * 0.17 + vvti * 0.05) *
-          (1 - this.dfcoSmooth * 0.44);
-        combustSample = (mufflerBody + this.corollaExhResBand * 0.16) * baseLevel;
+          (0.33 + rpmNorm * 0.32 + this.loadSmooth * 0.19 + vvti * 0.08) *
+          (1 - this.dfcoSmooth * 0.40);
+        combustSample = (mufflerBody + this.corollaExhResBand * 0.28) * baseLevel;
       } else if (engineType === 11) {
         // Lexus LFA (1LR-GUE 4.8L 72° V10) — Yamaha acoustic titanium shriek!
         // Dominant 5th & 10th crank orders + odd 2.5/7.5 V10 howling sidebands
@@ -983,39 +1115,51 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
           (1 - this.dfcoSmooth * 0.30);
         combustSample = tiBody * baseLevel;
       } else if (engineType === 12) {
-        // Ferrari 812 Superfast (F140GA 6.5L 65° V12) — silky, piercing Maranello crescendo!
-        // Dominant 6th, 12th & 18th orders with deep 3rd-order low-RPM purr
-        const howl = Math.max(0, Math.min(1, (scaledRpm - 3400) / 5100));
+        // Ferrari 812 Superfast (F140GA 6.5L 65° V12) — symphonic Maranello crescendo with deep low-RPM chest & razor-sharp high-order shriek!
+        const howl = Math.max(0, Math.min(1, (scaledRpm - 3200) / 5200));
         const loadAmt = this.loadSmooth;
         const rawV12 =
-          (0.26 + 0.18 * (1 - howl)) * Math.sin(3 * p + 0.08) +
-          (0.98 + 0.30 * loadAmt) * Math.sin(6 * p) +
-          (0.62 + 0.45 * howl) * Math.sin(12 * p + 0.32) +
-          (0.36 + 0.42 * howl) * Math.sin(18 * p + 0.68) +
-          (0.22 + 0.30 * howl) * Math.sin(9 * p + 0.52) +
-          (0.14 + 0.22 * howl) * Math.sin(24 * p + 1.1) +
-          0.12 * Math.sin(1.5 * p + 0.2);
-        const satDrive = 0.68 + loadAmt * 0.52 + howl * 0.58;
-        const shapedV12 = Math.tanh(rawV12 * satDrive) * 0.58;
-        const v12Cut = 520 + rpmNorm * 1450 + howl * 1100;
-        const v12Alpha = Math.min(0.68, TWO_PI * v12Cut * invSr);
-        this.corollaExhLp1 += (shapedV12 - this.corollaExhLp1) * v12Alpha;
-        const v12Body = shapedV12 * (0.58 + howl * 0.34) + this.corollaExhLp1 * 0.42;
+          (0.24 + 0.14 * (1 - howl)) * Math.sin(1.5 * p + 0.12) +
+          (0.34 + 0.20 * (1 - howl)) * Math.sin(3 * p + 0.08) +
+          (0.98 + 0.34 * loadAmt) * Math.sin(6 * p) +
+          (0.42 + 0.36 * howl) * Math.sin(9 * p + 0.52) +
+          (0.68 + 0.48 * howl) * Math.sin(12 * p + 0.32) +
+          (0.26 + 0.36 * howl) * Math.sin(15 * p + 0.84) +
+          (0.42 + 0.46 * howl) * Math.sin(18 * p + 0.68) +
+          (0.20 + 0.30 * howl) * Math.sin(24 * p + 1.08) +
+          (0.10 + 0.18 * howl) * Math.sin(30 * p + 0.26);
+        const pulsedV12 = rawV12 * (0.84 + this.fireEnv * (0.18 + loadAmt * 0.16 + howl * 0.12)) + 0.16 * rawV12 * rawV12;
+        const satDrive = 0.78 + loadAmt * 0.62 + howl * 0.72;
+        const shapedV12 = Math.tanh(pulsedV12 * satDrive) * 0.44;
+        // Equal-length Maranello 6-into-1 stainless header shimmer
+        const v12Cut = 660 + rpmNorm * 1650 + howl * 1450;
+        const v12Alpha = Math.min(0.72, TWO_PI * v12Cut * invSr);
+        this.v12ExhLp += (shapedV12 - this.v12ExhLp) * v12Alpha;
+        const v12Body = shapedV12 * (0.64 + howl * 0.30) + this.v12ExhLp * 0.36;
+        const v12Depth = this.applyExhaustDepth(
+          v12Body,
+          invSr,
+          280 + rpmNorm * 420 + howl * 240,
+          v12Cut + 350,
+          0.40,
+          0.24,
+          0.16
+        );
         const baseLevel =
-          (0.34 + rpmNorm * 0.36 + loadAmt * 0.22 + howl * 0.14) *
-          (1 - this.dfcoSmooth * 0.32);
-        combustSample = v12Body * baseLevel;
+          (0.28 + rpmNorm * 0.27 + loadAmt * 0.15 + howl * 0.11) *
+          (1 - this.dfcoSmooth * 0.28);
+        combustSample = v12Depth * baseLevel;
       } else {
-        // Inline-4 Premio Engine (1ZZ-FE / 1NZ-FE / 1AZ-FSE) — preserved exact
+        // Inline-4 Premio Engine (1ZZ-FE / 1NZ-FE / 1AZ-FSE) — warm 4-cyl firing thump & real exhaust throat
         sampleOrderTable(RPM_TABLE_I4, scaledRpm, orders);
 
-        const o1 = orders[0] * (1 - 0.55 * balanceShafts);
+        const o1 = orders[0] * (1 - 0.50 * balanceShafts);
         const o2 = orders[1];
-        const o3 = orders[2] * (0.65 + this.loadSmooth * 0.35);
-        const o4 = orders[3] * (1 + 0.18 * balanceShafts + this.loadSmooth * 0.14);
-        const o5 = orders[4] * (0.55 + this.loadSmooth * 0.45);
-        const o6 = orders[5] * (0.8 + this.loadSmooth * 0.35);
-        const o8 = orders[6] * (0.7 + this.throttleSmooth * 0.4);
+        const o3 = orders[2] * (0.78 + this.loadSmooth * 0.42);
+        const o4 = orders[3] * (1 + 0.18 * balanceShafts + this.loadSmooth * 0.20);
+        const o5 = orders[4] * (0.72 + this.loadSmooth * 0.50);
+        const o6 = orders[5] * (0.90 + this.loadSmooth * 0.40);
+        const o8 = orders[6] * (0.82 + this.throttleSmooth * 0.46);
 
         const rawCombust =
           o1 * Math.sin(p) +
@@ -1024,14 +1168,25 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
           o4 * Math.sin(4 * p + 0.32) +
           o5 * Math.sin(5 * p + 0.75) +
           o6 * Math.sin(6 * p + 0.55) +
-          o8 * Math.sin(8 * p + 0.85);
+          o8 * Math.sin(8 * p + 0.85) +
+          (0.06 + this.throttleSmooth * 0.12 + rpmNorm * 0.10) * Math.sin(10 * p + 0.24);
 
         const vvti = Math.max(0, Math.min(1, (scaledRpm - 3950) / 600));
-        const satDrive = 0.65 + this.loadSmooth * 0.48 + vvti * 0.28;
-        const shapedCombust = Math.tanh(rawCombust * satDrive) * 0.50;
+        const pulsedI4 = rawCombust * (0.78 + this.fireEnv * (0.28 + this.loadSmooth * 0.22)) + 0.16 * rawCombust * rawCombust;
+        const satDrive = 0.84 + this.loadSmooth * 0.56 + vvti * 0.38;
+        const shapedCombust = Math.tanh(pulsedI4 * satDrive) * 0.52;
+        const i4Depth = this.applyExhaustDepth(
+          shapedCombust,
+          invSr,
+          140 + rpmNorm * 220,
+          760 + rpmNorm * 1350 + this.throttleSmooth * 340,
+          0.44,
+          0.34,
+          0.22
+        );
         const baseLevel =
-          (0.28 + rpmNorm * 0.30 + this.loadSmooth * 0.18) * (1 - this.dfcoSmooth * 0.46);
-        combustSample = shapedCombust * baseLevel;
+          (0.32 + rpmNorm * 0.32 + this.loadSmooth * 0.20) * (1 - this.dfcoSmooth * 0.42);
+        combustSample = i4Depth * baseLevel;
       }
 
       // Low-RPM high-gear lugging combustion chug pulse (audible shudder under bogged load)

@@ -20,6 +20,7 @@ import {
   RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
+  Smartphone,
   Snowflake,
   Sun,
   Sunset,
@@ -43,6 +44,7 @@ import {
   Drive3DState,
   Drive3DSteerStyle,
   Drive3DTimeOfDay,
+  TrafficIntensity,
   TrafficVehicleState,
 } from '../../types/drive3d';
 import {
@@ -95,10 +97,13 @@ interface Drive3DViewProps {
   timeOfDay: Drive3DTimeOfDay;
   mapId: Drive3DMapId;
   steerStyle: Drive3DSteerStyle;
+  gyroSensitivity?: number;
   cameraSettings: Drive3DCameraSettings;
   steerInput: number;
   trafficVehicles: TrafficVehicleState[];
   trafficEnabled: boolean;
+  trafficIntensity: TrafficIntensity;
+  trafficManiacs: number;
   registerRenderCallback: (cb: Drive3DRenderCallback | null) => void;
   onSteerChange: (val: number) => void;
   onSteerActiveChange: (active: boolean) => void;
@@ -107,10 +112,13 @@ interface Drive3DViewProps {
   onMapChange: (mapId: Drive3DMapId) => void;
   onTurnOffAllLights: () => void;
   onSteerStyleChange: (style: Drive3DSteerStyle) => void;
+  onGyroSensitivityChange?: (val: number) => void;
   onUpdateCameraSettings: (patch: Partial<Drive3DCameraSettings>) => void;
   onResetCameraSettings: () => void;
   onRoadSurfaceChange: (surface: RoadSurface) => void;
   onToggleTraffic: () => void;
+  onTrafficIntensityChange: (intensity: TrafficIntensity) => void;
+  onTrafficManiacsChange: (pct: number) => void;
   onResetTrack: () => void;
   onThrottleChange: (val: number) => void;
   onBrakeChange: (val: number) => void;
@@ -180,10 +188,13 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
   timeOfDay,
   mapId,
   steerStyle,
+  gyroSensitivity = 1.0,
   cameraSettings,
   steerInput,
   trafficVehicles,
   trafficEnabled,
+  trafficIntensity,
+  trafficManiacs,
   registerRenderCallback,
   onSteerChange,
   onSteerActiveChange,
@@ -192,10 +203,13 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
   onMapChange,
   onTurnOffAllLights,
   onSteerStyleChange,
+  onGyroSensitivityChange,
   onUpdateCameraSettings,
   onResetCameraSettings,
   onRoadSurfaceChange,
   onToggleTraffic,
+  onTrafficIntensityChange,
+  onTrafficManiacsChange,
   onResetTrack,
   onThrottleChange,
   onBrakeChange,
@@ -249,6 +263,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
   const [cleanHud, setCleanHud] = useState(false);
   const [camTuneOpen, setCamTuneOpen] = useState(false);
   const [mapMenuOpen, setMapMenuOpen] = useState(false);
+  const [trafficMenuOpen, setTrafficMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const mapList = getDrive3DMapList();
   const activeMapMeta = mapList.find((m) => m.id === mapId) ?? mapList[0];
@@ -327,6 +342,38 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
     onResetCameraSettings();
   }, [onResetCameraSettings]);
 
+  const bottomDockRef = useRef<HTMLDivElement | null>(null);
+  const bottomDockFracRef = useRef(0);
+
+  // Measure actual bottom cockpit deck height so the 3D optical horizon always sits above it
+  useEffect(() => {
+    const updateDockFrac = () => {
+      const mount = mountRef.current;
+      const dock = bottomDockRef.current;
+      if (!mount || !dock) {
+        bottomDockFracRef.current = 0;
+        return;
+      }
+      const vh = mount.clientHeight || window.innerHeight || 1;
+      const dh = dock.getBoundingClientRect().height || 0;
+      bottomDockFracRef.current = Math.max(0, Math.min(0.46, dh / vh));
+    };
+    updateDockFrac();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateDockFrac);
+      if (mountRef.current) ro.observe(mountRef.current);
+      if (bottomDockRef.current) ro.observe(bottomDockRef.current);
+    }
+    window.addEventListener('resize', updateDockFrac);
+    window.addEventListener('orientationchange', updateDockFrac);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateDockFrac);
+      window.removeEventListener('orientationchange', updateDockFrac);
+    };
+  }, [cameraMode, steerStyle, isPhoneLandscape]);
+
   // Mount Three.js scene cleanly once for 3D Drive Mode
   useEffect(() => {
     const container = mountRef.current;
@@ -357,7 +404,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       hoodOpenRef.current,
       bloomIntensityRef.current,
       motionBlurIntensityRef.current,
-      flashActiveRef.current
+      flashActiveRef.current,
+      bottomDockFracRef.current
     );
 
     registerRenderCallback((next3d, nextSim, dt) => {
@@ -375,7 +423,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
         hoodOpenRef.current,
         bloomIntensityRef.current,
         motionBlurIntensityRef.current,
-        flashActiveRef.current
+        flashActiveRef.current,
+        bottomDockFracRef.current
       );
     });
 
@@ -478,6 +527,140 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
   useEffect(() => {
     return () => onSteerActiveChange(false);
   }, [onSteerActiveChange]);
+
+  // Phone Gyro / Tilt steering state & screen-orientation-compensated DeviceOrientation listener
+  const [gyroStatus, setGyroStatus] = useState<'IDLE' | 'ACTIVE' | 'DENIED' | 'UNSUPPORTED'>('IDLE');
+  const [gyroTiltDeg, setGyroTiltDeg] = useState(0);
+  const gyroZeroRef = useRef<number | null>(null);
+  const gyroRawRef = useRef<number>(0);
+  const gyroSmoothRef = useRef<number>(0);
+  const gyroSensRef = useRef<number>(gyroSensitivity);
+  gyroSensRef.current = gyroSensitivity;
+
+  const recalibrateGyro = useCallback(() => {
+    gyroZeroRef.current = gyroRawRef.current;
+    gyroSmoothRef.current = 0;
+    setGyroTiltDeg(0);
+    onSteerChange(0);
+  }, [onSteerChange]);
+
+  const handleCycleSteerStyle = useCallback(() => {
+    const next: Drive3DSteerStyle =
+      steerStyle === 'WHEEL' ? 'BUTTONS' : steerStyle === 'BUTTONS' ? 'GYRO' : 'WHEEL';
+    if (next === 'GYRO') {
+      gyroZeroRef.current = null;
+      gyroSmoothRef.current = 0;
+      const DOE = (typeof window !== 'undefined'
+        ? (window as unknown as {
+            DeviceOrientationEvent?: { requestPermission?: () => Promise<string> };
+          }).DeviceOrientationEvent
+        : undefined);
+      if (DOE && typeof DOE.requestPermission === 'function') {
+        DOE.requestPermission()
+          .then((res) => {
+            if (res === 'granted') {
+              setGyroStatus('IDLE');
+              onSteerStyleChange('GYRO');
+            } else {
+              setGyroStatus('DENIED');
+              onSteerStyleChange('GYRO');
+            }
+          })
+          .catch(() => {
+            setGyroStatus('DENIED');
+            onSteerStyleChange('GYRO');
+          });
+        return;
+      }
+      setGyroStatus('IDLE');
+    } else {
+      onSteerActiveChange(false);
+    }
+    onSteerStyleChange(next);
+  }, [onSteerActiveChange, onSteerStyleChange, steerStyle]);
+
+  useEffect(() => {
+    if (steerStyle !== 'GYRO' || cameraMode === 'ENGINE_BAY') {
+      if (steerStyle !== 'GYRO') setGyroStatus('IDLE');
+      return;
+    }
+    if (typeof window === 'undefined' || typeof window.DeviceOrientationEvent === 'undefined') {
+      setGyroStatus('UNSUPPORTED');
+      return;
+    }
+
+    onSteerActiveChange(true);
+    let receivedSample = false;
+    let lastUiTs = 0;
+    const noSensorTimer = window.setTimeout(() => {
+      if (!receivedSample) setGyroStatus((s) => (s === 'DENIED' ? s : 'UNSUPPORTED'));
+    }, 1500);
+
+    const normalizeDeltaDeg = (d: number) => {
+      let x = d;
+      while (x > 180) x -= 360;
+      while (x < -180) x += 360;
+      return x;
+    };
+
+    const getScreenAngle = () => {
+      const so = window.screen?.orientation?.angle;
+      if (typeof so === 'number') return so;
+      const wo = (window as unknown as { orientation?: number }).orientation;
+      return typeof wo === 'number' ? wo : 0;
+    };
+
+    const onOrientation = (e: DeviceOrientationEvent) => {
+      const beta = e.beta;
+      const gamma = e.gamma;
+      if (typeof beta !== 'number' || typeof gamma !== 'number') return;
+
+      const angle = ((getScreenAngle() % 360) + 360) % 360;
+      let rawTilt = gamma;
+      if (angle === 90) rawTilt = beta;
+      else if (angle === 270) rawTilt = -beta;
+      else if (angle === 180) rawTilt = -gamma;
+
+      if (!receivedSample) {
+        receivedSample = true;
+        window.clearTimeout(noSensorTimer);
+        setGyroStatus('ACTIVE');
+      }
+
+      gyroRawRef.current = rawTilt;
+      if (gyroZeroRef.current === null) {
+        gyroZeroRef.current = rawTilt;
+      }
+
+      const deltaDeg = normalizeDeltaDeg(rawTilt - gyroZeroRef.current);
+      const deadzone = 2.4;
+      const maxLockDeg = Math.max(14, 30 / Math.max(0.5, Math.min(2.0, gyroSensRef.current)));
+      let target = 0;
+      if (Math.abs(deltaDeg) > deadzone) {
+        const sign = deltaDeg > 0 ? 1 : -1;
+        const norm = Math.min(1, (Math.abs(deltaDeg) - deadzone) / (maxLockDeg - deadzone));
+        target = sign * Math.pow(norm, 1.18);
+      }
+
+      gyroSmoothRef.current += (target - gyroSmoothRef.current) * 0.24;
+      const smoothed = Math.abs(gyroSmoothRef.current) < 0.004 ? 0 : gyroSmoothRef.current;
+      latestSteerInputRef.current = smoothed;
+      onSteerChange(smoothed);
+
+      const now = performance.now();
+      if (now - lastUiTs > 60) {
+        lastUiTs = now;
+        setGyroTiltDeg(deltaDeg);
+      }
+    };
+
+    window.addEventListener('deviceorientation', onOrientation, true);
+    return () => {
+      window.clearTimeout(noSensorTimer);
+      window.removeEventListener('deviceorientation', onOrientation, true);
+      onSteerActiveChange(false);
+    };
+  }, [cameraMode, onSteerActiveChange, onSteerChange, steerStyle]);
 
   const updateRotationalWheelFromPointer = useCallback(
     (clientX: number, clientY: number) => {
@@ -899,6 +1082,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
             type="button"
             {...scrollSafePointerButton(() => {
               setMapMenuOpen(false);
+              setTrafficMenuOpen(false);
               setCamTuneOpen((o) => !o);
             })}
             title="Adjust Camera FOV, Seat Distance, Height & Tilt"
@@ -958,6 +1142,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 type="button"
                 {...scrollSafePointerButton(() => {
                   setCamTuneOpen(false);
+                  setTrafficMenuOpen(false);
                   setMapMenuOpen((o) => !o);
                 })}
                 title="Switch 3D Drive Map"
@@ -973,11 +1158,19 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
               <button
                 type="button"
-                {...scrollSafePointerButton(onToggleTraffic)}
-                title="Toggle AI Circuit Traffic"
+                {...scrollSafePointerButton(() => {
+                  setCamTuneOpen(false);
+                  setMapMenuOpen(false);
+                  setTrafficMenuOpen((o) => !o);
+                })}
+                title="Traffic Intensity, Maniacs & Toggle"
                 className={`touch-pan-x min-h-[28px] px-1.5 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
-                  trafficEnabled
-                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                  trafficMenuOpen
+                    ? 'bg-emerald-500/30 border-emerald-300/70 text-emerald-100'
+                    : trafficEnabled
+                    ? trafficManiacs >= 60
+                      ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                      : 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
                     : 'bg-white/[0.05] border-white/10 text-slate-400'
                 }`}
               >
@@ -1319,6 +1512,146 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
         </div>
       )}
 
+      {/* TRAFFIC CONTROLS POPOVER (Opaque dark panel — no backdrop-blur over WebGL) */}
+      {trafficMenuOpen && (
+        <div
+          className={`pointer-events-auto absolute top-2 right-2 z-20 w-[268px] rounded-xl bg-[#090d14] border border-white/15 p-3 text-[11px] text-slate-200 font-mono-tabular shadow-xl ${
+            isPhoneLandscape ? 'max-h-[76vh] overflow-y-auto touch-pan-y' : ''
+          }`}
+        >
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="font-bold text-emerald-300 tracking-wide">TRAFFIC CONTROLS</span>
+            <button
+              type="button"
+              {...instantPointerButton(() => setTrafficMenuOpen(false))}
+              aria-label="Close traffic menu"
+              className="touch-none p-1 rounded bg-white/[0.08] text-slate-300 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            {/* Traffic ON / OFF */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] text-slate-400 uppercase tracking-wider">Traffic</span>
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  {...instantPointerButton(() => {
+                    if (!trafficEnabled) onToggleTraffic();
+                  })}
+                  className={`touch-none px-2.5 py-1 rounded text-[10px] font-bold border cursor-pointer ${
+                    trafficEnabled
+                      ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-100'
+                      : 'bg-white/[0.04] border-white/10 text-slate-400'
+                  }`}
+                >
+                  ON
+                </button>
+                <button
+                  type="button"
+                  {...instantPointerButton(() => {
+                    if (trafficEnabled) onToggleTraffic();
+                  })}
+                  className={`touch-none px-2.5 py-1 rounded text-[10px] font-bold border cursor-pointer ${
+                    !trafficEnabled
+                      ? 'bg-rose-500/25 border-rose-400/60 text-rose-100'
+                      : 'bg-white/[0.04] border-white/10 text-slate-400'
+                  }`}
+                >
+                  OFF
+                </button>
+              </div>
+            </div>
+
+            {/* Traffic Intensity */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-slate-400 uppercase tracking-wider">Intensity</span>
+                <span className="text-[10px] font-bold text-sky-300">{trafficIntensity}</span>
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                {(['LOW', 'NORMAL', 'HEAVY', 'RUSH'] as TrafficIntensity[]).map((lvl) => {
+                  const active = trafficIntensity === lvl;
+                  return (
+                    <button
+                      key={lvl}
+                      type="button"
+                      {...instantPointerButton(() => onTrafficIntensityChange(lvl))}
+                      className={`touch-none py-1.5 rounded text-[9.5px] font-bold border cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-sky-500/25 border-sky-400/70 text-white'
+                          : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/10 text-slate-300'
+                      }`}
+                    >
+                      {lvl === 'NORMAL' ? 'NORM' : lvl}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Traffic Maniacs */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-slate-400 uppercase tracking-wider">Maniacs</span>
+                <span
+                  className={`text-[10px] font-bold ${
+                    trafficManiacs === 0
+                      ? 'text-emerald-300'
+                      : trafficManiacs <= 25
+                      ? 'text-sky-300'
+                      : trafficManiacs <= 50
+                      ? 'text-amber-300'
+                      : trafficManiacs <= 80
+                      ? 'text-orange-300'
+                      : 'text-rose-400'
+                  }`}
+                >
+                  {trafficManiacs}%
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-1">
+                {[0, 25, 50, 80, 100].map((pct) => {
+                  const active = trafficManiacs === pct;
+                  return (
+                    <button
+                      key={pct}
+                      type="button"
+                      {...instantPointerButton(() => onTrafficManiacsChange(pct))}
+                      className={`touch-none py-1.5 rounded text-[9.5px] font-bold border cursor-pointer transition-colors ${
+                        active
+                          ? pct >= 80
+                            ? 'bg-rose-500/30 border-rose-400/70 text-rose-100'
+                            : pct >= 50
+                            ? 'bg-amber-500/25 border-amber-400/70 text-amber-100'
+                            : 'bg-emerald-500/25 border-emerald-400/70 text-emerald-100'
+                          : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/10 text-slate-300'
+                      }`}
+                    >
+                      {pct}%
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Highway Lane Discipline Guide */}
+            <div className="rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1.5 text-[9.5px] leading-snug text-slate-300">
+              <div className="text-[9px] uppercase tracking-wider text-slate-400 mb-0.5">
+                Highway Lanes (LHT)
+              </div>
+              <div>
+                <span className="text-amber-300 font-bold">L:</span> Trucks ·{' '}
+                <span className="text-sky-300 font-bold">M:</span> Coaches & Small ·{' '}
+                <span className="text-emerald-300 font-bold">R:</span> Fast Sedans
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* DRAG STRIP LIVE TIMING BADGE (Positioned beside wide mini-map so they never overlap) */}
       {mapId === 'DRAG_STRIP' && cameraMode !== 'ENGINE_BAY' && (
         <div
@@ -1451,11 +1784,11 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               </div>
               <input
                 type="range"
-                min={-0.08}
-                max={0.12}
+                min={-0.1}
+                max={0.28}
                 step={0.005}
                 value={cameraSettings.seatYOffset}
-                {...pointerRangeProps(-0.08, 0.12, 0.005, (val) =>
+                {...pointerRangeProps(-0.1, 0.28, 0.005, (val) =>
                   updateCamSetting({ seatYOffset: val })
                 )}
                 onChange={(e) => updateCamSetting({ seatYOffset: Number(e.target.value) })}
@@ -1473,17 +1806,56 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               </div>
               <input
                 type="range"
-                min={-12}
-                max={10}
+                min={-18}
+                max={12}
                 step={0.5}
                 value={cameraSettings.lookPitchDeg}
-                {...pointerRangeProps(-12, 10, 0.5, (val) =>
+                {...pointerRangeProps(-18, 12, 0.5, (val) =>
                   updateCamSetting({ lookPitchDeg: val })
                 )}
                 onChange={(e) => updateCamSetting({ lookPitchDeg: Number(e.target.value) })}
                 className="touch-none w-full accent-sky-400 cursor-pointer"
               />
             </label>
+
+            <div className="pt-2 mt-1 border-t border-white/10 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between text-[10px]">
+                <span className="font-bold uppercase tracking-wider text-emerald-300">
+                  Gyro Tilt Steering
+                </span>
+                <button
+                  type="button"
+                  {...scrollSafePointerButton(() =>
+                    steerStyle === 'GYRO' ? onSteerStyleChange('WHEEL') : handleCycleSteerStyle()
+                  )}
+                  className={`touch-pan-y px-2 py-0.5 rounded border text-[9.5px] font-semibold cursor-pointer ${
+                    steerStyle === 'GYRO'
+                      ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-200'
+                      : 'bg-white/[0.08] border-white/15 text-slate-300'
+                  }`}
+                >
+                  {steerStyle === 'GYRO' ? 'On' : 'Cycle'}
+                </button>
+              </div>
+              {onGyroSensitivityChange && (
+                <label className="flex flex-col gap-0.5">
+                  <div className="flex justify-between text-[10px] text-slate-300">
+                    <span>Tilt Sensitivity</span>
+                    <span className="text-emerald-300">{gyroSensitivity.toFixed(1)}x</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.6}
+                    max={2.0}
+                    step={0.1}
+                    value={gyroSensitivity}
+                    {...pointerRangeProps(0.6, 2.0, 0.1, (val) => onGyroSensitivityChange(val))}
+                    onChange={(e) => onGyroSensitivityChange(Number(e.target.value))}
+                    className="touch-none w-full accent-emerald-400 cursor-pointer"
+                  />
+                </label>
+              )}
+            </div>
 
             {cameraMode === 'CHASE' && (
               <label className="flex flex-col gap-0.5">
@@ -1820,11 +2192,18 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               </button>
               <button
                 type="button"
-                {...instantPointerButton(() => onSteerStyleChange(steerStyle === 'WHEEL' ? 'BUTTONS' : 'WHEEL'))}
-                title="Switch Steering Wheel / Arrow Pads"
-                className="touch-none min-h-[30px] px-2 rounded-md bg-[#090d14] border border-white/14 text-[9.5px] font-semibold text-slate-200 cursor-pointer whitespace-nowrap"
+                {...instantPointerButton(handleCycleSteerStyle)}
+                title="Switch Steering: Wheel · Arrow Pads · Phone Gyro Tilt"
+                className={`touch-none min-h-[30px] px-2 rounded-md border text-[9.5px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                  steerStyle === 'GYRO'
+                    ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-200'
+                    : 'bg-[#090d14] border-white/14 text-slate-200'
+                }`}
               >
-                {steerStyle === 'WHEEL' ? 'Pads' : 'Wheel'}
+                {steerStyle === 'GYRO' && <Smartphone className="w-3 h-3" />}
+                <span>
+                  {steerStyle === 'WHEEL' ? 'Pads' : steerStyle === 'BUTTONS' ? 'Gyro' : 'Wheel'}
+                </span>
               </button>
               {onFlashStart && (
                 <button
@@ -2096,6 +2475,54 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                   ? `L ${Math.abs(roundedWheelDeg)}°`
                   : `R ${roundedWheelDeg}°`}
               </button>
+            </div>
+          ) : steerStyle === 'GYRO' ? (
+            <div className="flex flex-col items-center gap-1 shrink-0 min-w-[106px] sm:min-w-[122px]">
+              <button
+                type="button"
+                {...instantPointerButton(recalibrateGyro)}
+                title="Hold phone comfortably and tap to set straight-ahead center"
+                className="touch-none w-full rounded-xl bg-[#090d14] border border-emerald-400/45 px-2.5 py-2 flex flex-col items-center gap-1.5 cursor-pointer hover:bg-[#0d1620]"
+              >
+                <div className="flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wider text-emerald-300">
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span>
+                    {gyroStatus === 'DENIED'
+                      ? 'No Access'
+                      : gyroStatus === 'UNSUPPORTED'
+                      ? 'No Gyro'
+                      : 'Tilt · Zero'}
+                  </span>
+                </div>
+                <div className="relative w-full h-2.5 rounded-full bg-slate-800 border border-white/10 overflow-hidden">
+                  <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[1.5px] bg-white/40" />
+                  <div
+                    className="absolute top-0.5 bottom-0.5 w-3 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)] transition-transform duration-75"
+                    style={{
+                      left: '50%',
+                      transform: `translateX(${Math.max(-1, Math.min(1, steerInput)) * 34 - 6}px)`,
+                    }}
+                  />
+                </div>
+                <span className="text-[9px] font-mono-tabular text-slate-300 leading-none">
+                  {gyroStatus === 'ACTIVE'
+                    ? `${Math.round(gyroTiltDeg)}° · ${
+                        roundedWheelDeg === 0
+                          ? '0°'
+                          : roundedWheelDeg < 0
+                          ? `L ${Math.abs(roundedWheelDeg)}°`
+                          : `R ${roundedWheelDeg}°`
+                      }`
+                    : gyroStatus === 'DENIED'
+                    ? 'Allow motion'
+                    : gyroStatus === 'UNSUPPORTED'
+                    ? 'Use phone'
+                    : 'Calibrating...'}
+                </span>
+              </button>
+              <span className="text-[8.5px] font-mono-tabular text-slate-400 leading-none">
+                Tap to zero · {gyroSensitivity.toFixed(1)}x
+              </span>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-1 shrink-0">
@@ -2850,10 +3277,11 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
 
             {/* SLEEK BOTTOM COCKPIT DECK (Safe-area inset away from OS edge back-swipe gestures!) */}
             <div
+              ref={bottomDockRef}
               className={`relative touch-none overscroll-none bg-gradient-to-b from-[#1a202c] via-[#10141d] to-[#080b10] border-t-2 border-white/15 shadow-[0_-8px_28px_rgba(0,0,0,0.85)] ${
                 isPhoneLandscape
-                  ? 'rounded-t-[14px] pt-1 pl-[max(26px,calc(env(safe-area-inset-left)+14px))] pr-[max(26px,calc(env(safe-area-inset-right)+14px))] pb-[max(12px,calc(env(safe-area-inset-bottom)+6px))]'
-                  : 'rounded-t-[20px] sm:rounded-t-[30px] pt-1.5 sm:pt-2 pl-[max(22px,calc(env(safe-area-inset-left)+10px))] pr-[max(22px,calc(env(safe-area-inset-right)+10px))] pb-[max(12px,calc(env(safe-area-inset-bottom)+6px))]'
+                  ? 'rounded-t-[14px] pt-0.5 pl-[max(26px,calc(env(safe-area-inset-left)+14px))] pr-[max(26px,calc(env(safe-area-inset-right)+14px))] pb-[max(5px,calc(env(safe-area-inset-bottom)+2px))]'
+                  : 'rounded-t-[20px] sm:rounded-t-[30px] pt-1.5 sm:pt-2 pl-[max(22px,calc(env(safe-area-inset-left)+10px))] pr-[max(22px,calc(env(safe-area-inset-right)+10px))] pb-[max(10px,calc(env(safe-area-inset-bottom)+4px))]'
               }`}
             >
               {/* Centered Drawer Handle Bar sitting cleanly on top rim of bottom dock */}

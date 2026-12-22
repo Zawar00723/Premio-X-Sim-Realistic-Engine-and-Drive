@@ -1824,7 +1824,7 @@ var require_react_dom_client_production = /* @__PURE__ */ __commonJSMin(((export
 				}
 				defaultValue = children;
 			}
-			defaultValue ??= "";
+			defaultValue ?? (defaultValue = "");
 			value = defaultValue;
 		}
 		defaultValue = getToStringValue(value);
@@ -3967,10 +3967,10 @@ var require_react_dom_client_production = /* @__PURE__ */ __commonJSMin(((export
 				index: 0
 			})));
 		}
-		memoCache ??= {
+		memoCache ?? (memoCache = {
 			data: [],
 			index: 0
-		};
+		});
 		null === updateQueue && (updateQueue = createFunctionComponentUpdateQueue(), currentlyRenderingFiber.updateQueue = updateQueue);
 		updateQueue.memoCache = memoCache;
 		updateQueue = memoCache.data[memoCache.index];
@@ -10178,7 +10178,7 @@ var require_react_dom_client_production = /* @__PURE__ */ __commonJSMin(((export
 		return !1;
 	}
 	function addFragmentHandleToInstance(instance, fragmentInstance) {
-		instance.reactFragments ??= /* @__PURE__ */ new Set();
+		instance.reactFragments ?? (instance.reactFragments = /* @__PURE__ */ new Set());
 		instance.reactFragments.add(fragmentInstance);
 	}
 	function commitNewChildToFragmentInstance(childInstance, fragmentInstance) {
@@ -10727,14 +10727,14 @@ var require_react_dom_client_production = /* @__PURE__ */ __commonJSMin(((export
 		prior ? prior.parentNode.insertBefore(instance, prior.nextSibling) : (precedence = 9 === root.nodeType ? root.head : root, precedence.insertBefore(instance, precedence.firstChild));
 	}
 	function adoptPreloadPropsForStylesheet(stylesheetProps, preloadProps) {
-		stylesheetProps.crossOrigin ??= preloadProps.crossOrigin;
-		stylesheetProps.referrerPolicy ??= preloadProps.referrerPolicy;
-		stylesheetProps.title ??= preloadProps.title;
+		stylesheetProps.crossOrigin ?? (stylesheetProps.crossOrigin = preloadProps.crossOrigin);
+		stylesheetProps.referrerPolicy ?? (stylesheetProps.referrerPolicy = preloadProps.referrerPolicy);
+		stylesheetProps.title ?? (stylesheetProps.title = preloadProps.title);
 	}
 	function adoptPreloadPropsForScript(scriptProps, preloadProps) {
-		scriptProps.crossOrigin ??= preloadProps.crossOrigin;
-		scriptProps.referrerPolicy ??= preloadProps.referrerPolicy;
-		scriptProps.integrity ??= preloadProps.integrity;
+		scriptProps.crossOrigin ?? (scriptProps.crossOrigin = preloadProps.crossOrigin);
+		scriptProps.referrerPolicy ?? (scriptProps.referrerPolicy = preloadProps.referrerPolicy);
+		scriptProps.integrity ?? (scriptProps.integrity = preloadProps.integrity);
 	}
 	var tagCaches = null;
 	function getHydratableHoistableCache(type, keyAttribute, ownerDocument) {
@@ -14157,7 +14157,7 @@ var ENGINE_CATALOG = {
 		layoutBadge: "4.8L V10 · 9.5k",
 		driveLayout: "RWD",
 		tireSizeLabel: "305/30ZR20 RE070",
-		tireCompoundMu: 1.24,
+		tireCompoundMu: 1.56,
 		hasAbs: true,
 		hasTcs: true,
 		hasEsp: true,
@@ -14175,7 +14175,7 @@ var ENGINE_CATALOG = {
 		redlineRpm: 9e3,
 		fuelCutRpm: 9500,
 		warmIdleRpm: 850,
-		finalDrive: 3.82,
+		finalDrive: 4.18,
 		stallRpm: 0,
 		vehicleMassKg: 1480,
 		topSpeedKmh: 325,
@@ -14246,7 +14246,7 @@ var ENGINE_CATALOG = {
 		layoutBadge: "6.5L V12 · 9k",
 		driveLayout: "RWD",
 		tireSizeLabel: "315/35ZR20 PZero",
-		tireCompoundMu: 1.26,
+		tireCompoundMu: 1.54,
 		hasAbs: true,
 		hasTcs: true,
 		hasEsp: true,
@@ -17052,11 +17052,11 @@ var PremioAudioEngine = class {
 		this.outputHighFilter.frequency.value = 6500;
 		this.outputHighFilter.gain.value = 0;
 		this.compressor = ctx.createDynamicsCompressor();
-		this.compressor.threshold.value = -14;
-		this.compressor.knee.value = 14;
-		this.compressor.ratio.value = 5.5;
-		this.compressor.attack.value = .003;
-		this.compressor.release.value = .16;
+		this.compressor.threshold.value = -6;
+		this.compressor.knee.value = 8;
+		this.compressor.ratio.value = 2.5;
+		this.compressor.attack.value = .014;
+		this.compressor.release.value = .12;
 		this.masterGain = ctx.createGain();
 		this.masterGain.gain.value = 0;
 		this.masterGain.connect(this.outputHighpass);
@@ -17123,7 +17123,7 @@ var PremioAudioEngine = class {
 		this.engineSynthBus = ctx.createGain();
 		this.engineSynthBus.gain.value = 1;
 		this.workletGain = ctx.createGain();
-		this.workletGain.gain.value = 1.85;
+		this.workletGain.gain.value = 1.65;
 		this.workletGain.connect(this.engineSynthBus);
 		this.combustPreSatBus.connect(this.vvtiBoostFilter);
 		this.vvtiBoostFilter.connect(this.vvtiDryGain);
@@ -17692,25 +17692,26 @@ var PremioAudioEngine = class {
 				this.fallbackSurgeGain?.gain.setTargetAtTime(0, now, .03);
 				this.fallbackWhineGain?.gain.setTargetAtTime(0, now, .03);
 			}
+			const isLfa = settings.engineVariant === "1LR-V10";
 			const isRotary = spec.isRotary;
 			const isSportsVoice = !spec.isDiesel && !isRotary && (is2JZ || spec.isV8 || spec.isVtec || effectiveItb || spec.isBoxer || spec.isV6 || tuning.exhaustBark >= .3 || tunedSpec.hasTurbo);
 			const winPos = state.windowPosition ?? settings.windowCrack;
 			const effectiveCrack = state.doorOpen ? Math.max(winPos, .55) : winPos;
 			const acousticOpen = effectiveCrack <= .45 ? effectiveCrack : .45 + (effectiveCrack - .45) * .55;
 			const exhaustCabinBleed = tuning.exhaustBark * .14;
-			const cabinWeight = isCoyote ? Math.max(.45, .92 - acousticOpen * .6) : isRotary ? Math.max(.4, .88 - acousticOpen * .64) : isSportsVoice ? Math.max(.38, .88 - acousticOpen * .65) : isCorollaXli ? Math.max(.42, .91 - acousticOpen * .66) : spec.isDiesel ? Math.max(.44, .89 - acousticOpen * .62) : Math.max(.4, .92 - acousticOpen * .68);
-			const windowWeight = isCoyote ? Math.min(1.08, Math.max(.16 + exhaustCabinBleed, acousticOpen * 1.05 + exhaustCabinBleed)) : isRotary ? Math.min(1.12, Math.max(.32 + exhaustCabinBleed, acousticOpen * 1.08 + exhaustCabinBleed) + state.turboSpool * .08 + state.turboFlutterAmount * .1) : isSportsVoice ? Math.min(1.12, Math.max(.3 + exhaustCabinBleed, acousticOpen * 1.1 + exhaustCabinBleed) + state.turboSpool * .07 + state.turboFlutterAmount * .1 + (state.vtecEngaged ? .14 : 0)) : isCorollaXli ? Math.min(1, Math.max(.06 + exhaustCabinBleed, acousticOpen * .98 + exhaustCabinBleed)) : spec.isDiesel ? Math.min(1.06, Math.max(.2 + exhaustCabinBleed, acousticOpen * 1.08 + exhaustCabinBleed)) : Math.min(.98, acousticOpen * 1.02 + exhaustCabinBleed);
+			const cabinWeight = isCoyote ? Math.max(.45, .9 - acousticOpen * .58) : isRotary ? Math.max(.4, .88 - acousticOpen * .64) : isLfa ? Math.max(.38, .88 - acousticOpen * .65) : isSportsVoice ? Math.max(.38, .88 - acousticOpen * .64) : isCorollaXli ? Math.max(.42, .9 - acousticOpen * .62) : spec.isDiesel ? Math.max(.44, .89 - acousticOpen * .62) : Math.max(.4, .9 - acousticOpen * .64);
+			const windowWeight = isCoyote ? Math.min(1.1, Math.max(.24 + exhaustCabinBleed, acousticOpen * 1.05 + exhaustCabinBleed)) : isRotary ? Math.min(1.12, Math.max(.32 + exhaustCabinBleed, acousticOpen * 1.08 + exhaustCabinBleed) + state.turboSpool * .08 + state.turboFlutterAmount * .1) : isLfa ? Math.min(1.12, Math.max(.3 + exhaustCabinBleed, acousticOpen * 1.1 + exhaustCabinBleed) + state.turboSpool * .07 + state.turboFlutterAmount * .1 + (state.vtecEngaged ? .14 : 0)) : isSportsVoice ? Math.min(1.14, Math.max(.34 + exhaustCabinBleed, acousticOpen * 1.1 + exhaustCabinBleed) + state.turboSpool * .07 + state.turboFlutterAmount * .1 + (state.vtecEngaged ? .14 : 0)) : isCorollaXli ? Math.min(1.02, Math.max(.14 + exhaustCabinBleed, acousticOpen * .98 + exhaustCabinBleed)) : spec.isDiesel ? Math.min(1.08, Math.max(.26 + exhaustCabinBleed, acousticOpen * 1.08 + exhaustCabinBleed)) : Math.min(1, Math.max(.16 + exhaustCabinBleed, acousticOpen * 1.02 + exhaustCabinBleed));
 			const rpmNormSafe = Math.min(1.25, state.rpm * variantPitch / Math.max(5e3, tunedSpec.redlineRpm));
 			const loadSafe = Math.max(state.throttle, state.torqueConverterSlip * .35);
-			const boomHz = isCoyote ? 86 : isRotary ? 82 : isAmgV8 ? 94 : isCorollaXli ? 112 : spec.isDiesel && spec.isV8 ? 90 : 105;
-			const boomDb = (isCoyote ? 5.8 : isRotary ? 3.2 : isAmgV8 ? 4.2 : isCorollaXli ? 2.5 : spec.isDiesel && spec.isV8 ? 3.6 : 2.2) + tuning.exhaustBark * 2.2;
+			const boomHz = isCoyote ? 82 : isRotary ? 82 : isAmgV8 ? 92 : isCorollaXli ? 108 : spec.isDiesel && spec.isV8 ? 88 : 102;
+			const boomDb = (isCoyote ? 5.2 : isRotary ? 3.2 : isAmgV8 ? 4.4 : isCorollaXli ? 2.8 : spec.isDiesel && spec.isV8 ? 3.8 : 2.6) + tuning.exhaustBark * 2;
 			this.cabinBoomFilter.frequency.setTargetAtTime(boomHz, now, .04);
 			this.cabinBoomFilter.gain.setTargetAtTime(boomDb, now, .04);
 			const exhaustOpenHzBoost = tuning.exhaustBark * 1250 + tuning.intakeRoar * 650;
-			const cabinLpHz = isCoyote ? 450 + Math.min(1.15, rpmNormSafe) * 620 + loadSafe * 180 + exhaustOpenHzBoost * .65 : isRotary ? 580 + Math.min(1.15, rpmNormSafe) * 1650 + loadSafe * 460 + state.turboSpool * 1250 + state.turboFlutterAmount * 900 + exhaustOpenHzBoost * .55 : isSportsVoice ? 880 + Math.min(1.15, rpmNormSafe) * 1150 + state.turboSpool * 1250 + state.turboFlutterAmount * 850 + (state.vtecEngaged ? 520 : 0) + exhaustOpenHzBoost * .5 : isCorollaXli ? 315 + Math.min(1.15, rpmNormSafe) * 320 + loadSafe * 95 + exhaustOpenHzBoost * .55 : spec.isDiesel ? 540 + Math.min(1.1, rpmNormSafe) * 620 + loadSafe * 310 + state.turboSpool * 720 + exhaustOpenHzBoost * .45 : 282 + Math.min(1, rpmNormSafe) * 42 + loadSafe * 26 + exhaustOpenHzBoost;
+			const cabinLpHz = isCoyote ? 680 + Math.min(1.15, rpmNormSafe) * 1120 + loadSafe * 340 + exhaustOpenHzBoost * .65 : isRotary ? 580 + Math.min(1.15, rpmNormSafe) * 1650 + loadSafe * 460 + state.turboSpool * 1250 + state.turboFlutterAmount * 900 + exhaustOpenHzBoost * .55 : isLfa ? 880 + Math.min(1.15, rpmNormSafe) * 1150 + state.turboSpool * 1250 + state.turboFlutterAmount * 850 + (state.vtecEngaged ? 520 : 0) + exhaustOpenHzBoost * .5 : isSportsVoice ? 1040 + Math.min(1.15, rpmNormSafe) * 1680 + loadSafe * 380 + state.turboSpool * 1250 + state.turboFlutterAmount * 850 + (state.vtecEngaged ? 620 : 0) + exhaustOpenHzBoost * .55 : isCorollaXli ? 520 + Math.min(1.15, rpmNormSafe) * 780 + loadSafe * 210 + exhaustOpenHzBoost * .55 : spec.isDiesel ? 680 + Math.min(1.1, rpmNormSafe) * 920 + loadSafe * 380 + state.turboSpool * 720 + exhaustOpenHzBoost * .45 : 540 + Math.min(1.1, rpmNormSafe) * 860 + loadSafe * 260 + exhaustOpenHzBoost;
 			this.cabinLowpass1.frequency.setTargetAtTime(cabinLpHz, now, .025);
-			this.cabinLowpass2.frequency.setTargetAtTime(cabinLpHz + (isCoyote ? 180 : isRotary ? 280 : isSportsVoice ? 460 : isCorollaXli ? 110 : spec.isDiesel ? 240 : 40 + tuning.exhaustBark * 320), now, .025);
-			this.windowLowpass.frequency.setTargetAtTime(isCoyote ? 4400 + effectiveCrack * 1600 + tuning.exhaustBark * 1800 : isRotary ? 3400 + effectiveCrack * 3600 + Math.min(1.1, rpmNormSafe) * 1400 + tuning.exhaustBark * 1200 : isSportsVoice ? 3600 + effectiveCrack * 4400 + tuning.exhaustBark * 1200 : isCorollaXli ? 2200 + effectiveCrack * 1600 + tuning.exhaustBark * 1500 : spec.isDiesel ? 4200 + effectiveCrack * 1800 + tuning.exhaustBark * 1200 : 3600 + effectiveCrack * 2200 + tuning.exhaustBark * 1800, now, .04);
+			this.cabinLowpass2.frequency.setTargetAtTime(cabinLpHz + (isCoyote ? 380 : isRotary ? 280 : isLfa ? 460 : isSportsVoice ? 760 : isCorollaXli ? 280 : spec.isDiesel ? 340 : 280 + tuning.exhaustBark * 320), now, .025);
+			this.windowLowpass.frequency.setTargetAtTime(isCoyote ? 5200 + effectiveCrack * 2600 + tuning.exhaustBark * 1800 : isRotary ? 3400 + effectiveCrack * 3600 + Math.min(1.1, rpmNormSafe) * 1400 + tuning.exhaustBark * 1200 : isLfa ? 3600 + effectiveCrack * 4400 + tuning.exhaustBark * 1200 : isSportsVoice ? 5200 + effectiveCrack * 5600 + tuning.exhaustBark * 1400 : isCorollaXli ? 3400 + effectiveCrack * 2400 + tuning.exhaustBark * 1500 : spec.isDiesel ? 4800 + effectiveCrack * 2400 + tuning.exhaustBark * 1200 : 4200 + effectiveCrack * 2800 + tuning.exhaustBark * 1800, now, .04);
 			this.cabinMixGain.gain.setTargetAtTime(cabinWeight, now, .035);
 			this.windowBleedGain.gain.setTargetAtTime(windowWeight, now, .025);
 			this.windowDelayWetGain.gain.setTargetAtTime(0, now, .05);
@@ -20592,6 +20593,16 @@ var ClimateSidebar = ({ isOpen, onOpen, onClose, state, engineVariant, ambientTe
 		})
 	] });
 };
+// node_modules/three/build/three.core.js
+var _Vector;
+var _Vector2;
+var _Matrix;
+var _Vector3;
+var _Matrix2;
+var _Matrix3;
+var _Symbol$iterator;
+var _Symbol$iterator2;
+var _Symbol$iterator3;
 /**
 * @license
 * Copyright 2010-2026 Three.js Authors
@@ -22345,6 +22356,7 @@ var MathUtils = {
 	*/
 	denormalize
 };
+_Symbol$iterator = Symbol.iterator;
 /**
 * Class representing a 2D vector. A 2D vector is an ordered pair of numbers
 * (labeled x and y), which can be used to represent a number of things, such as:
@@ -22371,16 +22383,6 @@ var MathUtils = {
 * ```
 */
 var Vector2 = class {
-	static {
-		/**
-		* This flag can be used for type testing.
-		*
-		* @type {boolean}
-		* @readonly
-		* @default true
-		*/
-		this.prototype.isVector2 = true;
-	}
 	/**
 	* Constructs a new 2D vector.
 	*
@@ -22987,11 +22989,13 @@ var Vector2 = class {
 		this.y = Math.random();
 		return this;
 	}
-	*[Symbol.iterator]() {
+	*[_Symbol$iterator]() {
 		yield this.x;
 		yield this.y;
 	}
 };
+_Vector = Vector2;
+_Vector.prototype.isVector2 = true;
 /**
 * Class for representing a Quaternion. Quaternions are used in three.js to represent rotations.
 *
@@ -23624,6 +23628,7 @@ var Quaternion = class {
 		yield this._w;
 	}
 };
+_Symbol$iterator2 = Symbol.iterator;
 /**
 * Class representing a 3D vector. A 3D vector is an ordered triplet of numbers
 * (labeled x, y and z), which can be used to represent a number of things, such as:
@@ -23650,16 +23655,6 @@ var Quaternion = class {
 * ```
 */
 var Vector3 = class {
-	static {
-		/**
-		* This flag can be used for type testing.
-		*
-		* @type {boolean}
-		* @readonly
-		* @default true
-		*/
-		this.prototype.isVector3 = true;
-	}
 	/**
 	* Constructs a new 3D vector.
 	*
@@ -24566,12 +24561,14 @@ var Vector3 = class {
 		this.z = c * Math.sin(theta);
 		return this;
 	}
-	*[Symbol.iterator]() {
+	*[_Symbol$iterator2]() {
 		yield this.x;
 		yield this.y;
 		yield this.z;
 	}
 };
+_Vector2 = Vector3;
+_Vector2.prototype.isVector3 = true;
 var _vector$c = /*@__PURE__*/ new Vector3();
 var _quaternion$5 = /*@__PURE__*/ new Quaternion();
 /**
@@ -24603,16 +24600,6 @@ var _quaternion$5 = /*@__PURE__*/ new Quaternion();
 * transpose of any matrices outlined here to make sense of the calculations.
 */
 var Matrix3 = class {
-	static {
-		/**
-		* This flag can be used for type testing.
-		*
-		* @type {boolean}
-		* @readonly
-		* @default true
-		*/
-		this.prototype.isMatrix3 = true;
-	}
 	/**
 	* Constructs a new 3x3 matrix. The arguments are supposed to be
 	* in row-major order. If no arguments are provided, the constructor
@@ -25019,6 +25006,8 @@ var Matrix3 = class {
 		return new this.constructor().fromArray(this.elements);
 	}
 };
+_Matrix = Matrix3;
+_Matrix.prototype.isMatrix3 = true;
 var _m3 = /*@__PURE__*/ new Matrix3();
 var LINEAR_REC709_TO_XYZ = /*@__PURE__*/ new Matrix3().set(.4123908, .3575843, .1804808, .212639, .7151687, .0721923, .0193308, .1191948, .9505322);
 var XYZ_TO_LINEAR_REC709 = /*@__PURE__*/ new Matrix3().set(3.2409699, -1.5373832, -.4986108, -.9692436, 1.8759675, .0415551, .0556301, -.203977, 1.0569715);
@@ -25944,6 +25933,7 @@ Texture.DEFAULT_MAPPING = 300;
 * @default 1
 */
 Texture.DEFAULT_ANISOTROPY = 1;
+_Symbol$iterator3 = Symbol.iterator;
 /**
 * Class representing a 4D vector. A 4D vector is an ordered quadruplet of numbers
 * (labeled x, y, z and w), which can be used to represent a number of things, such as:
@@ -25969,16 +25959,6 @@ Texture.DEFAULT_ANISOTROPY = 1;
 * ```
 */
 var Vector4 = class {
-	static {
-		/**
-		* This flag can be used for type testing.
-		*
-		* @type {boolean}
-		* @readonly
-		* @default true
-		*/
-		this.prototype.isVector4 = true;
-	}
 	/**
 	* Constructs a new 4D vector.
 	*
@@ -26712,13 +26692,15 @@ var Vector4 = class {
 		this.w = Math.random();
 		return this;
 	}
-	*[Symbol.iterator]() {
+	*[_Symbol$iterator3]() {
 		yield this.x;
 		yield this.y;
 		yield this.z;
 		yield this.w;
 	}
 };
+_Vector3 = Vector4;
+_Vector3.prototype.isVector4 = true;
 /**
 * A render target is a buffer where the video card draws pixels for a scene
 * that is being rendered in the background. It is used in different effects,
@@ -27400,16 +27382,6 @@ var Data3DTexture = class extends Texture {
 * transpose of any matrices outlined here to make sense of the calculations.
 */
 var Matrix4 = class Matrix4 {
-	static {
-		/**
-		* This flag can be used for type testing.
-		*
-		* @type {boolean}
-		* @readonly
-		* @default true
-		*/
-		this.prototype.isMatrix4 = true;
-	}
 	/**
 	* Constructs a new 4x4 matrix. The arguments are supposed to be
 	* in row-major order. If no arguments are provided, the constructor
@@ -28331,6 +28303,8 @@ var Matrix4 = class Matrix4 {
 		return array;
 	}
 };
+_Matrix2 = Matrix4;
+_Matrix2.prototype.isMatrix4 = true;
 var _v1$7 = /*@__PURE__*/ new Vector3();
 var _m1$2 = /*@__PURE__*/ new Matrix4();
 var _zero = /*@__PURE__*/ new Vector3(0, 0, 0);
@@ -46549,16 +46523,6 @@ PropertyBinding.prototype.SetterByBindingTypeAndVersioning = [
 * transpose of any matrices outlined here to make sense of the calculations.
 */
 var Matrix2 = class {
-	static {
-		/**
-		* This flag can be used for type testing.
-		*
-		* @type {boolean}
-		* @readonly
-		* @default true
-		*/
-		this.prototype.isMatrix2 = true;
-	}
 	/**
 	* Constructs a new 2x2 matrix. The arguments are supposed to be
 	* in row-major order. If no arguments are provided, the constructor
@@ -46622,6 +46586,8 @@ var Matrix2 = class {
 		return this;
 	}
 };
+_Matrix3 = Matrix2;
+_Matrix3.prototype.isMatrix2 = true;
 /**
 * Determines how many bytes must be used to represent the texture.
 *
@@ -59606,6 +59572,570 @@ var ClusterOemTelltales = ({ props, x = 460, y = 307 }) => {
 		]
 	});
 };
+/**
+* Authentic vector ISO automotive telltale icon centered at (x, y).
+* Shows a subtle unlit stencil when inactive and glows with its OEM color when active.
+*/
+var IsoTelltaleIcon = ({ kind, x, y, active, isPowered, scale = 1, ghostOpacity = .13, title, onClick }) => {
+	const activeColor = kind === "TURN_LEFT" || kind === "TURN_RIGHT" || kind === "TAIL_LAMP" ? "#4ade80" : kind === "HIGH_BEAM" ? "#3b82f6" : kind === "CHECK_ENGINE" || kind === "ABS" || kind === "ESC" || kind === "FUEL" || kind === "FOG_LAMP" ? "#f59e0b" : "#ef4444";
+	const stroke = active ? activeColor : "#94a3b8";
+	const fill = active ? activeColor : "#94a3b8";
+	const opacity = active ? 1 : isPowered ? ghostOpacity : .04;
+	const renderGlyph = () => {
+		switch (kind) {
+			case "TURN_LEFT": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+				d: "M -11 0 L -2 -8.5 L -2 -4 L 10 -4 L 10 4 L -2 4 L -2 8.5 Z",
+				fill,
+				stroke,
+				strokeWidth: "0.6",
+				strokeLinejoin: "round"
+			});
+			case "TURN_RIGHT": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+				d: "M 11 0 L 2 -8.5 L 2 -4 L -10 -4 L -10 4 L 2 4 L 2 8.5 Z",
+				fill,
+				stroke,
+				strokeWidth: "0.6",
+				strokeLinejoin: "round"
+			});
+			case "TAIL_LAMP": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M -2 -4.5 C -5 -4.5 -6.5 -2.6 -6.5 0 C -6.5 2.6 -5 4.5 -2 4.5 Z",
+					fill
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M 2 -4.5 C 5 -4.5 6.5 -2.6 6.5 0 C 6.5 2.6 5 4.5 2 4.5 Z",
+					fill
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-10.5",
+					y1: "-2.5",
+					x2: "-8",
+					y2: "-1.6",
+					stroke,
+					strokeWidth: "1.25",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-11",
+					y1: "0",
+					x2: "-8",
+					y2: "0",
+					stroke,
+					strokeWidth: "1.25",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-10.5",
+					y1: "2.5",
+					x2: "-8",
+					y2: "1.6",
+					stroke,
+					strokeWidth: "1.25",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "8",
+					y1: "-1.6",
+					x2: "10.5",
+					y2: "-2.5",
+					stroke,
+					strokeWidth: "1.25",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "8",
+					y1: "0",
+					x2: "11",
+					y2: "0",
+					stroke,
+					strokeWidth: "1.25",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "8",
+					y1: "1.6",
+					x2: "10.5",
+					y2: "2.5",
+					stroke,
+					strokeWidth: "1.25",
+					strokeLinecap: "round"
+				})
+			] });
+			case "HIGH_BEAM": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M 0 -5.5 C 5.5 -5.5 8.5 -3.4 8.5 0 C 8.5 3.4 5.5 5.5 0 5.5 Z",
+					fill: active ? fill : "none",
+					stroke,
+					strokeWidth: "1.45",
+					strokeLinejoin: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-9.5",
+					y1: "-4",
+					x2: "-2.5",
+					y2: "-4",
+					stroke,
+					strokeWidth: "1.45",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-10.5",
+					y1: "-1.3",
+					x2: "-2.5",
+					y2: "-1.3",
+					stroke,
+					strokeWidth: "1.45",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-10.5",
+					y1: "1.4",
+					x2: "-2.5",
+					y2: "1.4",
+					stroke,
+					strokeWidth: "1.45",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-9.5",
+					y1: "4.1",
+					x2: "-2.5",
+					y2: "4.1",
+					stroke,
+					strokeWidth: "1.45",
+					strokeLinecap: "round"
+				})
+			] });
+			case "FOG_LAMP": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M 0 -5 C 5 -5 8 -3 8 0 C 8 3 5 5 0 5 Z",
+					fill: active ? fill : "none",
+					stroke,
+					strokeWidth: "1.4",
+					strokeLinejoin: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-9.5",
+					y1: "-2",
+					x2: "-2.2",
+					y2: "-3.6",
+					stroke,
+					strokeWidth: "1.35",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-9.5",
+					y1: "1.4",
+					x2: "-2.2",
+					y2: "-0.2",
+					stroke,
+					strokeWidth: "1.35",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-9.5",
+					y1: "4.8",
+					x2: "-2.2",
+					y2: "3.2",
+					stroke,
+					strokeWidth: "1.35",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M -5.8 -6 Q -4.6 -4 -5.8 -2 T -5.8 2 T -5.8 6",
+					fill: "none",
+					stroke,
+					strokeWidth: "1.2",
+					strokeLinecap: "round"
+				})
+			] });
+			case "CHECK_ENGINE": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				fill: "none",
+				stroke,
+				strokeWidth: "1.35",
+				strokeLinejoin: "round",
+				strokeLinecap: "round",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M -6 -2.5 L -4 -2.5 L -3 -4.5 L 3 -4.5 L 4 -2.5 L 6.5 -2.5 L 6.5 4.5 L -4 4.5 L -6 2.5 Z" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "-3.2",
+						y1: "-6.5",
+						x2: "2.2",
+						y2: "-6.5"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "-0.5",
+						y1: "-6.5",
+						x2: "-0.5",
+						y2: "-4.5"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "-8.2",
+						y1: "-1",
+						x2: "-8.2",
+						y2: "3"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "-8.2",
+						y1: "1",
+						x2: "-6",
+						y2: "1"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "6.5",
+						y1: "1",
+						x2: "8.5",
+						y2: "1"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "8.5",
+						y1: "-1.5",
+						x2: "8.5",
+						y2: "3.5"
+					})
+				]
+			});
+			case "OIL": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M -8 1.5 L -8 -2 L -5 -2 L -3 0 L 2.5 0 L 4 -2 L 8.5 -4.5 L 9.5 -3 L 5.5 1.5 L 3.5 4.5 L -5.5 4.5 Z",
+					fill: "none",
+					stroke,
+					strokeWidth: "1.35",
+					strokeLinejoin: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-2.5",
+					y1: "-3.2",
+					x2: "1.5",
+					y2: "-3.2",
+					stroke,
+					strokeWidth: "1.35",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-0.5",
+					y1: "-3.2",
+					x2: "-0.5",
+					y2: "0",
+					stroke,
+					strokeWidth: "1.25"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M 9.8 -0.8 C 11 1.2 11 2.8 9.8 3.2 C 8.6 2.8 8.6 1.2 9.8 -0.8 Z",
+					fill
+				})
+			] });
+			case "BATTERY": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				fill: "none",
+				stroke,
+				strokeWidth: "1.35",
+				strokeLinejoin: "round",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+						x: "-8",
+						y: "-4",
+						width: "16",
+						height: "10",
+						rx: "1.2"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+						x: "-5.5",
+						y: "-6.2",
+						width: "3",
+						height: "2.2"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+						x: "2.5",
+						y: "-6.2",
+						width: "3",
+						height: "2.2"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "-5.2",
+						y1: "1",
+						x2: "-2.2",
+						y2: "1",
+						strokeLinecap: "round"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "2.2",
+						y1: "1",
+						x2: "5.2",
+						y2: "1",
+						strokeLinecap: "round"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "3.7",
+						y1: "-0.5",
+						x2: "3.7",
+						y2: "2.5",
+						strokeLinecap: "round"
+					})
+				]
+			});
+			case "BRAKE": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx: "0",
+					cy: "0",
+					r: "6",
+					fill: "none",
+					stroke,
+					strokeWidth: "1.35"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M -7.4 -4.5 A 8.4 8.4 0 0 0 -7.4 4.5",
+					fill: "none",
+					stroke,
+					strokeWidth: "1.3",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M 7.4 -4.5 A 8.4 8.4 0 0 1 7.4 4.5",
+					fill: "none",
+					stroke,
+					strokeWidth: "1.3",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "0",
+					y: "3",
+					textAnchor: "middle",
+					fill,
+					fontSize: "7.4",
+					fontWeight: "900",
+					fontFamily: "ui-sans-serif, system-ui, sans-serif",
+					children: "P"
+				})
+			] });
+			case "ABS": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx: "0",
+					cy: "0",
+					r: "6.3",
+					fill: "none",
+					stroke,
+					strokeWidth: "1.25"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M -7.8 -4.4 A 8.6 8.6 0 0 0 -7.8 4.4",
+					fill: "none",
+					stroke,
+					strokeWidth: "1.2",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M 7.8 -4.4 A 8.6 8.6 0 0 1 7.8 4.4",
+					fill: "none",
+					stroke,
+					strokeWidth: "1.2",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "0",
+					y: "2.2",
+					textAnchor: "middle",
+					fill,
+					fontSize: "5.2",
+					fontWeight: "900",
+					fontFamily: "ui-sans-serif, system-ui, sans-serif",
+					letterSpacing: "-0.2",
+					children: "ABS"
+				})
+			] });
+			case "ESC": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				fill: "none",
+				stroke,
+				strokeWidth: "1.25",
+				strokeLinecap: "round",
+				strokeLinejoin: "round",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M -5.5 -2 L -3.6 -5.4 L 3.6 -5.4 L 5.5 -2 L 6.5 -1 L 6.5 1.6 L -6.5 1.6 L -6.5 -1 Z" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "-4.5",
+						y1: "1.6",
+						x2: "-4.5",
+						y2: "3"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "4.5",
+						y1: "1.6",
+						x2: "4.5",
+						y2: "3"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M -5.2 4.3 Q -2.8 5.6 -5 7.4" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M 5.2 4.3 Q 2.8 5.6 5 7.4" })
+				]
+			});
+			case "SEATBELT": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx: "-1",
+					cy: "-5.2",
+					r: "2.2",
+					fill
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M -4.2 -1.2 L 2.2 -1.2 L 3.6 3.5 L 5.5 3.5 L 5.5 5.6 L 1.6 5.6 L 0.2 1.8 L -3.5 1.8 L -4.2 5.6 L -6.4 5.6 Z",
+					fill
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-5",
+					y1: "-3.5",
+					x2: "4.2",
+					y2: "6.2",
+					stroke: active ? "#090b10" : "#0f172a",
+					strokeWidth: "1.45",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-5",
+					y1: "-3.5",
+					x2: "4.2",
+					y2: "6.2",
+					stroke,
+					strokeWidth: "0.65",
+					strokeLinecap: "round",
+					opacity: active ? .5 : 1
+				})
+			] });
+			case "DOOR": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				fill: "none",
+				stroke,
+				strokeWidth: "1.3",
+				strokeLinejoin: "round",
+				strokeLinecap: "round",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+						x: "-4.5",
+						y: "-6.2",
+						width: "9",
+						height: "12.4",
+						rx: "2.6"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "-4.5",
+						y1: "-2",
+						x2: "-8.6",
+						y2: "1.2",
+						strokeWidth: "1.5"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "4.5",
+						y1: "-2",
+						x2: "8.6",
+						y2: "1.2",
+						strokeWidth: "1.5"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "-2.5",
+						y1: "-2.2",
+						x2: "2.5",
+						y2: "-2.2"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "-2.5",
+						y1: "2.2",
+						x2: "2.5",
+						y2: "2.2"
+					})
+				]
+			});
+			case "COOLANT": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				fill: "none",
+				stroke,
+				strokeWidth: "1.3",
+				strokeLinecap: "round",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "0",
+						y1: "-6.2",
+						x2: "0",
+						y2: "1.6",
+						strokeWidth: "1.6"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "0",
+						cy: "2.6",
+						r: "2",
+						fill,
+						stroke: "none"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "0",
+						y1: "-4.4",
+						x2: "2.8",
+						y2: "-4.4"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+						x1: "0",
+						y1: "-2.2",
+						x2: "2.8",
+						y2: "-2.2"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M -7 5.8 Q -5.2 4.6 -3.5 5.8 T 0 5.8 T 3.5 5.8 T 7 5.8" })
+				]
+			});
+			case "FUEL": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "-5.5",
+					y: "-5.5",
+					width: "7.8",
+					height: "11.5",
+					rx: "1",
+					fill: "none",
+					stroke,
+					strokeWidth: "1.3"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "-4",
+					y: "-3.8",
+					width: "4.8",
+					height: "3.2",
+					fill
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "-6.5",
+					y1: "6.2",
+					x2: "3.3",
+					y2: "6.2",
+					stroke,
+					strokeWidth: "1.35",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M 2.5 -2.5 L 5 -2.5 L 5.8 -0.8 L 5.8 3.2 C 5.8 4.2 4.2 4.2 4.2 3.2 L 4.2 0.2 L 2.5 0.2",
+					fill: "none",
+					stroke,
+					strokeWidth: "1.2",
+					strokeLinecap: "round",
+					strokeLinejoin: "round"
+				})
+			] });
+		}
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+		transform: `translate(${x}, ${y}) scale(${scale})`,
+		opacity,
+		filter: active ? "url(#telltaleGlow)" : void 0,
+		style: onClick ? { cursor: "pointer" } : void 0,
+		onPointerDown: onClick ? (e) => {
+			if (e.pointerType === "mouse" && e.button !== 0) return;
+			e.stopPropagation();
+			e.preventDefault();
+			onClick();
+		} : void 0,
+		children: [
+			title && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("title", { children: title }),
+			onClick && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+				x: "-13",
+				y: "-11",
+				width: "26",
+				height: "22",
+				fill: "transparent"
+			}),
+			renderGlyph()
+		]
+	});
+};
 // src/components/clusters/CorollaXliCluster.tsx
 /**
 * 2012 Toyota Corolla 1.3 XLi (E140 / 2NZ-FE) Original Instrument Cluster:
@@ -63439,14 +63969,16 @@ function formatClockTime() {
 	return `${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")}`;
 }
 var ExoticClusters = (props) => {
-	const { variant, state, spec, speedUnit = "KMH", ambientTempC = 20, isPowered, dialOpacity, needleOpacity, mfdOpacity = dialOpacity, gaugePowerFrac = isPowered ? 1 : 0, displayRpm = Math.max(0, state.rpm) * gaugePowerFrac, displaySpeedKmh = Math.max(0, state.speedKmh) * gaugePowerFrac, needleMotion, effectiveFuel, tempClamped, odoValueText, lowFuelOn, highTempOn, doorWarnOn, brakeWarnOn, seatbeltWarnOn, onToggleOdoMode, stalkPressed = false, onStalkDown, onStalkUp, onStalkCancel } = props;
+	const { variant, state, spec, speedUnit = "KMH", ambientTempC = 20, isPowered, dialOpacity, needleOpacity, mfdOpacity = dialOpacity, gaugePowerFrac = isPowered ? 1 : 0, displayRpm = Math.max(0, state.rpm) * gaugePowerFrac, displaySpeedKmh = Math.max(0, state.speedKmh) * gaugePowerFrac, needleMotion, effectiveFuel, tempClamped, odoValueText, lowFuelOn, highTempOn, checkEngineOn, oilWarnOn, batteryWarnOn, doorWarnOn, brakeWarnOn, seatbeltWarnOn, tailLampOn, fogLampOn, highBeamOn, leftTurnOn, rightTurnOn, onToggleOdoMode, onToggleSeatbelt, onToggleDoor, onToggleTurn, stalkPressed = false, onStalkDown, onStalkUp, onStalkCancel } = props;
 	const [lfaSlidRight, setLfaSlidRight] = (0, import_react.useState)(false);
 	const [lfaSelectedMenu, setLfaSelectedMenu] = (0, import_react.useState)("BRIGHTNESS");
 	const [lfaSpeedInd, setLfaSpeedInd] = (0, import_react.useState)(250);
 	const [lfaRevIndOn, setLfaRevIndOn] = (0, import_react.useState)(true);
 	const [lfaLapRunning, setLfaLapRunning] = (0, import_react.useState)(false);
 	const [lfaBrightnessIdx, setLfaBrightnessIdx] = (0, import_react.useState)(0);
-	const { gearLabel, tempFrac } = getClusterCommonFlags(props);
+	const [ferrariYellowMode, setFerrariYellowMode] = (0, import_react.useState)(false);
+	const { gearLabel, tempFrac, absWarnOn, espWarnOn, tcsWarnOn } = getClusterCommonFlags(props);
+	const escWarnOn = espWarnOn || tcsWarnOn;
 	const isMph = speedUnit === "MPH";
 	const unitLabel = isMph ? "mph" : "km/h";
 	const speedVal = Math.max(0, isMph ? displaySpeedKmh * .621371 : displaySpeedKmh);
@@ -63605,8 +64137,8 @@ var ExoticClusters = (props) => {
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
 				style: {
 					opacity: lfaSlidRight && isPowered ? lfaBrightMult : 0,
-					transform: lfaSlidRight ? "translateX(0px)" : "translateX(-24px)",
-					transition: "opacity 300ms ease, transform 500ms cubic-bezier(0.22, 1, 0.36, 1)",
+					transform: lfaSlidRight ? "translateX(0px)" : "translateX(-28px)",
+					transition: lfaSlidRight ? "opacity 620ms cubic-bezier(0.32, 0.04, 0.22, 1) 360ms, transform 1100ms cubic-bezier(0.32, 0.04, 0.22, 1) 120ms" : "opacity 320ms ease, transform 900ms cubic-bezier(0.32, 0.04, 0.22, 1)",
 					pointerEvents: lfaSlidRight ? "auto" : "none"
 				},
 				children: [
@@ -63910,7 +64442,7 @@ var ExoticClusters = (props) => {
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
 				opacity: lfaSlidRight ? 0 : mfdOpacity,
-				style: { transition: "opacity 260ms ease" },
+				style: { transition: lfaSlidRight ? "opacity 380ms ease" : "opacity 620ms cubic-bezier(0.32, 0.04, 0.22, 1) 420ms" },
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
 						d: arcPath(cx, cy, arcR, leftTopStart, leftTopEnd),
@@ -64124,7 +64656,7 @@ var ExoticClusters = (props) => {
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
 				style: {
 					transform: `translateX(${ringTranslateX}px)`,
-					transition: "transform 540ms cubic-bezier(0.22, 1, 0.36, 1)"
+					transition: "transform 1250ms cubic-bezier(0.32, 0.04, 0.22, 1)"
 				},
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
@@ -64361,10 +64893,186 @@ var ExoticClusters = (props) => {
 					children: lfaSlidRight ? "◀ CENTER" : "MENU / SLIDE ▸"
 				})]
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ClusterOemTelltales, {
-				props,
-				y: 312
-			})
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "TURN_LEFT",
+				x: 276,
+				y: 28,
+				active: leftTurnOn,
+				isPowered,
+				scale: 1.08,
+				ghostOpacity: .14,
+				title: "Left Turn Signal (Tap to toggle)",
+				onClick: onToggleTurn ? () => onToggleTurn("LEFT") : void 0
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "TURN_RIGHT",
+				x: 644,
+				y: 28,
+				active: rightTurnOn,
+				isPowered,
+				scale: 1.08,
+				ghostOpacity: .14,
+				title: "Right Turn Signal (Tap to toggle)",
+				onClick: onToggleTurn ? () => onToggleTurn("RIGHT") : void 0
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "20",
+					y: "14",
+					width: "108",
+					height: "28",
+					rx: "6",
+					fill: "#070a0f",
+					stroke: "#1e293b",
+					strokeWidth: "1",
+					opacity: "0.92"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "TAIL_LAMP",
+					x: 40,
+					y: 28,
+					active: tailLampOn,
+					isPowered,
+					scale: .95,
+					title: "Parking / Tail Lights"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "HIGH_BEAM",
+					x: 74,
+					y: 28,
+					active: highBeamOn,
+					isPowered,
+					scale: .95,
+					title: "High Beam"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "FOG_LAMP",
+					x: 108,
+					y: 28,
+					active: fogLampOn,
+					isPowered,
+					scale: .95,
+					title: "Fog Lights"
+				})
+			] }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "20",
+					y: "284",
+					width: "164",
+					height: "28",
+					rx: "6",
+					fill: "#070a0f",
+					stroke: "#1e293b",
+					strokeWidth: "1",
+					opacity: "0.92"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "CHECK_ENGINE",
+					x: 38,
+					y: 298,
+					active: checkEngineOn,
+					isPowered,
+					scale: .92,
+					title: "Check Engine"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "OIL",
+					x: 70,
+					y: 298,
+					active: oilWarnOn,
+					isPowered,
+					scale: .9,
+					title: "Oil Pressure"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "BATTERY",
+					x: 102,
+					y: 298,
+					active: batteryWarnOn,
+					isPowered,
+					scale: .9,
+					title: "Battery / Charging"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "COOLANT",
+					x: 134,
+					y: 298,
+					active: highTempOn,
+					isPowered,
+					scale: .9,
+					title: "Coolant Temp"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "FUEL",
+					x: 166,
+					y: 298,
+					active: lowFuelOn,
+					isPowered,
+					scale: .9,
+					title: "Low Fuel"
+				})
+			] }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "726",
+					y: "284",
+					width: "174",
+					height: "28",
+					rx: "6",
+					fill: "#070a0f",
+					stroke: "#1e293b",
+					strokeWidth: "1",
+					opacity: "0.92"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "BRAKE",
+					x: 746,
+					y: 298,
+					active: brakeWarnOn,
+					isPowered,
+					scale: .95,
+					title: "Parking Brake / Brake System"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "ABS",
+					x: 780,
+					y: 298,
+					active: absWarnOn,
+					isPowered,
+					scale: .95,
+					title: "ABS"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "ESC",
+					x: 814,
+					y: 298,
+					active: escWarnOn,
+					isPowered,
+					scale: .95,
+					title: "VDIM / Traction Control"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "SEATBELT",
+					x: 848,
+					y: 298,
+					active: seatbeltWarnOn,
+					isPowered,
+					scale: .95,
+					title: "Seatbelt (Tap to toggle)",
+					onClick: onToggleSeatbelt
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "DOOR",
+					x: 880,
+					y: 298,
+					active: doorWarnOn,
+					isPowered,
+					scale: .92,
+					title: "Door Open (Tap to toggle)",
+					onClick: onToggleDoor
+				})
+			] })
 		] });
 	}
 	const cx = 460;
@@ -64493,6 +65201,83 @@ var ExoticClusters = (props) => {
 					offset: "100%",
 					stopColor: "#07080a"
 				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("radialGradient", {
+				id: "fer812GialloDial",
+				cx: "46%",
+				cy: "54%",
+				r: "58%",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "0%",
+						stopColor: "#f8d81e"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "48%",
+						stopColor: "#dfb608"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "80%",
+						stopColor: "#9c7e09"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "100%",
+						stopColor: "#4f4007"
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("radialGradient", {
+				id: "fer812BlueLeftTft",
+				cx: "18%",
+				cy: "18%",
+				r: "95%",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "0%",
+						stopColor: "#113c73"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "42%",
+						stopColor: "#071934"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "100%",
+						stopColor: "#02050c"
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("radialGradient", {
+				id: "fer812BlueRightTft",
+				cx: "78%",
+				cy: "18%",
+				r: "92%",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "0%",
+						stopColor: "#1b58a3"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "44%",
+						stopColor: "#0a244b"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "100%",
+						stopColor: "#030711"
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("radialGradient", {
+				id: "fer812GearCavity",
+				cx: "50%",
+				cy: "40%",
+				r: "70%",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+					offset: "0%",
+					stopColor: "#261717"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+					offset: "100%",
+					stopColor: "#0d090a"
+				})]
 			})
 		] }),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
@@ -64527,7 +65312,137 @@ var ExoticClusters = (props) => {
 				opacity: lit ? 1 : .65
 			}, `f812-led-${i}`);
 		})] }),
-		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+		ferrariYellowMode ? (() => {
+			const spCx = 171;
+			const spCy = 194;
+			const spStart = 128;
+			const spSweep = 284;
+			const spMax = isMph ? 220 : 360;
+			const spMajorCount = isMph ? 11 : 9;
+			const spRad = (spStart + Math.max(0, Math.min(1, speedVal / spMax)) * spSweep) * Math.PI / 180;
+			const snx = Math.cos(spRad);
+			const sny = Math.sin(spRad);
+			const spx = -sny;
+			const spy = snx;
+			const spNeedlePts = [
+				`${(spCx + snx * 74).toFixed(1)},${(spCy + sny * 74).toFixed(1)}`,
+				`${(spCx + snx * 10 + spx * 3).toFixed(1)},${(spCy + sny * 10 + spy * 3).toFixed(1)}`,
+				`${(spCx - snx * 12 + spx * 2.2).toFixed(1)},${(spCy - sny * 12 + spy * 2.2).toFixed(1)}`,
+				`${(spCx - snx * 12 - spx * 2.2).toFixed(1)},${(spCy - sny * 12 - spy * 2.2).toFixed(1)}`,
+				`${(spCx + snx * 10 - spx * 3).toFixed(1)},${(spCy + sny * 10 - spy * 3).toFixed(1)}`
+			].join(" ");
+			const spNeedleTipPts = [
+				`${(spCx + snx * 74).toFixed(1)},${(spCy + sny * 74).toFixed(1)}`,
+				`${(spCx + snx * 46 + spx * 2).toFixed(1)},${(spCy + sny * 46 + spy * 2).toFixed(1)}`,
+				`${(spCx + snx * 46 - spx * 2).toFixed(1)},${(spCy + sny * 46 - spy * 2).toFixed(1)}`
+			].join(" ");
+			return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				opacity: mfdOpacity,
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+						x: "26",
+						y: "88",
+						width: "290",
+						height: "196",
+						rx: "8",
+						fill: "url(#fer812BlueLeftTft)",
+						stroke: "#64748b",
+						strokeWidth: "2.4"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "38",
+						y: "109",
+						fill: "#f1f5f9",
+						fontSize: "13.5",
+						fontWeight: "700",
+						fontFamily: "ui-monospace, monospace",
+						children: clockStr
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						d: arcPath(spCx, spCy, 83, spStart, 412),
+						fill: "none",
+						stroke: "#dbeafe",
+						strokeWidth: "1.6"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						d: arcPath(spCx, spCy, 78, spStart, 412),
+						fill: "none",
+						stroke: "#93c5fd",
+						strokeWidth: "0.9",
+						opacity: "0.6"
+					}),
+					Array.from({ length: spMajorCount * 4 + 1 }).map((_, idx) => {
+						const frac = idx / (spMajorCount * 4);
+						const ang = spStart + frac * spSweep;
+						const isMajor = idx % 4 === 0;
+						const isHalf = idx % 2 === 0;
+						const p1 = polar(spCx, spCy, 78, ang);
+						const p2 = polar(spCx, spCy, isMajor ? 69 : isHalf ? 72.5 : 75, ang);
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+							x1: p1.x,
+							y1: p1.y,
+							x2: p2.x,
+							y2: p2.y,
+							stroke: "#f8fafc",
+							strokeWidth: isMajor ? 1.8 : isHalf ? 1.15 : .8,
+							opacity: isMajor ? 1 : .82
+						}, `f8g-stk-${idx}`);
+					}),
+					Array.from({ length: spMajorCount + 1 }).map((_, idx) => {
+						const val = Math.round(idx / spMajorCount * spMax);
+						const ang = spStart + idx / spMajorCount * spSweep;
+						const p = polar(spCx, spCy, 56, ang);
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: p.x,
+							y: p.y + 4,
+							textAnchor: "middle",
+							fill: "#f8fafc",
+							fontSize: "11.5",
+							fontWeight: "700",
+							fontFamily: "ui-sans-serif, system-ui, sans-serif",
+							children: val
+						}, `f8g-snum-${idx}`);
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: spCx,
+						y: 172,
+						textAnchor: "middle",
+						fill: "#e2e8f0",
+						fontSize: "11",
+						fontWeight: "600",
+						letterSpacing: "0.4",
+						children: unitLabel
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
+						points: spNeedlePts,
+						fill: "#38bdf8",
+						opacity: "0.28"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
+						points: spNeedlePts,
+						fill: "#93c5fd",
+						stroke: "#0f172a",
+						strokeWidth: "0.6",
+						opacity: isPowered ? .92 : .3
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
+						points: spNeedleTipPts,
+						fill: "#ef4444",
+						stroke: "#ffffff",
+						strokeWidth: "0.7",
+						opacity: isPowered ? 1 : .3
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: spCx,
+						cy: spCy,
+						r: "5.5",
+						fill: "#0f172a",
+						stroke: "#93c5fd",
+						strokeWidth: "1.3"
+					})
+				]
+			});
+		})() : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
 			opacity: mfdOpacity,
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
@@ -64539,15 +65454,6 @@ var ExoticClusters = (props) => {
 					fill: "#06070a",
 					stroke: "#64748b",
 					strokeWidth: "2.4"
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
-					x: "190",
-					y: "72",
-					textAnchor: "middle",
-					fill: seatbeltWarnOn ? "#ef4444" : "#475569",
-					fontSize: "13",
-					fontWeight: "900",
-					children: seatbeltWarnOn ? "⚠" : "●"
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
 					points: "36,96 154,96 138,118 36,118",
@@ -64844,18 +65750,294 @@ var ExoticClusters = (props) => {
 				})
 			]
 		}),
-		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+		ferrariYellowMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
 			opacity: mfdOpacity,
 			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
-					x: "652",
-					y: "72",
-					fill: brakeWarnOn ? "#ef4444" : "#334155",
-					fontSize: "10.5",
-					fontWeight: "900",
-					letterSpacing: "1.2",
-					children: "PARK"
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "604",
+					y: "88",
+					width: "290",
+					height: "196",
+					rx: "8",
+					fill: "url(#fer812BlueRightTft)",
+					stroke: "#64748b",
+					strokeWidth: "2.4"
 				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
+					points: "606,90 676,90 668,113 606,113",
+					fill: isRaceMode ? "#facc15" : "#f1f5f9"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "614",
+					y: "106",
+					fill: "#09090b",
+					fontSize: "12",
+					fontWeight: "900",
+					letterSpacing: "0.8",
+					children: isRaceMode ? "RACE" : "SPORT"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "TAIL_LAMP",
+					x: 718,
+					y: 102,
+					active: tailLampOn,
+					isPowered,
+					scale: .9,
+					title: "Parking / Tail Lights"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "HIGH_BEAM",
+					x: 748,
+					y: 102,
+					active: highBeamOn,
+					isPowered,
+					scale: .9,
+					title: "High Beam"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "FOG_LAMP",
+					x: 778,
+					y: 102,
+					active: fogLampOn,
+					isPowered,
+					scale: .9,
+					title: "Fog Lights"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+					x: "878",
+					y: "109",
+					textAnchor: "end",
+					fill: "#f8fafc",
+					fontSize: "16",
+					fontWeight: "700",
+					fontFamily: "ui-monospace, monospace",
+					children: [ambientDisplayVal, tempUnit]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+					transform: "translate(749, 174)",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+							x1: "-132",
+							y1: "8",
+							x2: "132",
+							y2: "8",
+							stroke: "#dc2626",
+							strokeWidth: "1",
+							opacity: "0.55"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "-126",
+							y: "0",
+							fill: "#f8fafc",
+							fontSize: "22",
+							fontWeight: "900",
+							fontStyle: "italic",
+							letterSpacing: "-0.5",
+							children: "812"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "-76",
+							y: "0",
+							fill: "#dc2626",
+							fontSize: "21",
+							fontWeight: "600",
+							fontStyle: "italic",
+							letterSpacing: "1.2",
+							children: "superfast"
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "749",
+					y: "207",
+					textAnchor: "middle",
+					fill: "#f1f5f9",
+					fontSize: "16",
+					fontWeight: "600",
+					letterSpacing: "2",
+					children: "STATUS"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+					transform: "translate(658, 224)",
+					stroke: "#cbd5e1",
+					strokeWidth: "1.4",
+					fill: "none",
+					opacity: "0.88",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+							x1: "-6",
+							y1: "10",
+							x2: "-2",
+							y2: "-2"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+							x1: "6",
+							y1: "10",
+							x2: "2",
+							y2: "-2"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+							x1: "0",
+							y1: "10",
+							x2: "0",
+							y2: "4"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+							transform: "translate(91, 4)",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+									cx: "0",
+									cy: "0",
+									r: "3.4",
+									fill: "#cbd5e1",
+									stroke: "none"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+									x1: "0",
+									y1: "-7",
+									x2: "0",
+									y2: "-5"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+									x1: "0",
+									y1: "5",
+									x2: "0",
+									y2: "7"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+									x1: "-7",
+									y1: "0",
+									x2: "-5",
+									y2: "0"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+									x1: "5",
+									y1: "0",
+									x2: "7",
+									y2: "0"
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+							transform: "translate(182, 4)",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+								cx: "0",
+								cy: "0",
+								r: "4.5"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+								cx: "0",
+								cy: "0",
+								r: "1.6",
+								fill: "#cbd5e1",
+								stroke: "none"
+							})]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "612",
+					y1: "246",
+					x2: "886",
+					y2: "246",
+					stroke: "#334155",
+					strokeWidth: "0.9",
+					opacity: "0.8"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+					transform: "translate(616, 253)",
+					children: [
+						Array.from({ length: 10 }).map((_, i) => {
+							const lit = isPowered && (i + .5) / 10 <= fuelFrac;
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+								x: i * 10,
+								y: "1",
+								width: "8",
+								height: "11",
+								rx: "0.8",
+								fill: lit ? i <= 1 ? "#ef4444" : "#f97316" : "#1e293b",
+								stroke: lit ? "#fed7aa" : "#475569",
+								strokeWidth: "0.4"
+							}, `f8g-fl-${i}`);
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "0",
+							y: "23",
+							fill: "#cbd5e1",
+							fontSize: "8.5",
+							fontWeight: "700",
+							children: "0"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "49",
+							y: "23",
+							textAnchor: "middle",
+							fill: "#cbd5e1",
+							fontSize: "8.5",
+							fontWeight: "700",
+							children: "1/2"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "98",
+							y: "23",
+							textAnchor: "end",
+							fill: "#cbd5e1",
+							fontSize: "8.5",
+							fontWeight: "700",
+							children: "1"
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+					onClick: onToggleOdoMode,
+					onPointerDown: onStalkDown,
+					onPointerUp: onStalkUp,
+					onPointerCancel: onStalkCancel,
+					style: { cursor: "pointer" },
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "814",
+							y: "261",
+							textAnchor: "middle",
+							fill: "#94a3b8",
+							fontSize: "8.5",
+							fontWeight: "700",
+							children: unitLabel
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "814",
+							y: "276",
+							textAnchor: "middle",
+							fill: "#f8fafc",
+							fontSize: "16",
+							fontWeight: "800",
+							fontFamily: "ui-monospace, monospace",
+							children: speedDisplay
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "880",
+							y: "261",
+							textAnchor: "end",
+							fill: "#94a3b8",
+							fontSize: "8",
+							fontWeight: "700",
+							children: state.odoMode
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "880",
+							y: "276",
+							textAnchor: "end",
+							fill: stalkPressed ? "#facc15" : "#e2e8f0",
+							fontSize: "11.5",
+							fontWeight: "800",
+							fontFamily: "ui-monospace, monospace",
+							children: odoValueText
+						})
+					]
+				})
+			]
+		}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+			opacity: mfdOpacity,
+			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
 					x: "604",
 					y: "88",
@@ -64874,6 +66056,33 @@ var ExoticClusters = (props) => {
 					fontWeight: "700",
 					fontFamily: "ui-monospace, monospace",
 					children: clockStr
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "TAIL_LAMP",
+					x: 810,
+					y: 108,
+					active: tailLampOn,
+					isPowered,
+					scale: .92,
+					title: "Parking / Tail Lights"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "HIGH_BEAM",
+					x: 840,
+					y: 108,
+					active: highBeamOn,
+					isPowered,
+					scale: .92,
+					title: "High Beam"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					kind: "FOG_LAMP",
+					x: 870,
+					y: 108,
+					active: fogLampOn,
+					isPowered,
+					scale: .92,
+					title: "Fog Lights"
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
 					x1: "614",
@@ -64940,7 +66149,7 @@ var ExoticClusters = (props) => {
 				cx,
 				cy,
 				r: "127",
-				fill: "url(#fer812SilverDial)",
+				fill: ferrariYellowMode ? "url(#fer812GialloDial)" : "url(#fer812SilverDial)",
 				opacity: isPowered ? Math.max(.28, dialOpacity) : .18
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
@@ -64948,18 +66157,45 @@ var ExoticClusters = (props) => {
 				cy,
 				r: "118",
 				fill: "none",
-				stroke: "#1f2937",
-				strokeWidth: "2.8"
+				stroke: ferrariYellowMode ? "#e5e7eb" : "#1f2937",
+				strokeWidth: ferrariYellowMode ? "1.8" : "2.8"
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
 				cx,
 				cy,
 				r: "113",
 				fill: "none",
-				stroke: "#475569",
+				stroke: ferrariYellowMode ? "#fef9c3" : "#475569",
 				strokeWidth: "1",
-				opacity: "0.55"
+				opacity: ferrariYellowMode ? "0.6" : "0.55"
 			}),
+			ferrariYellowMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx,
+					cy,
+					r: "58",
+					fill: "none",
+					stroke: "#fef9c3",
+					strokeWidth: "1.2",
+					opacity: "0.65"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx,
+					cy,
+					r: "53",
+					fill: "none",
+					stroke: "#713f12",
+					strokeWidth: "0.8",
+					opacity: "0.55"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: arcPath(cx, cy, 55.5, 290, 355),
+					fill: "none",
+					stroke: "#ef4444",
+					strokeWidth: "3.5",
+					opacity: "0.8"
+				})
+			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
 				d: ringBandPath(cx, cy, 113, 121, 318.1, 358),
 				fill: "#dc2626"
@@ -64976,7 +66212,7 @@ var ExoticClusters = (props) => {
 					y1: p1.y,
 					x2: p2.x,
 					y2: p2.y,
-					stroke: val >= 8500 ? "#dc2626" : "#0f172a",
+					stroke: val >= 8500 ? "#dc2626" : ferrariYellowMode ? "#f8fafc" : "#0f172a",
 					strokeWidth: isMajor ? 2.6 : isHalf ? 1.5 : 1
 				}, `f8-tk-${idx}`);
 			}),
@@ -64987,9 +66223,9 @@ var ExoticClusters = (props) => {
 					x: p.x,
 					y: p.y + 7,
 					textAnchor: "middle",
-					fill: "#f8fafc",
-					stroke: num >= 9 ? "#dc2626" : "#09090b",
-					strokeWidth: "1.9",
+					fill: ferrariYellowMode ? num >= 9 ? "#ef4444" : "none" : "#f8fafc",
+					stroke: num >= 9 ? "#dc2626" : ferrariYellowMode ? "#fefce8" : "#09090b",
+					strokeWidth: ferrariYellowMode ? "1.8" : "1.9",
 					paintOrder: "stroke fill",
 					fontSize: num === 10 ? "18" : "21",
 					fontWeight: "900",
@@ -65003,15 +66239,15 @@ var ExoticClusters = (props) => {
 				cy: 166,
 				r: "14",
 				fill: "none",
-				stroke: "#334155",
+				stroke: ferrariYellowMode ? "#fefce8" : "#334155",
 				strokeWidth: "1",
-				opacity: "0.45"
+				opacity: ferrariYellowMode ? "0.6" : "0.45"
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
 				x: 414,
 				y: 170,
 				textAnchor: "middle",
-				fill: "#09090b",
+				fill: ferrariYellowMode ? "#ffffff" : "#09090b",
 				fontSize: "9",
 				fontWeight: "900",
 				fontStyle: "italic",
@@ -65021,7 +66257,7 @@ var ExoticClusters = (props) => {
 				x: 502,
 				y: 158,
 				textAnchor: "middle",
-				fill: "#0f172a",
+				fill: ferrariYellowMode ? "#fefce8" : "#0f172a",
 				fontSize: "10",
 				fontWeight: "800",
 				letterSpacing: "0.8",
@@ -65031,26 +66267,43 @@ var ExoticClusters = (props) => {
 				x: 502,
 				y: 169,
 				textAnchor: "middle",
-				fill: "#334155",
+				fill: ferrariYellowMode ? "#fef3c7" : "#334155",
 				fontSize: "8",
 				fontWeight: "700",
 				children: "× 1000"
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
 				d: `M 472 178 L 536 178 Q 532 224 494 240 L 466 202 Z`,
-				fill: "#09090b",
-				stroke: "#475569",
+				fill: ferrariYellowMode ? "url(#fer812GearCavity)" : "#09090b",
+				stroke: ferrariYellowMode ? "#78716c" : "#475569",
 				strokeWidth: "2.2"
 			}),
+			ferrariYellowMode && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
+				points: `479,204 487,204 483,211`,
+				fill: "none",
+				stroke: "#fb923c",
+				strokeWidth: "1.2",
+				opacity: "0.9"
+			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
-				x: 502,
-				y: 214,
+				x: ferrariYellowMode ? 505 : 502,
+				y: ferrariYellowMode ? 211 : 214,
 				textAnchor: "middle",
-				fill: rpm >= 8500 ? "#ef4444" : "#f8fafc",
-				fontSize: "30",
+				fill: rpm >= 8500 ? "#ef4444" : ferrariYellowMode ? "#f97316" : "#f8fafc",
+				fontSize: ferrariYellowMode ? "29" : "30",
 				fontWeight: "900",
 				fontFamily: "ui-monospace, monospace",
 				children: gearLabel
+			}),
+			ferrariYellowMode && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+				x: 496,
+				y: 226,
+				textAnchor: "middle",
+				fill: "#fb923c",
+				fontSize: "9",
+				fontWeight: "700",
+				letterSpacing: "0.5",
+				children: state.manualLockGear !== null ? "man" : "auto"
 			}),
 			isPowered && Math.abs(rpmVelDeg) > 45 && renderNeedleMotionTrails(cx, cy, rpmAngle, 18, 114, rpmVelDeg, "#dc2626", 3.2, 1),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
@@ -65058,7 +66311,7 @@ var ExoticClusters = (props) => {
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
 						points: ferNeedleOuter,
-						fill: "#334155",
+						fill: ferrariYellowMode ? "#111317" : "#334155",
 						stroke: "#0f172a",
 						strokeWidth: "1"
 					}),
@@ -65083,10 +66336,164 @@ var ExoticClusters = (props) => {
 				]
 			})
 		] }),
-		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ClusterOemTelltales, {
-			props,
-			y: 311
-		})
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+			onClick: (e) => {
+				e.stopPropagation();
+				setFerrariYellowMode((v) => !v);
+			},
+			style: { cursor: "pointer" },
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+				x: "788",
+				y: "14",
+				width: "116",
+				height: "28",
+				rx: "6",
+				fill: ferrariYellowMode ? "#facc15" : "#0f172a",
+				stroke: ferrariYellowMode ? "#fef08a" : "#facc15",
+				strokeWidth: "1.3"
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+				x: "846",
+				y: "32",
+				textAnchor: "middle",
+				fill: ferrariYellowMode ? "#09090b" : "#fef08a",
+				fontSize: "10.5",
+				fontWeight: "800",
+				letterSpacing: "1",
+				children: ferrariYellowMode ? "◀ SILVER" : "GIALLO ▸"
+			})]
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+				d: "M 40 82 Q 178 48 312 60 L 312 83 L 40 83 Z",
+				fill: "#07090d",
+				stroke: "#27272a",
+				strokeWidth: "1",
+				opacity: "0.92"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "TURN_LEFT",
+				x: 68,
+				y: 72,
+				active: leftTurnOn,
+				isPowered,
+				scale: .96,
+				ghostOpacity: .14,
+				title: "Left Turn Signal (Tap to toggle)",
+				onClick: onToggleTurn ? () => onToggleTurn("LEFT") : void 0
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "CHECK_ENGINE",
+				x: 116,
+				y: 71,
+				active: checkEngineOn,
+				isPowered,
+				scale: .9,
+				title: "Check Engine"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "ABS",
+				x: 156,
+				y: 70,
+				active: absWarnOn,
+				isPowered,
+				scale: .9,
+				title: "ABS"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "ESC",
+				x: 196,
+				y: 69,
+				active: escWarnOn,
+				isPowered,
+				scale: .9,
+				title: "CST / Traction Control"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "SEATBELT",
+				x: 236,
+				y: 69,
+				active: seatbeltWarnOn,
+				isPowered,
+				scale: .9,
+				title: "Seatbelt (Tap to toggle)",
+				onClick: onToggleSeatbelt
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "DOOR",
+				x: 278,
+				y: 69,
+				active: doorWarnOn,
+				isPowered,
+				scale: .88,
+				title: "Door Open (Tap to toggle)",
+				onClick: onToggleDoor
+			})
+		] }),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+				d: "M 608 60 Q 742 48 880 82 L 880 83 L 608 83 Z",
+				fill: "#07090d",
+				stroke: "#27272a",
+				strokeWidth: "1",
+				opacity: "0.92"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "BRAKE",
+				x: 638,
+				y: 69,
+				active: brakeWarnOn,
+				isPowered,
+				scale: .92,
+				title: "Parking Brake / Brake System"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "BATTERY",
+				x: 678,
+				y: 69,
+				active: batteryWarnOn,
+				isPowered,
+				scale: .9,
+				title: "Battery / Charging"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "OIL",
+				x: 718,
+				y: 69,
+				active: oilWarnOn,
+				isPowered,
+				scale: .88,
+				title: "Oil Pressure"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "COOLANT",
+				x: 758,
+				y: 70,
+				active: highTempOn,
+				isPowered,
+				scale: .88,
+				title: "Coolant Temp"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "FUEL",
+				x: 796,
+				y: 71,
+				active: lowFuelOn,
+				isPowered,
+				scale: .88,
+				title: "Low Fuel"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+				kind: "TURN_RIGHT",
+				x: 852,
+				y: 72,
+				active: rightTurnOn,
+				isPowered,
+				scale: .96,
+				ghostOpacity: .14,
+				title: "Right Turn Signal (Tap to toggle)",
+				onClick: onToggleTurn ? () => onToggleTurn("RIGHT") : void 0
+			})
+		] })
 	] });
 };
 // src/components/clusters/JdmClusters.tsx
@@ -78068,7 +79475,8 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 		const tcMult = isManual ? 1 : isDsg ? 1 + .08 * Math.max(0, 1 - absSpeedKmh / 14) - Math.min(.03, slip3d * .06) : (1 + .84 * Math.pow(statorSlip3d, 1.15)) * (1 - (1 - lockBlend3d) * (.025 + Math.min(.045, slip3d * .07)));
 		const isOnDemandAtcStandby3d = fullSpec.diffLockLabel === "4WD LOCK" && !sim.diffLocked;
 		const awdLoss3d = isAwd ? isOnDemandAtcStandby3d ? .018 : .032 : 0;
-		const drivetrainEff = isManual ? .895 - awdLoss3d : isDsg ? .88 - awdLoss3d : isCvt ? .795 + lockBlend3d * .025 - awdLoss3d : .855 + lockBlend3d * .02 - awdLoss3d;
+		const isExotic3d = fullSpec.id === "1LR-V10" || fullSpec.id === "F140-V12";
+		const drivetrainEff = isManual ? .895 - awdLoss3d : isExotic3d ? .935 - awdLoss3d : isDsg ? .88 - awdLoss3d : isCvt ? .795 + lockBlend3d * .025 - awdLoss3d : .855 + lockBlend3d * .02 - awdLoss3d;
 		const svc = settings.service;
 		const airCap = svc ? .64 + Math.max(0, Math.min(1, svc.airFilterHealth)) * .36 : 1;
 		const fuelCap = svc ? .58 + Math.max(0, Math.min(1, svc.fuelSystemHealth)) * .42 : 1;
@@ -78076,7 +79484,7 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 		const transSlipLoss = Math.max(.28, 1 - (sim.transSlipAmount ?? 0) * .58);
 		const healthPenalty = sim.engineHealth === "SEIZED" ? 0 : sim.engineHealth === "MONEY_SHIFTED" ? .45 : sim.engineHealth === "OVERHEATED" ? Math.min(.76, sim.thermalPowerDerate ?? .72) : sim.thermalPowerDerate ?? 1;
 		const isAt6_3d = specs.transmissionType === "6AT";
-		const shiftTrim = sim.shiftBlendProgress < .95 ? isManual ? .22 : isDsg ? .8 : isAt6_3d ? .74 : .68 : 1;
+		const shiftTrim = sim.shiftBlendProgress < .95 ? isManual ? .22 : fullSpec.id === "F140-V12" ? .96 : fullSpec.id === "1LR-V10" ? .92 : isDsg ? .8 : isAt6_3d ? .74 : .68 : 1;
 		const creepCapMs = isReverse ? 2 : 2.5;
 		const fwdSpeed = isReverse ? -vx : vx;
 		const creepNm = !isManual && sim.throttle < .02 && fwdSpeed < creepCapMs && sim.brake < .05 && !sim.brakeHold && !sim.parkingBrake ? (fullSpec.isV8 ? 78 : 44) * Math.max(0, 1 - fwdSpeed / (creepCapMs + .3)) : 0;
@@ -78337,20 +79745,53 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 		nearestIdx = postTrack.nearestIdx;
 		y = postTrack.groundY;
 		if (postTrack.barrierPenetrationM > 0) {
-			x += postTrack.barrierNormalX * postTrack.barrierPenetrationM;
-			z += postTrack.barrierNormalZ * postTrack.barrierPenetrationM;
-			const vn = worldVx * postTrack.barrierNormalX + worldVz * postTrack.barrierNormalZ;
+			const nLen = Math.hypot(postTrack.barrierNormalX, postTrack.barrierNormalZ) || 1;
+			const wnx = postTrack.barrierNormalX / nLen;
+			const wnz = postTrack.barrierNormalZ / nLen;
+			x += wnx * (postTrack.barrierPenetrationM + .015);
+			z += wnz * (postTrack.barrierPenetrationM + .015);
+			const vn = worldVx * wnx + worldVz * wnz;
+			const wtx = -wnz;
+			const wtz = wnx;
+			let vt = worldVx * wtx + worldVz * wtz;
+			const absVt = Math.abs(vt);
+			let newVn = vn;
 			if (vn < 0) {
-				const impactStrength = Math.min(1, Math.abs(vn) / 14);
-				wallImpactShock = Math.max(wallImpactShock, impactStrength);
-				const pushVx = -postTrack.barrierNormalX * vn * 1.32;
-				const pushVz = -postTrack.barrierNormalZ * vn * 1.32;
-				const nextWorldVx = (worldVx + pushVx) * .84;
-				const nextWorldVz = (worldVz + pushVz) * .84;
-				vx = nextWorldVx * -sinY + nextWorldVz * -cosY;
-				vz = nextWorldVx * cosY + nextWorldVz * -sinY;
-				yawRate *= .45;
+				const absVn = -vn;
+				const impactStrength = Math.min(1, absVn / 15);
+				wallImpactShock = Math.max(wallImpactShock, absVn > 1.2 ? impactStrength : .18);
+				newVn = Math.min(2, absVn * .18);
+				if (absVn > 1.8) {
+					const impactScrub = Math.min(.16, (absVn - 1.8) * .012);
+					vt *= 1 - impactScrub;
+				}
+				const fwdX = -sinY;
+				const fwdZ = -cosY;
+				if (fwdX * wnx + fwdZ * wnz < 0 && absVt > 3) {
+					const fwdDotT = fwdX * wtx + fwdZ * wtz;
+					const wallTanX = fwdDotT >= 0 ? wtx : -wtx;
+					const wallTanZ = fwdDotT >= 0 ? wtz : -wtz;
+					let yawErr = Math.atan2(-wallTanX, -wallTanZ) - yaw;
+					while (yawErr > Math.PI) yawErr -= Math.PI * 2;
+					while (yawErr < -Math.PI) yawErr += Math.PI * 2;
+					if (Math.abs(yawErr) < Math.PI * .42) {
+						const alignFrac = Math.min(.82, .28 + absVt * .008);
+						yaw += yawErr * alignFrac;
+					}
+					yawRate *= .25;
+				} else yawRate *= .5;
+			} else if (absVt > 1) wallImpactShock = Math.max(wallImpactShock, .16);
+			if (absVt > .05) {
+				const scrapeDecel = (2.6 + (vn < 0 ? Math.min(9, -vn * 1.1) : 1.4)) * subDt;
+				const nextAbsVt = Math.max(0, absVt - scrapeDecel);
+				vt = Math.sign(vt) * nextAbsVt;
 			}
+			const nextWorldVx = wnx * newVn + wtx * vt;
+			const nextWorldVz = wnz * newVn + wtz * vt;
+			const postSinY = Math.sin(yaw);
+			const postCosY = Math.cos(yaw);
+			vx = nextWorldVx * -postSinY + nextWorldVz * -postCosY;
+			vz = nextWorldVx * postCosY + nextWorldVz * -postSinY;
 		}
 		if (trafficVehicles && trafficVehicles.length > 0) {
 			const pHalfW = chassis.bodyWidthM * .48;
@@ -78359,7 +79800,8 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 				const tv = trafficVehicles[ti];
 				const dx = x - tv.x;
 				const dz = z - tv.z;
-				if (dx * dx + dz * dz > 22) continue;
+				const maxBroadR = (tv.lengthM + chassis.bodyLengthM) * .55 + 1.5;
+				if (dx * dx + dz * dz > maxBroadR * maxBroadR) continue;
 				const tSin = Math.sin(tv.yaw);
 				const tCos = Math.cos(tv.yaw);
 				const localAlong = dx * -tSin + dz * -tCos;
@@ -78391,15 +79833,30 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 					if (relVn < 0) {
 						const hitPower = Math.min(1, Math.abs(relVn) / 16);
 						trafficImpactShock = Math.max(trafficImpactShock, hitPower);
-						const bounce = -relVn * 1.18;
-						const nwx = (worldVx + pushNx * bounce) * .82;
-						const nwz = (worldVz + pushNz * bounce) * .82;
-						vx = nwx * -sinY + nwz * -cosY;
-						vz = nwx * cosY + nwz * -sinY;
-						yawRate += (penW < penL ? localAlong >= 0 ? .8 : -.8 : .4) * hitPower;
+						if (penW < penL) {
+							const pTx = -pushNz;
+							const pTz = pushNx;
+							const vtPlayer = worldVx * pTx + worldVz * pTz;
+							const newVn = Math.min(2.4, Math.abs(relVn) * .35);
+							const nextAbsVt = Math.max(0, Math.abs(vtPlayer) - (2.8 + Math.abs(relVn) * .6) * subDt);
+							const vtScrubbed = Math.sign(vtPlayer) * nextAbsVt * (1 - .05 * hitPower);
+							const nwx = pTx * vtScrubbed + pushNx * (newVn + (tvWorldVx * pushNx + tvWorldVz * pushNz));
+							const nwz = pTz * vtScrubbed + pushNz * (newVn + (tvWorldVx * pushNx + tvWorldVz * pushNz));
+							vx = nwx * -sinY + nwz * -cosY;
+							vz = nwx * cosY + nwz * -sinY;
+							yawRate += (localAlong >= 0 ? .55 : -.55) * hitPower;
+						} else {
+							const bounce = -relVn * 1.1;
+							const scrub = 1 - .14 * hitPower;
+							const nwx = (worldVx + pushNx * bounce) * scrub;
+							const nwz = (worldVz + pushNz * bounce) * scrub;
+							vx = nwx * -sinY + nwz * -cosY;
+							vz = nwx * cosY + nwz * -sinY;
+							yawRate += .35 * hitPower;
+						}
 						if (tv.hitCooldownSec <= 0) {
 							tv.hitCooldownSec = .6;
-							tv.speedMs = Math.max(0, tv.speedMs * .45);
+							tv.speedMs = Math.max(0, tv.speedMs * (tv.vehicleClass === "HTV" ? .78 : .52));
 							tv.braking = true;
 						}
 					}
@@ -78597,6 +80054,22 @@ var TRAFFIC_TEMPLATES = [
 		heightM: 1.44
 	},
 	{
+		kind: "TRUCK",
+		vehicleClass: "HTV",
+		colorHex: 3359061,
+		lengthM: 8.8,
+		widthM: 2.45,
+		heightM: 3.35
+	},
+	{
+		kind: "COACH",
+		vehicleClass: "HTV",
+		colorHex: 165063,
+		lengthM: 9.4,
+		widthM: 2.45,
+		heightM: 3.15
+	},
+	{
 		kind: "COUPE",
 		vehicleClass: "LTV",
 		colorHex: 13114910,
@@ -78605,12 +80078,52 @@ var TRAFFIC_TEMPLATES = [
 		heightM: 1.3
 	},
 	{
+		kind: "COMPACT",
+		vehicleClass: "LTV",
+		colorHex: 3900150,
+		lengthM: 3.75,
+		widthM: 1.66,
+		heightM: 1.48
+	},
+	{
+		kind: "TRUCK",
+		vehicleClass: "HTV",
+		colorHex: 10033947,
+		lengthM: 8.8,
+		widthM: 2.45,
+		heightM: 3.35
+	},
+	{
 		kind: "SUV",
 		vehicleClass: "LTV",
 		colorHex: 2042167,
 		lengthM: 4.82,
 		widthM: 1.94,
 		heightM: 1.74
+	},
+	{
+		kind: "COMPACT",
+		vehicleClass: "LTV",
+		colorHex: 1096065,
+		lengthM: 3.75,
+		widthM: 1.66,
+		heightM: 1.48
+	},
+	{
+		kind: "SEDAN",
+		vehicleClass: "LTV",
+		colorHex: 4674921,
+		lengthM: 4.64,
+		widthM: 1.82,
+		heightM: 1.45
+	},
+	{
+		kind: "TRUCK",
+		vehicleClass: "HTV",
+		colorHex: 11817737,
+		lengthM: 8.8,
+		widthM: 2.45,
+		heightM: 3.35
 	},
 	{
 		kind: "PICKUP",
@@ -78629,14 +80142,6 @@ var TRAFFIC_TEMPLATES = [
 		heightM: 2.16
 	},
 	{
-		kind: "SEDAN",
-		vehicleClass: "LTV",
-		colorHex: 3359061,
-		lengthM: 4.64,
-		widthM: 1.82,
-		heightM: 1.45
-	},
-	{
 		kind: "COUPE",
 		vehicleClass: "LTV",
 		colorHex: 14251782,
@@ -78645,74 +80150,158 @@ var TRAFFIC_TEMPLATES = [
 		heightM: 1.31
 	},
 	{
-		kind: "SUV",
+		kind: "COACH",
+		vehicleClass: "HTV",
+		colorHex: 366185,
+		lengthM: 9.4,
+		widthM: 2.45,
+		heightM: 3.15
+	},
+	{
+		kind: "SEDAN",
 		vehicleClass: "LTV",
-		colorHex: 1013358,
-		lengthM: 4.78,
-		widthM: 1.92,
-		heightM: 1.72
+		colorHex: 1981066,
+		lengthM: 4.62,
+		widthM: 1.82,
+		heightM: 1.44
+	},
+	{
+		kind: "TRUCK",
+		vehicleClass: "HTV",
+		colorHex: 1467700,
+		lengthM: 8.8,
+		widthM: 2.45,
+		heightM: 3.35
 	}
 ];
-var BEHAVIOR_CYCLE = [
+var BASE_BEHAVIOR_CYCLE = [
+	"DISCIPLINED",
 	"DISCIPLINED",
 	"SPEEDER",
 	"DISCIPLINED",
 	"SLOW_CRUISER",
 	"STUBBORN",
+	"DISCIPLINED",
+	"SPEEDER",
+	"SLOW_CRUISER",
+	"DISCIPLINED",
 	"AGGRESSIVE",
-	"DISCIPLINED",
-	"SPEEDER",
-	"SLOW_CRUISER",
-	"DISCIPLINED",
-	"STUBBORN",
-	"AGGRESSIVE"
+	"DISCIPLINED"
 ];
+var INTENSITY_SCALE = {
+	LOW: .55,
+	NORMAL: 1,
+	HEAVY: 1.45,
+	RUSH: 1.85
+};
 var lastPlayerX = NaN;
 var lastPlayerZ = NaN;
 var estPlayerSpeedMs = 0;
 var lastPlayerHintIdx = 12;
-function computeNpcTargetKmh(mapId, vehicleClass, behavior, laneIdx, seed) {
+function getTrafficCountForMap(mapId, intensity = "NORMAL") {
+	const { meta } = getTrackData(mapId);
+	if (meta.defaultTrafficCount <= 0) return 0;
+	const scaled = Math.round(meta.defaultTrafficCount * (INTENSITY_SCALE[intensity] ?? 1));
+	return Math.max(4, Math.min(44, scaled));
+}
+/**
+* Left-Hand-Traffic (LHT) 3-lane highway home lane mapping:
+*   laneIdx = 2 (far left, slowest):  TRUCK (heavy box trucks)
+*   laneIdx = 1 (middle):             COACH, COMPACT (small low-power cars), VAN, PICKUP
+*   laneIdx = 0 (right-most, fast):   SEDAN, COUPE, SUV (high-power cars)
+*/
+function getHomeLaneIndex(mapId, kind, laneCount) {
+	if (laneCount <= 1) return 0;
+	if (mapId === "HIGHWAY" && laneCount >= 3) {
+		if (kind === "TRUCK") return 2;
+		if (kind === "COACH" || kind === "COMPACT" || kind === "VAN" || kind === "PICKUP") return 1;
+		return 0;
+	}
+	return laneCount - 1;
+}
+function resolveBehavior(kind, vehicleClass, seed, maniacsPct) {
+	const clampedPct = Math.max(0, Math.min(100, maniacsPct));
+	const maniacRoll = (seed * 73 + 19) % 100;
+	if ((kind !== "TRUCK" && kind !== "COACH" ? true : clampedPct >= 90) && maniacRoll < clampedPct) return "MANIAC";
+	let behavior = BASE_BEHAVIOR_CYCLE[seed % BASE_BEHAVIOR_CYCLE.length];
+	if ((kind === "TRUCK" || kind === "COACH") && (behavior === "SPEEDER" || behavior === "AGGRESSIVE")) behavior = "DISCIPLINED";
+	else if (kind === "COMPACT" && behavior === "AGGRESSIVE") behavior = "DISCIPLINED";
+	else if (vehicleClass === "HTV" && behavior === "SPEEDER" && seed % 3 !== 0) behavior = "DISCIPLINED";
+	return behavior;
+}
+function computeNpcTargetKmh(mapId, kind, vehicleClass, behavior, laneIdx, seed) {
 	const { meta } = getTrackData(mapId);
 	const limitKmh = vehicleClass === "HTV" ? meta.speedLimitHtvKmh || 80 : meta.speedLimitLtvKmh || 100;
 	const jitter = seed * 37 % 13 - 6;
+	if (mapId === "HIGHWAY") {
+		if (behavior === "MANIAC") return Math.max(92, limitKmh * (kind === "TRUCK" || kind === "COACH" ? 1.28 : kind === "COMPACT" ? 1.28 : 1.46) + jitter * 1.1);
+		if (kind === "TRUCK") return Math.max(58, Math.min(82, 70 + jitter * .85));
+		if (kind === "COACH") return Math.max(76, Math.min(96, 87 + jitter * .75));
+		if (kind === "COMPACT") return Math.max(76, Math.min(98, 88 + jitter * .85));
+		if (kind === "VAN" || kind === "PICKUP") return Math.max(78, Math.min(100, 90 + jitter * .8));
+		return Math.max(100, (behavior === "SPEEDER" ? 128 : behavior === "AGGRESSIVE" ? 132 : behavior === "SLOW_CRUISER" ? 108 : 118) + jitter * .9);
+	}
+	if (behavior === "MANIAC") return Math.max(66, limitKmh * (vehicleClass === "HTV" ? 1.26 : 1.42) + jitter);
 	if (behavior === "DISCIPLINED") return Math.max(40, limitKmh * (laneIdx === 0 ? 1 : laneIdx === 1 ? .94 : .86) + jitter * .45);
-	if (behavior === "SPEEDER") return Math.max(50, limitKmh * (vehicleClass === "HTV" ? 1.1 : mapId === "HIGHWAY" ? 1.26 : 1.18) + jitter);
+	if (behavior === "SPEEDER") return Math.max(50, limitKmh * (vehicleClass === "HTV" ? 1.1 : 1.18) + jitter);
 	if (behavior === "SLOW_CRUISER") return Math.max(36, limitKmh * .77 + jitter * .55);
-	if (behavior === "STUBBORN") return Math.max(42, limitKmh * (mapId === "HIGHWAY" ? .86 : .88) + jitter * .4);
+	if (behavior === "STUBBORN") return Math.max(42, limitKmh * .88 + jitter * .4);
 	return Math.max(48, limitKmh * (vehicleClass === "HTV" ? 1.08 : 1.2) + jitter);
 }
-function createInitialTrafficVehicles(mapId = "CIRCUIT") {
-	lastPlayerX = NaN;
-	lastPlayerZ = NaN;
-	estPlayerSpeedMs = 0;
-	lastPlayerHintIdx = 12;
-	const { samples, totalLengthM, startIdx, meta } = getTrackData(mapId);
-	const count = Math.min(28, meta.defaultTrafficCount);
+function applyTrafficManiacRatio(vehicles, mapId, maniacsPct) {
+	const lanes = getLaneOffsetsForMap(mapId);
+	for (let i = 0; i < vehicles.length; i++) {
+		const v = vehicles[i];
+		const lanePool = v.direction === 1 ? lanes.forward : lanes.oncoming;
+		const homeIdx = getHomeLaneIndex(mapId, v.kind, lanePool.length);
+		const nextBehavior = resolveBehavior(v.kind, v.vehicleClass, v.id, maniacsPct);
+		v.behavior = nextBehavior;
+		v.targetSpeedMs = computeNpcTargetKmh(mapId, v.kind, v.vehicleClass, nextBehavior, homeIdx, v.id) / 3.6;
+		if (nextBehavior === "MANIAC") v.laneChangeCooldownSec = Math.min(v.laneChangeCooldownSec ?? 1.5, .8 + v.id % 3 * .45);
+		else if (mapId === "HIGHWAY" && lanePool.length >= 3) {
+			v.baseLaneOffsetM = lanePool[homeIdx];
+			v.targetLaneOffsetM = lanePool[homeIdx];
+		}
+	}
+}
+function createInitialTrafficVehicles(mapId = "CIRCUIT", options) {
+	const hasAnchor = options?.anchorTrackIdx != null && Number.isFinite(options.anchorTrackIdx);
+	const intensity = options?.intensity ?? "NORMAL";
+	const maniacsPct = options?.maniacsPct ?? 25;
+	const { samples, totalLengthM, startIdx } = getTrackData(mapId);
+	const infinite = isInfiniteMap(mapId);
+	const anchorIdx = hasAnchor ? Math.round(options.anchorTrackIdx) : infinite ? 12 : startIdx;
+	if (hasAnchor) lastPlayerHintIdx = anchorIdx;
+	else {
+		lastPlayerX = NaN;
+		lastPlayerZ = NaN;
+		estPlayerSpeedMs = 0;
+		lastPlayerHintIdx = 12;
+	}
+	const count = getTrafficCountForMap(mapId, intensity);
 	if (count <= 0) return [];
 	const lanes = getLaneOffsetsForMap(mapId);
 	if (lanes.forward.length === 0 && lanes.oncoming.length === 0) return [];
-	const infinite = isInfiniteMap(mapId);
-	const startDist = infinite ? 72 : samples[startIdx].distFromStartM;
+	const wrappedAnchorIdx = samples.length > 0 ? (anchorIdx % samples.length + samples.length) % samples.length : 0;
+	const startDist = infinite ? anchorIdx * 6 : samples[wrappedAnchorIdx].distFromStartM;
 	const list = [];
 	for (let i = 0; i < count; i++) {
 		const tpl = TRAFFIC_TEMPLATES[i % TRAFFIC_TEMPLATES.length];
 		const isForwardLane = i % 2 === 0;
 		const direction = isForwardLane ? 1 : -1;
 		const lanePool = isForwardLane ? lanes.forward : lanes.oncoming;
-		let behavior = BEHAVIOR_CYCLE[i % BEHAVIOR_CYCLE.length];
-		if (tpl.vehicleClass === "HTV" && behavior === "SPEEDER" && i % 4 !== 0) behavior = "DISCIPLINED";
-		let laneIdx = Math.floor(i / 2) % lanePool.length;
-		if (mapId === "HIGHWAY") {
-			if (tpl.vehicleClass === "HTV" && behavior !== "AGGRESSIVE") laneIdx = i % 3 === 0 ? 1 : 2;
-			else if (behavior === "SPEEDER" || behavior === "AGGRESSIVE") laneIdx = i % 3 === 0 ? 1 : 0;
-			else if (behavior === "STUBBORN" && i % 4 === 0) laneIdx = 0;
-			else if (behavior === "SLOW_CRUISER") laneIdx = lanePool.length - 1;
-		}
+		const behavior = resolveBehavior(tpl.kind, tpl.vehicleClass, i, maniacsPct);
+		const homeIdx = getHomeLaneIndex(mapId, tpl.kind, lanePool.length);
+		let laneIdx = homeIdx;
+		if (mapId === "HIGHWAY" && lanePool.length >= 3) {
+			if (behavior === "MANIAC") laneIdx = i % lanePool.length;
+			else laneIdx = homeIdx;
+		} else laneIdx = Math.floor(i / 2) % lanePool.length;
 		const laneOffsetM = lanePool[laneIdx];
-		const targetKmh = computeNpcTargetKmh(mapId, tpl.vehicleClass, behavior, laneIdx, i);
+		const targetKmh = computeNpcTargetKmh(mapId, tpl.kind, tpl.vehicleClass, behavior, homeIdx, i);
 		const slotFrac = (i + .5) / count;
-		const clearMargin = mapId === "HIGHWAY" ? 85 : 65;
-		const spanDist = infinite ? 680 : totalLengthM - clearMargin - 55;
+		const clearMargin = mapId === "HIGHWAY" ? 75 : 65;
+		const spanDist = infinite ? Math.max(760, count * 22) : totalLengthM - clearMargin - 55;
 		const rawDist = startDist + clearMargin + slotFrac * spanDist;
 		const trackDistM = infinite ? rawDist : (rawDist % totalLengthM + totalLengthM) % totalLengthM;
 		const pose = sampleTrackAtDistance(trackDistM, mapId);
@@ -78727,7 +80316,7 @@ function createInitialTrafficVehicles(mapId = "CIRCUIT") {
 			trackDistM,
 			laneOffsetM,
 			targetLaneOffsetM: laneOffsetM,
-			baseLaneOffsetM: laneOffsetM,
+			baseLaneOffsetM: lanePool[homeIdx],
 			direction,
 			speedMs,
 			targetSpeedMs: speedMs,
@@ -78747,7 +80336,7 @@ function createInitialTrafficVehicles(mapId = "CIRCUIT") {
 			roadPitchRad: Math.asin(Math.max(-.3, Math.min(.3, pose.ty * direction))),
 			brakePitchRad: 0,
 			hazardOn: false,
-			laneChangeCooldownSec: 1.5 + i % 7 * 1.15,
+			laneChangeCooldownSec: behavior === "MANIAC" ? .9 + i % 4 * .45 : 1.5 + i % 7 * 1.15,
 			speedWobblePhase: i * 1.37
 		});
 	}
@@ -78771,16 +80360,20 @@ function isLaneClearAt(vehicles, selfIdx, targetLat, minAheadM, minBehindM, tota
 		if (j === selfIdx) continue;
 		const o = vehicles[j];
 		if (o.direction !== self.direction) continue;
-		if (Math.abs(o.targetLaneOffsetM - targetLat) > 1.85 && Math.abs(o.laneOffsetM - targetLat) > 1.85) continue;
+		const widthPad = Math.max(1.85, (self.widthM + o.widthM) * .5 + .25);
+		if (Math.abs(o.targetLaneOffsetM - targetLat) > widthPad && Math.abs(o.laneOffsetM - targetLat) > widthPad) continue;
 		let delta = (o.trackDistM - self.trackDistM) * self.direction;
 		if (!infinite) {
 			if (delta > totalLengthM * .5) delta -= totalLengthM;
 			if (delta < -totalLengthM * .5) delta += totalLengthM;
 		}
-		if (delta > -minBehindM && delta < minAheadM) return false;
+		const lenHalfSum = (self.lengthM + o.lengthM) * .5;
+		const effAhead = Math.max(minAheadM, lenHalfSum + 5);
+		const effBehind = Math.max(minBehindM, lenHalfSum + 4);
+		if (delta > -effBehind && delta < effAhead) return false;
 	}
 	if (playerAheadInfo) {
-		if (Math.abs(targetLat - (self.laneOffsetM + playerAheadInfo.side)) < playerAheadInfo.halfWidth && playerAheadInfo.ahead > -13 && playerAheadInfo.ahead < 20) return false;
+		if (Math.abs(targetLat - (self.laneOffsetM + playerAheadInfo.side)) < playerAheadInfo.halfWidth && playerAheadInfo.ahead > -(self.lengthM * .5 + 8) && playerAheadInfo.ahead < self.lengthM * .5 + 16) return false;
 	}
 	return true;
 }
@@ -78810,19 +80403,26 @@ function stepTrafficVehicles(vehicles, playerX, playerZ, dtSec, mapId = "CIRCUIT
 	const hornActive = Boolean(signals?.hornActive);
 	let playerDistM = 0;
 	if (infinite) {
-		const pq = queryInfiniteTrackPose(mapId, playerX, playerZ, lastPlayerHintIdx);
+		const hintIdx = signals?.playerTrackIdx != null && Number.isFinite(signals.playerTrackIdx) ? Math.round(signals.playerTrackIdx) : lastPlayerHintIdx;
+		const pq = queryInfiniteTrackPose(mapId, playerX, playerZ, hintIdx);
 		lastPlayerHintIdx = pq.nearestIdx;
-		playerDistM = pq.distFromStartM;
+		playerDistM = Number.isFinite(pq.distFromStartM) ? pq.distFromStartM : hintIdx * 6;
 	}
-	if (Number.isFinite(lastPlayerX) && Number.isFinite(lastPlayerZ)) {
+	if (signals?.playerSpeedMs != null && Number.isFinite(signals.playerSpeedMs)) {
+		const instSpd = Math.min(115, Math.max(0, signals.playerSpeedMs));
+		estPlayerSpeedMs += (instSpd - estPlayerSpeedMs) * Math.min(1, 14 * clampedDt);
+	} else if (Number.isFinite(lastPlayerX) && Number.isFinite(lastPlayerZ)) {
 		const stepD = Math.hypot(playerX - lastPlayerX, playerZ - lastPlayerZ);
-		const instSpd = Math.min(95, stepD / clampedDt);
-		estPlayerSpeedMs += (instSpd - estPlayerSpeedMs) * Math.min(1, 10 * clampedDt);
+		if (stepD < 120) {
+			const instSpd = Math.min(115, stepD / clampedDt);
+			estPlayerSpeedMs += (instSpd - estPlayerSpeedMs) * Math.min(1, 10 * clampedDt);
+		}
 	}
 	lastPlayerX = playerX;
 	lastPlayerZ = playerZ;
 	for (let i = 0; i < n; i++) {
 		const v = vehicles[i];
+		const isManiac = v.behavior === "MANIAC";
 		if (v.hitCooldownSec > 0) v.hitCooldownSec = Math.max(0, v.hitCooldownSec - clampedDt);
 		if (v.yieldCooldownSec > 0) v.yieldCooldownSec = Math.max(0, v.yieldCooldownSec - clampedDt);
 		const curLaneCooldown = Math.max(0, (v.laneChangeCooldownSec ?? 0) - clampedDt);
@@ -78838,14 +80438,15 @@ function stepTrafficVehicles(vehicles, playerX, playerZ, dtSec, mapId = "CIRCUIT
 		}
 		const poseNow = sampleTrackAtDistance(v.trackDistM, mapId);
 		const lanePool = v.direction === 1 ? lanes.forward : lanes.oncoming;
+		const homeIdx = getHomeLaneIndex(mapId, v.kind, lanePool.length);
 		let minGapM = 999;
 		let leadSpeed = v.targetSpeedMs;
 		for (let j = 0; j < n; j++) {
 			if (i === j) continue;
 			const other = vehicles[j];
 			if (other.direction !== v.direction) continue;
-			const nearCurLane = Math.abs(other.laneOffsetM - v.laneOffsetM) < 2;
-			const nearTargetLane = Math.abs(other.laneOffsetM - v.targetLaneOffsetM) < 1.85;
+			const nearCurLane = Math.abs(other.laneOffsetM - v.laneOffsetM) < 2.1;
+			const nearTargetLane = Math.abs(other.laneOffsetM - v.targetLaneOffsetM) < 1.95;
 			if (!nearCurLane && !nearTargetLane) continue;
 			let delta = (other.trackDistM - v.trackDistM) * v.direction;
 			if (!infinite && delta < 0) delta += totalLengthM;
@@ -78863,17 +80464,17 @@ function stepTrafficVehicles(vehicles, playerX, playerZ, dtSec, mapId = "CIRCUIT
 		const rightZ = fwdX;
 		const playerAhead = dxP * fwdX + dzP * fwdZ;
 		const playerSide = dxP * rightX + dzP * rightZ;
-		const stopDetectRangeM = Math.max(58, v.speedMs * v.speedMs / 9 + 38);
+		const stopDetectRangeM = Math.max(60, v.speedMs * v.speedMs / 8.8 + 38);
 		const playerTrackDistSq = dxP * dxP + dzP * dzP;
 		const playerRelLatCur = Math.abs(playerSide);
 		const effPlayerSpeed = (signals?.playerYaw != null ? Math.cos(signals.playerYaw - (poseNow.yaw + (v.direction === -1 ? Math.PI : 0))) > .25 : true) ? estPlayerSpeedMs : 0;
-		const playerInMyPath = playerTrackDistSq < stopDetectRangeM * stopDetectRangeM && playerAhead > 1.2 && playerAhead < stopDetectRangeM && playerRelLatCur < 2.55;
-		const playerInfoForLane = playerTrackDistSq < 12100 ? {
+		const playerInMyPath = playerTrackDistSq < stopDetectRangeM * stopDetectRangeM && playerAhead > 1.2 && playerAhead < stopDetectRangeM && playerRelLatCur < Math.max(2.55, v.widthM * .5 + 1.15);
+		const playerInfoForLane = playerTrackDistSq < 13225 ? {
 			ahead: playerAhead,
 			side: playerSide,
-			halfWidth: 2.35
+			halfWidth: Math.max(2.35, v.widthM * .5 + 1)
 		} : void 0;
-		const stopClearanceM = v.lengthM * .5 + 5.6;
+		const stopClearanceM = v.lengthM * .5 + 5.8;
 		const playerIsSlowOrStopped = playerInMyPath && effPlayerSpeed < Math.max(4.5, v.targetSpeedMs * .78);
 		if (playerIsSlowOrStopped && playerAhead < Math.max(48, v.speedMs * 2.4)) {
 			if (meta.hasMedianDivider && lanePool.length >= 2) {
@@ -78900,16 +80501,16 @@ function stepTrafficVehicles(vehicles, playerX, playerZ, dtSec, mapId = "CIRCUIT
 				}
 				for (const c of dodgeCandidates) {
 					const candLat = lanePool[c.idx];
-					if (isLaneClearAt(vehicles, i, candLat, 24, 15, totalLengthM, infinite, playerInfoForLane)) {
+					if (isLaneClearAt(vehicles, i, candLat, isManiac ? 14 : 24, isManiac ? 9 : 15, totalLengthM, infinite, playerInfoForLane)) {
 						v.targetLaneOffsetM = candLat;
 						v.signalSide = c.dir;
-						v.yieldingTimerSec = 3.2;
-						v.laneChangeCooldownSec = 3.5;
+						v.yieldingTimerSec = isManiac ? 1.8 : 3.2;
+						v.laneChangeCooldownSec = isManiac ? 1.6 : 3.5;
 						v.hazardOn = false;
 						break;
 					}
 				}
-			} else if (v.direction === 1 && effPlayerSpeed < 2.2 && playerAhead < 34 && Math.abs(v.targetLaneOffsetM - v.baseLaneOffsetM) < .4 && isOncomingClear(vehicles, i, 90, totalLengthM, infinite)) {
+			} else if (v.direction === 1 && effPlayerSpeed < 2.2 && playerAhead < 34 && Math.abs(v.targetLaneOffsetM - v.baseLaneOffsetM) < .4 && isOncomingClear(vehicles, i, isManiac ? 62 : 90, totalLengthM, infinite)) {
 				v.targetLaneOffsetM = -v.baseLaneOffsetM * .85;
 				v.signalSide = 1;
 				v.yieldingTimerSec = Math.max(3.6, (playerAhead + 18) / Math.max(6, Math.min(v.speedMs, 11)));
@@ -78917,7 +80518,7 @@ function stepTrafficVehicles(vehicles, playerX, playerZ, dtSec, mapId = "CIRCUIT
 			}
 		}
 		if (v.direction === 1 && playerAhead < -2.2 && Math.abs(playerSide) < 2.6 && (flashActive && playerAhead > -105 || hornActive && playerAhead > -65) && v.yieldCooldownSec <= 0 && v.yieldingTimerSec <= 0) {
-			if (v.behavior === "DISCIPLINED" || v.behavior === "SLOW_CRUISER" ? true : v.behavior === "SPEEDER" || v.behavior === "AGGRESSIVE" ? hornActive || v.id % 2 === 0 : hornActive && (Math.random() < clampedDt * 1.8 || v.id % 3 === 0)) {
+			if (isManiac ? hornActive && v.id % 6 === 0 : v.behavior === "DISCIPLINED" || v.behavior === "SLOW_CRUISER" ? true : v.behavior === "SPEEDER" || v.behavior === "AGGRESSIVE" ? hornActive || v.id % 2 === 0 : hornActive && (Math.random() < clampedDt * 1.8 || v.id % 3 === 0)) {
 				if (meta.hasMedianDivider && lanes.forward.length >= 3) {
 					const curLaneIdx = closestLaneIndex(lanes.forward, v.targetLaneOffsetM);
 					if (curLaneIdx < lanes.forward.length - 1) {
@@ -78938,55 +80539,67 @@ function stepTrafficVehicles(vehicles, playerX, playerZ, dtSec, mapId = "CIRCUIT
 				}
 			}
 		}
-		const centeredInLane = Math.abs(v.targetLaneOffsetM - v.laneOffsetM) < .25;
+		const centeredInLane = Math.abs(v.targetLaneOffsetM - v.laneOffsetM) < .28;
 		if (meta.hasMedianDivider && lanePool.length >= 3 && centeredInLane && curLaneCooldown <= 0 && v.yieldingTimerSec <= 0) {
 			const curIdx = closestLaneIndex(lanePool, v.targetLaneOffsetM);
-			if (minGapM < Math.max(36, v.speedMs * 2.1) && leadSpeed < v.targetSpeedMs * .92) {
-				const overtakeOpts = [];
-				const rightSign = v.direction === 1 ? 1 : -1;
-				if (curIdx > 0 && v.behavior !== "SLOW_CRUISER") overtakeOpts.push({
+			const rightSign = v.direction === 1 ? 1 : -1;
+			const leftSign = -rightSign;
+			if (isManiac) {
+				const stuckBehindSlower = minGapM < Math.max(30, v.speedMs * 1.6) && leadSpeed < v.targetSpeedMs * .96;
+				const candidates = [];
+				if (curIdx > 0) candidates.push({
 					idx: curIdx - 1,
 					dir: rightSign
 				});
-				if (curIdx < lanePool.length - 1 && (v.behavior === "AGGRESSIVE" || v.behavior === "SPEEDER")) overtakeOpts.push({
+				if (curIdx < lanePool.length - 1) candidates.push({
 					idx: curIdx + 1,
-					dir: -rightSign
+					dir: leftSign
 				});
-				for (const c of overtakeOpts) {
-					const candLat = lanePool[c.idx];
-					if (isLaneClearAt(vehicles, i, candLat, 24, 15, totalLengthM, infinite, playerInfoForLane)) {
-						v.targetLaneOffsetM = candLat;
-						v.signalSide = c.dir;
-						v.laneChangeCooldownSec = 4.2 + v.id % 4 * 1.1;
-						break;
+				if (stuckBehindSlower || Math.random() < clampedDt * 1.45) {
+					if (candidates.length === 2 && Math.random() < .5) candidates.reverse();
+					for (const c of candidates) {
+						const candLat = lanePool[c.idx];
+						if (isLaneClearAt(vehicles, i, candLat, 13, 8, totalLengthM, infinite, playerInfoForLane)) {
+							v.targetLaneOffsetM = candLat;
+							v.signalSide = Math.random() < .3 ? c.dir : 0;
+							v.laneChangeCooldownSec = 1 + Math.random() * 1.4;
+							break;
+						}
 					}
 				}
 			} else {
-				const leftIdx = curIdx + 1;
-				const rightIdx = curIdx - 1;
-				const roll = Math.random();
-				const shouldReturnLeft = (v.behavior === "DISCIPLINED" || v.behavior === "SLOW_CRUISER" || v.vehicleClass === "HTV") && curIdx < lanePool.length - 1 && roll < clampedDt * .24;
-				const shouldWeave = (v.behavior === "AGGRESSIVE" || v.behavior === "SPEEDER") && roll < clampedDt * .16;
-				if (shouldReturnLeft && leftIdx < lanePool.length) {
-					const candLat = lanePool[leftIdx];
-					if (isLaneClearAt(vehicles, i, candLat, 28, 18, totalLengthM, infinite, playerInfoForLane)) {
-						v.targetLaneOffsetM = candLat;
-						v.signalSide = v.direction === 1 ? -1 : 1;
-						v.laneChangeCooldownSec = 6.5 + Math.random() * 5;
+				const stuckBehindSlower = minGapM < Math.max(34, v.speedMs * 1.95) && leadSpeed < v.targetSpeedMs * .92;
+				if (v.kind === "TRUCK") {
+					if (curIdx !== homeIdx) {
+						const candLat = lanePool[homeIdx];
+						if (isLaneClearAt(vehicles, i, candLat, 30, 18, totalLengthM, infinite, playerInfoForLane)) {
+							v.targetLaneOffsetM = candLat;
+							v.signalSide = homeIdx > curIdx ? leftSign : rightSign;
+							v.laneChangeCooldownSec = 6;
+						}
 					}
-				} else if (shouldWeave) {
-					const targetIdx = curIdx === 0 ? 1 : curIdx === lanePool.length - 1 ? 1 : Math.random() < .55 ? rightIdx : leftIdx;
-					const candLat = lanePool[targetIdx];
+				} else if (stuckBehindSlower) {
+					if (curIdx > 0 && (homeIdx === 0 || homeIdx === 1 && v.kind !== "COACH" && (v.behavior === "SPEEDER" || v.behavior === "AGGRESSIVE"))) {
+						const candLat = lanePool[curIdx - 1];
+						if (isLaneClearAt(vehicles, i, candLat, 24, 16, totalLengthM, infinite, playerInfoForLane)) {
+							v.targetLaneOffsetM = candLat;
+							v.signalSide = rightSign;
+							v.laneChangeCooldownSec = 4.5 + v.id % 4 * .9;
+						}
+					}
+				} else if (curIdx !== homeIdx && Math.random() < clampedDt * .65) {
+					const stepIdx = curIdx < homeIdx ? curIdx + 1 : curIdx - 1;
+					const candLat = lanePool[stepIdx];
 					if (isLaneClearAt(vehicles, i, candLat, 26, 16, totalLengthM, infinite, playerInfoForLane)) {
 						v.targetLaneOffsetM = candLat;
-						v.signalSide = targetIdx < curIdx ? v.direction === 1 ? 1 : -1 : v.direction === 1 ? -1 : 1;
-						v.laneChangeCooldownSec = 5 + Math.random() * 4.5;
+						v.signalSide = stepIdx > curIdx ? leftSign : rightSign;
+						v.laneChangeCooldownSec = 4.5 + Math.random() * 3;
 					}
 				}
 			}
 		}
 		const latDiff = v.targetLaneOffsetM - v.laneOffsetM;
-		const latSpeedMax = playerIsSlowOrStopped ? 3.25 : 2.35;
+		const latSpeedMax = playerIsSlowOrStopped ? 3.3 : isManiac ? 4.2 : v.vehicleClass === "HTV" ? 1.85 : 2.35;
 		let latVel = 0;
 		if (Math.abs(latDiff) <= latSpeedMax * clampedDt) {
 			latVel = latDiff / clampedDt;
@@ -78995,14 +80608,14 @@ function stepTrafficVehicles(vehicles, playerX, playerZ, dtSec, mapId = "CIRCUIT
 		} else {
 			latVel = Math.sign(latDiff) * latSpeedMax;
 			v.laneOffsetM += latVel * clampedDt;
-			if (v.signalSide === 0) v.signalSide = latVel * v.direction > 0 ? 1 : -1;
+			if (v.signalSide === 0 && !isManiac) v.signalSide = latVel * v.direction > 0 ? 1 : -1;
 		}
-		const wobbleMult = 1 + Math.sin(wobblePhase) * (v.behavior === "DISCIPLINED" ? .025 : .048);
-		const lateralLimit = mapId === "HIGHWAY" ? 8.8 : 5.5;
+		const wobbleMult = 1 + Math.sin(wobblePhase) * (v.behavior === "DISCIPLINED" ? .02 : isManiac ? .07 : .045);
+		const lateralLimit = mapId === "HIGHWAY" ? isManiac ? 11.2 : 8.8 : isManiac ? 7.2 : 5.5;
 		let desiredSpeed = Math.min(v.targetSpeedMs * wobbleMult, Math.sqrt(lateralLimit / Math.max(.002, Math.abs(poseNow.curvature))));
-		const followBuffer = v.behavior === "AGGRESSIVE" ? 16 : 28;
+		const followBuffer = isManiac ? 11.5 : v.behavior === "AGGRESSIVE" ? 16 : v.vehicleClass === "HTV" ? 32 : 26;
 		if (minGapM < followBuffer) {
-			const safeNpcSpeed = minGapM < 6 ? 0 : Math.max(0, leadSpeed * ((minGapM - 6) / Math.max(5, followBuffer - 6)));
+			const safeNpcSpeed = minGapM < (isManiac ? 3.5 : 6) ? 0 : Math.max(0, leadSpeed * ((minGapM - (isManiac ? 3.5 : 6)) / Math.max(5, followBuffer - (isManiac ? 3.5 : 6))));
 			desiredSpeed = Math.min(desiredSpeed, safeNpcSpeed);
 		}
 		let emergencyBrake = false;
@@ -79021,7 +80634,7 @@ function stepTrafficVehicles(vehicles, playerX, playerZ, dtSec, mapId = "CIRCUIT
 		if (!meta.hasMedianDivider && v.yieldingTimerSec > 0 && v.signalSide === -1) desiredSpeed = Math.min(desiredSpeed, v.targetSpeedMs * .68);
 		const speedDiff = desiredSpeed - v.speedMs;
 		const prevSpeed = v.speedMs;
-		const accelRate = speedDiff > 0 ? v.behavior === "AGGRESSIVE" ? 4.6 : 3.3 : emergencyBrake ? 15.5 : playerInMyPath ? 10.5 : 8.2;
+		const accelRate = speedDiff > 0 ? isManiac ? 6.2 : v.behavior === "AGGRESSIVE" ? 4.6 : v.kind === "TRUCK" || v.kind === "COACH" ? 1.9 : 3.3 : emergencyBrake ? 15.5 : playerInMyPath ? 10.5 : isManiac ? 11.5 : 8.2;
 		if (Math.abs(speedDiff) <= accelRate * clampedDt) v.speedMs = Math.max(0, desiredSpeed);
 		else v.speedMs = Math.max(0, v.speedMs + Math.sign(speedDiff) * accelRate * clampedDt);
 		const actualAccel = (v.speedMs - prevSpeed) / clampedDt;
@@ -79031,9 +80644,10 @@ function stepTrafficVehicles(vehicles, playerX, playerZ, dtSec, mapId = "CIRCUIT
 		const moveDist = v.speedMs * clampedDt * v.direction;
 		if (infinite) {
 			v.trackDistM += moveDist;
+			if (!Number.isFinite(v.trackDistM)) v.trackDistM = playerDistM + 280 + v.id * 43 % 260;
 			const relToPlayer = v.trackDistM - playerDistM;
 			if (relToPlayer < -240) {
-				const respawnOffset = 280 + v.id * 43 % 240 + Math.random() * 90;
+				const respawnOffset = 280 + v.id * 43 % 260 + Math.random() * 90;
 				v.trackDistM = playerDistM + respawnOffset;
 				v.speedMs = v.targetSpeedMs;
 				v.signalSide = 0;
@@ -79041,8 +80655,8 @@ function stepTrafficVehicles(vehicles, playerX, playerZ, dtSec, mapId = "CIRCUIT
 				v.yieldingTimerSec = 0;
 				v.laneOffsetM = v.baseLaneOffsetM;
 				v.targetLaneOffsetM = v.baseLaneOffsetM;
-			} else if (relToPlayer > 560) {
-				const respawnOffset = v.direction === 1 ? -(95 + v.id * 29 % 100) : 240 + Math.random() * 160;
+			} else if (relToPlayer > 620) {
+				const respawnOffset = v.direction === 1 ? -(95 + v.id * 29 % 100) : 240 + Math.random() * 180;
 				v.trackDistM = playerDistM + respawnOffset;
 				v.speedMs = v.targetSpeedMs;
 				v.signalSide = 0;
@@ -79052,7 +80666,7 @@ function stepTrafficVehicles(vehicles, playerX, playerZ, dtSec, mapId = "CIRCUIT
 				v.targetLaneOffsetM = v.baseLaneOffsetM;
 			}
 		} else v.trackDistM = ((v.trackDistM + moveDist) % totalLengthM + totalLengthM) % totalLengthM;
-		const wheelRadius = v.vehicleClass === "HTV" ? .39 : .34;
+		const wheelRadius = v.kind === "TRUCK" ? .49 : v.kind === "COACH" ? .46 : v.kind === "COMPACT" ? .29 : v.vehicleClass === "HTV" ? .39 : .34;
 		v.wheelSpinRad += v.speedMs * clampedDt / wheelRadius;
 		const nextPose = sampleTrackAtDistance(v.trackDistM, mapId);
 		v.x = nextPose.x + nextPose.nx * v.laneOffsetM;
@@ -79748,22 +81362,32 @@ function makeExtrudedSideProfile(pts, width, bevelSize = .045) {
 	geo.rotateY(-Math.PI / 2);
 	return geo;
 }
+function makeExtrudedProfileFacingNegZ(pts, width, bevelSize = .045) {
+	const shape = new Shape();
+	shape.moveTo(pts[0][0], pts[0][1]);
+	for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+	shape.closePath();
+	const geo = new ExtrudeGeometry(shape, {
+		depth: width,
+		bevelEnabled: bevelSize > 0,
+		bevelThickness: bevelSize,
+		bevelSize,
+		bevelSegments: 2
+	});
+	geo.translate(0, 0, -width * .5);
+	geo.rotateY(Math.PI / 2);
+	return geo;
+}
 function trackGeo(shared, g) {
 	shared.geometries.push(g);
 	return g;
 }
-function addWheelSet(root, shared, radius, width, halfTrack, frontZ, rearZ) {
+function addWheelAtCoords(root, shared, radius, width, coords) {
 	const tireGeo = trackGeo(shared, new CylinderGeometry(radius, radius, width, 18));
 	tireGeo.rotateZ(Math.PI / 2);
 	const rimGeo = trackGeo(shared, new CylinderGeometry(radius * .66, radius * .66, width + .025, 16));
 	rimGeo.rotateZ(Math.PI / 2);
 	const wheels = [];
-	const coords = [
-		[-halfTrack, frontZ],
-		[halfTrack, frontZ],
-		[-halfTrack, rearZ],
-		[halfTrack, rearZ]
-	];
 	for (const [wx, wz] of coords) {
 		const tire = new Mesh(tireGeo, shared.tireMat);
 		const rim = new Mesh(rimGeo, shared.rimMat);
@@ -79774,6 +81398,14 @@ function addWheelSet(root, shared, radius, width, halfTrack, frontZ, rearZ) {
 		root.add(tire);
 	}
 	return wheels;
+}
+function addWheelSet(root, shared, radius, width, halfTrack, frontZ, rearZ) {
+	return addWheelAtCoords(root, shared, radius, width, [
+		[-halfTrack, frontZ],
+		[halfTrack, frontZ],
+		[-halfTrack, rearZ],
+		[halfTrack, rearZ]
+	]);
 }
 function addSideMirrors(root, shared, bodyMat, xOffset, y, z) {
 	const mirrorGeo = trackGeo(shared, new BoxGeometry(.18, .11, .13));
@@ -79790,10 +81422,10 @@ function buildTrafficCarEntry(kind, initialColor, shared) {
 	const root = new Group();
 	const bodyMat = new MeshPhysicalMaterial({
 		color: initialColor,
-		metalness: kind === "VAN" ? .25 : .52,
-		roughness: kind === "VAN" ? .34 : .22,
-		clearcoat: 1,
-		clearcoatRoughness: .09
+		metalness: kind === "VAN" || kind === "TRUCK" || kind === "COACH" ? .24 : .52,
+		roughness: kind === "VAN" || kind === "TRUCK" || kind === "COACH" ? .36 : .22,
+		clearcoat: kind === "TRUCK" ? .65 : 1,
+		clearcoatRoughness: .1
 	});
 	const headMat = new MeshStandardMaterial({
 		color: 16317180,
@@ -80070,6 +81702,246 @@ function buildTrafficCarEntry(kind, initialColor, shared) {
 		addSideMirrors(root, shared, shared.claddingMat, .98, 1.24, -1.62);
 		wheels = addWheelSet(root, shared, .37, .25, .92, -1.7, 1.72);
 		root.add(shell, glass, frontBump, rearBump, seam, grille, hlL, hlR, tlL, tlR, blRL, blRR, blFL, blFR, plate);
+	} else if (kind === "COMPACT") {
+		shadowPlane.scale.set(1.92, 2.24, 1);
+		const shell = new Mesh(trackGeo(shared, makeExtrudedProfileFacingNegZ([
+			[-1.82, .22],
+			[1.82, .22],
+			[1.86, .66],
+			[1.68, .8],
+			[1.04, .88],
+			[.52, 1.44],
+			[-1.36, 1.45],
+			[-1.8, .88],
+			[-1.86, .42]
+		], 1.58, .045)), bodyMat);
+		shell.castShadow = true;
+		shell.receiveShadow = true;
+		const glass = new Mesh(trackGeo(shared, makeExtrudedProfileFacingNegZ([
+			[.98, .9],
+			[.5, 1.4],
+			[-1.3, 1.4],
+			[-1.72, .9]
+		], 1.5, .015)), shared.winMat);
+		const grille = new Mesh(trackGeo(shared, new BoxGeometry(.92, .2, .08)), shared.darkMat);
+		grille.position.set(0, .48, -1.87);
+		const frontBump = new Mesh(trackGeo(shared, new BoxGeometry(1.62, .16, .14)), shared.claddingMat);
+		frontBump.position.set(0, .28, -1.83);
+		const rearBump = new Mesh(trackGeo(shared, new BoxGeometry(1.62, .16, .14)), shared.claddingMat);
+		rearBump.position.set(0, .28, 1.84);
+		const hatchLip = new Mesh(trackGeo(shared, new BoxGeometry(1.26, .05, .16)), shared.claddingMat);
+		hatchLip.position.set(0, 1.45, 1.48);
+		const hlGeo = trackGeo(shared, new BoxGeometry(.32, .14, .08));
+		const hlL = new Mesh(hlGeo, headMat);
+		hlL.position.set(-.54, .62, -1.86);
+		const hlR = new Mesh(hlGeo, headMat);
+		hlR.position.set(.54, .62, -1.86);
+		const tlGeo = trackGeo(shared, new BoxGeometry(.24, .22, .08));
+		const tlL = new Mesh(tlGeo, tailMat);
+		tlL.position.set(-.62, .78, 1.86);
+		const tlR = new Mesh(tlGeo, tailMat);
+		tlR.position.set(.62, .78, 1.86);
+		const blGeo = trackGeo(shared, new BoxGeometry(.11, .1, .1));
+		const blRL = new Mesh(blGeo, blinkerLMat);
+		blRL.position.set(-.74, .88, 1.85);
+		const blRR = new Mesh(blGeo, blinkerRMat);
+		blRR.position.set(.74, .88, 1.85);
+		const blFL = new Mesh(blGeo, blinkerLMat);
+		blFL.position.set(-.72, .56, -1.84);
+		const blFR = new Mesh(blGeo, blinkerRMat);
+		blFR.position.set(.72, .56, -1.84);
+		const plate = new Mesh(trackGeo(shared, new BoxGeometry(.38, .12, .04)), shared.plateMat);
+		plate.position.set(0, .44, 1.87);
+		addSideMirrors(root, shared, bodyMat, .82, .9, -.58);
+		wheels = addWheelSet(root, shared, .29, .2, .78, -1.16, 1.16);
+		root.add(shell, glass, grille, frontBump, rearBump, hatchLip, hlL, hlR, tlL, tlR, blRL, blRR, blFL, blFR, plate);
+	} else if (kind === "COACH") {
+		shadowPlane.scale.set(2.85, 5.2, 1);
+		const shell = new Mesh(trackGeo(shared, makeExtrudedProfileFacingNegZ([
+			[-4.6, .4],
+			[4.56, .4],
+			[4.66, 1.38],
+			[4.34, 2.94],
+			[4.12, 3.04],
+			[-4.46, 3.04],
+			[-4.66, 2.86],
+			[-4.66, .92]
+		], 2.3, .055)), bodyMat);
+		shell.castShadow = true;
+		shell.receiveShadow = true;
+		const glass = new Mesh(trackGeo(shared, makeExtrudedProfileFacingNegZ([
+			[4.56, 1.44],
+			[4.28, 2.66],
+			[-4.44, 2.66],
+			[-4.54, 1.48]
+		], 2.24, .015)), shared.winMat);
+		const stripe = new Mesh(trackGeo(shared, new BoxGeometry(2.43, .14, 8.95)), shared.chromeMat);
+		stripe.position.set(0, 1.32, .04);
+		const acGeo = trackGeo(shared, new BoxGeometry(1.48, .24, 1.85));
+		const acF = new Mesh(acGeo, shared.plateMat);
+		acF.position.set(0, 3.16, -1);
+		const acR = new Mesh(acGeo, shared.plateMat);
+		acR.position.set(0, 3.16, 1.9);
+		const destBand = new Mesh(trackGeo(shared, new BoxGeometry(1.72, .22, .08)), shared.darkMat);
+		destBand.position.set(0, 2.74, -4.46);
+		const frontBump = new Mesh(trackGeo(shared, new BoxGeometry(2.44, .34, .22)), shared.claddingMat);
+		frontBump.position.set(0, .5, -4.6);
+		const rearBump = new Mesh(trackGeo(shared, new BoxGeometry(2.44, .34, .22)), shared.claddingMat);
+		rearBump.position.set(0, .5, 4.6);
+		const grille = new Mesh(trackGeo(shared, new BoxGeometry(1.36, .34, .08)), shared.darkMat);
+		grille.position.set(0, .88, -4.69);
+		const hlGeo = trackGeo(shared, new BoxGeometry(.42, .18, .08));
+		const hlL = new Mesh(hlGeo, headMat);
+		hlL.position.set(-.82, .88, -4.67);
+		const hlR = new Mesh(hlGeo, headMat);
+		hlR.position.set(.82, .88, -4.67);
+		const mkGeo = trackGeo(shared, new BoxGeometry(.18, .09, .08));
+		const mkFL = new Mesh(mkGeo, headMat);
+		mkFL.position.set(-.98, 2.94, -4.34);
+		const mkFR = new Mesh(mkGeo, headMat);
+		mkFR.position.set(.98, 2.94, -4.34);
+		const mkRL = new Mesh(mkGeo, tailMat);
+		mkRL.position.set(-1.02, 2.94, 4.62);
+		const mkRR = new Mesh(mkGeo, tailMat);
+		mkRR.position.set(1.02, 2.94, 4.62);
+		const tlGeo = trackGeo(shared, new BoxGeometry(.26, .58, .08));
+		const tlL = new Mesh(tlGeo, tailMat);
+		tlL.position.set(-1.02, 1.08, 4.67);
+		const tlR = new Mesh(tlGeo, tailMat);
+		tlR.position.set(1.02, 1.08, 4.67);
+		const blGeo = trackGeo(shared, new BoxGeometry(.16, .14, .1));
+		const blRL = new Mesh(blGeo, blinkerLMat);
+		blRL.position.set(-1.02, 1.46, 4.66);
+		const blRR = new Mesh(blGeo, blinkerRMat);
+		blRR.position.set(1.02, 1.46, 4.66);
+		const blFL = new Mesh(blGeo, blinkerLMat);
+		blFL.position.set(-1.06, .84, -4.65);
+		const blFR = new Mesh(blGeo, blinkerRMat);
+		blFR.position.set(1.06, .84, -4.65);
+		const plate = new Mesh(trackGeo(shared, new BoxGeometry(.46, .15, .04)), shared.plateMat);
+		plate.position.set(0, .82, 4.71);
+		addSideMirrors(root, shared, shared.claddingMat, 1.24, 1.88, -4.25);
+		wheels = addWheelAtCoords(root, shared, .46, .32, [
+			[-1.06, -2.82],
+			[1.06, -2.82],
+			[-1.06, 1.86],
+			[1.06, 1.86],
+			[-1.06, 2.98],
+			[1.06, 2.98]
+		]);
+		root.add(shell, glass, stripe, acF, acR, destBand, frontBump, rearBump, grille, hlL, hlR, mkFL, mkFR, mkRL, mkRR, tlL, tlR, blRL, blRR, blFL, blFR, plate);
+	} else if (kind === "TRUCK") {
+		shadowPlane.scale.set(2.85, 4.95, 1);
+		const cab = new Mesh(trackGeo(shared, makeExtrudedProfileFacingNegZ([
+			[2.05, .5],
+			[4.28, .5],
+			[4.34, 1.48],
+			[4.12, 2.66],
+			[3.76, 2.78],
+			[2.05, 2.78]
+		], 2.18, .045)), bodyMat);
+		cab.castShadow = true;
+		cab.receiveShadow = true;
+		const fairing = new Mesh(trackGeo(shared, makeExtrudedProfileFacingNegZ([
+			[2.06, 2.78],
+			[3.42, 2.78],
+			[2.26, 3.3],
+			[2.06, 3.3]
+		], 2.1, .025)), bodyMat);
+		fairing.castShadow = true;
+		const glass = new Mesh(trackGeo(shared, makeExtrudedProfileFacingNegZ([
+			[4.28, 1.62],
+			[4.06, 2.52],
+			[2.24, 2.52],
+			[2.24, 1.62]
+		], 2.12, .015)), shared.winMat);
+		const stackGeo = trackGeo(shared, new CylinderGeometry(.06, .06, 2.15, 10));
+		const stackL = new Mesh(stackGeo, shared.chromeMat);
+		stackL.position.set(-1.12, 1.98, -1.94);
+		const stackR = new Mesh(stackGeo, shared.chromeMat);
+		stackR.position.set(1.12, 1.98, -1.94);
+		const chassisRail = new Mesh(trackGeo(shared, new BoxGeometry(1.72, .34, 8.2)), shared.darkMat);
+		chassisRail.position.set(0, .76, .1);
+		const guardGeo = trackGeo(shared, new BoxGeometry(.08, .14, 3.3));
+		const guardL = new Mesh(guardGeo, shared.plateMat);
+		guardL.position.set(-1.16, .56, -.42);
+		const guardR = new Mesh(guardGeo, shared.plateMat);
+		guardR.position.set(1.16, .56, -.42);
+		const boxMat = new MeshStandardMaterial({
+			color: 15067632,
+			roughness: .42,
+			metalness: .18
+		});
+		shared.materials.push(boxMat);
+		const cargoBox = new Mesh(trackGeo(shared, new BoxGeometry(2.38, 2.4, 6.12)), boxMat);
+		cargoBox.position.set(0, 2.12, 1.28);
+		cargoBox.castShadow = true;
+		cargoBox.receiveShadow = true;
+		for (const ribZ of [
+			-.6,
+			1.28,
+			3.15
+		]) {
+			const rib = new Mesh(trackGeo(shared, new BoxGeometry(2.43, 2.38, .06)), shared.chromeMat);
+			rib.position.set(0, 2.12, ribZ);
+			root.add(rib);
+		}
+		const lockBarGeo = trackGeo(shared, new CylinderGeometry(.028, .028, 2.15, 8));
+		for (const lx of [-.36, .36]) {
+			const lb = new Mesh(lockBarGeo, shared.chromeMat);
+			lb.position.set(lx, 2.1, 4.38);
+			root.add(lb);
+		}
+		const rearBand = new Mesh(trackGeo(shared, new BoxGeometry(2.36, .12, .06)), shared.claddingMat);
+		rearBand.position.set(0, .96, 4.36);
+		const frontBump = new Mesh(trackGeo(shared, new BoxGeometry(2.34, .36, .24)), shared.claddingMat);
+		frontBump.position.set(0, .56, -4.3);
+		const rearBump = new Mesh(trackGeo(shared, new BoxGeometry(2.36, .24, .16)), shared.claddingMat);
+		rearBump.position.set(0, .56, 4.34);
+		const grille = new Mesh(trackGeo(shared, new BoxGeometry(1.48, .58, .08)), shared.darkMat);
+		grille.position.set(0, 1.12, -4.36);
+		const gBar = new Mesh(trackGeo(shared, new BoxGeometry(1.4, .07, .1)), shared.chromeMat);
+		gBar.position.set(0, 1.24, -4.37);
+		const hlGeo = trackGeo(shared, new BoxGeometry(.36, .2, .08));
+		const hlL = new Mesh(hlGeo, headMat);
+		hlL.position.set(-.88, .88, -4.35);
+		const hlR = new Mesh(hlGeo, headMat);
+		hlR.position.set(.88, .88, -4.35);
+		const mkGeo = trackGeo(shared, new BoxGeometry(.18, .09, .08));
+		const mkRL = new Mesh(mkGeo, tailMat);
+		mkRL.position.set(-1.05, 3.22, 4.36);
+		const mkRR = new Mesh(mkGeo, tailMat);
+		mkRR.position.set(1.05, 3.22, 4.36);
+		const mkFL = new Mesh(mkGeo, blinkerLMat);
+		mkFL.position.set(-.92, 3.22, -1.78);
+		const mkFR = new Mesh(mkGeo, blinkerRMat);
+		mkFR.position.set(.92, 3.22, -1.78);
+		const tlGeo = trackGeo(shared, new BoxGeometry(.32, .18, .08));
+		const tlL = new Mesh(tlGeo, tailMat);
+		tlL.position.set(-.88, .72, 4.38);
+		const tlR = new Mesh(tlGeo, tailMat);
+		tlR.position.set(.88, .72, 4.38);
+		const blGeo = trackGeo(shared, new BoxGeometry(.16, .16, .1));
+		const blRL = new Mesh(blGeo, blinkerLMat);
+		blRL.position.set(-1.08, .72, 4.38);
+		const blRR = new Mesh(blGeo, blinkerRMat);
+		blRR.position.set(1.08, .72, 4.38);
+		const blFL = new Mesh(blGeo, blinkerLMat);
+		blFL.position.set(-1.08, .88, -4.33);
+		const blFR = new Mesh(blGeo, blinkerRMat);
+		blFR.position.set(1.08, .88, -4.33);
+		const plate = new Mesh(trackGeo(shared, new BoxGeometry(.46, .15, .04)), shared.plateMat);
+		plate.position.set(0, .72, 4.39);
+		addSideMirrors(root, shared, shared.claddingMat, 1.18, 2.02, -3.95);
+		wheels = addWheelAtCoords(root, shared, .49, .34, [
+			[-1.08, -3.14],
+			[1.08, -3.14],
+			[-1.08, 1.62],
+			[1.08, 1.62],
+			[-1.08, 2.82],
+			[1.08, 2.82]
+		]);
+		root.add(cab, fairing, glass, stackL, stackR, chassisRail, guardL, guardR, cargoBox, rearBand, frontBump, rearBump, grille, gBar, hlL, hlR, mkRL, mkRR, mkFL, mkFR, tlL, tlR, blRL, blRR, blFL, blFR, plate);
 	} else {
 		shadowPlane.scale.set(2.15, 2.68, 1);
 		const shell = new Mesh(trackGeo(shared, makeExtrudedSideProfile([
@@ -80187,28 +82059,54 @@ function createTrafficCarPool(count, anisotropy) {
 		materials: []
 	};
 	shared.materials.push(shadowMat, shared.winMat, shared.darkMat, shared.claddingMat, shared.chromeMat, shared.plateMat, shared.tireMat, shared.rimMat);
-	const kindOrder = [
-		"SEDAN",
-		"COUPE",
-		"SUV",
-		"PICKUP",
-		"VAN",
-		"SEDAN",
-		"COUPE",
-		"SUV"
-	];
-	const colorOrder = [
-		14212841,
-		13114910,
-		2042167,
-		1920728,
-		15857145,
-		3359061,
-		14251782,
-		1013358
+	const poolSpec = [
+		{
+			kind: "SEDAN",
+			count: Math.max(10, Math.ceil(count * .28)),
+			color: 14212841
+		},
+		{
+			kind: "COUPE",
+			count: Math.max(8, Math.ceil(count * .2)),
+			color: 13114910
+		},
+		{
+			kind: "SUV",
+			count: Math.max(6, Math.ceil(count * .16)),
+			color: 2042167
+		},
+		{
+			kind: "COMPACT",
+			count: Math.max(9, Math.ceil(count * .22)),
+			color: 3900150
+		},
+		{
+			kind: "PICKUP",
+			count: Math.max(5, Math.ceil(count * .12)),
+			color: 1920728
+		},
+		{
+			kind: "VAN",
+			count: Math.max(5, Math.ceil(count * .12)),
+			color: 15857145
+		},
+		{
+			kind: "COACH",
+			count: Math.max(7, Math.ceil(count * .18)),
+			color: 165063
+		},
+		{
+			kind: "TRUCK",
+			count: Math.max(12, Math.ceil(count * .28)),
+			color: 4674921
+		}
 	];
 	const entries = [];
-	for (let i = 0; i < count; i++) entries.push(buildTrafficCarEntry(kindOrder[i % kindOrder.length], colorOrder[i % colorOrder.length], shared));
+	for (const spec of poolSpec) for (let i = 0; i < spec.count; i++) {
+		const entry = buildTrafficCarEntry(spec.kind, spec.color, shared);
+		entry.root.visible = false;
+		entries.push(entry);
+	}
 	return {
 		entries,
 		dispose: () => {
@@ -80485,6 +82383,10 @@ var Drive3DScene = class {
 		this.containerResizeObserver = null;
 		this.swRenderBusy = false;
 		this.lastSwRenderMs = 0;
+		this.lastViewOffsetY = 0;
+		this.lastDockFrac = 0;
+		this.lastViewportW = 0;
+		this.lastViewportH = 0;
 		this.composer = null;
 		this.bloomPass = null;
 		this.motionBlurPass = null;
@@ -80662,10 +82564,36 @@ var Drive3DScene = class {
 		const w = Math.max(320, this.container.clientWidth || window.innerWidth);
 		const h = Math.max(240, this.container.clientHeight || window.innerHeight);
 		this.camera.aspect = w / h;
-		this.camera.updateProjectionMatrix();
+		this.lastViewportW = w;
+		this.lastViewportH = h;
+		if (this.lastViewOffsetY > 0) {
+			const shiftPx = Math.round(h * this.lastDockFrac * .5);
+			this.camera.setViewOffset(w, h, 0, shiftPx, w, h);
+			this.lastViewOffsetY = shiftPx;
+		} else {
+			this.camera.clearViewOffset();
+			this.camera.updateProjectionMatrix();
+		}
 		this.renderer.setSize(w, h);
 		if (this.composer) this.composer.setSize(w, h);
 		if (this.bloomPass) this.bloomPass.resolution.set(Math.max(160, Math.floor(w * .5)), Math.max(120, Math.floor(h * .5)));
+	}
+	applyCameraViewOffset(dockFrac, active) {
+		const w = Math.max(320, this.container.clientWidth || window.innerWidth);
+		const h = Math.max(240, this.container.clientHeight || window.innerHeight);
+		const clampedFrac = active ? Math.max(0, Math.min(.46, dockFrac)) : 0;
+		const shiftPx = active ? Math.round(h * clampedFrac * .5) : 0;
+		this.lastDockFrac = clampedFrac;
+		if (shiftPx !== this.lastViewOffsetY || w !== this.lastViewportW || h !== this.lastViewportH) {
+			this.lastViewportW = w;
+			this.lastViewportH = h;
+			this.lastViewOffsetY = shiftPx;
+			if (shiftPx > 0) this.camera.setViewOffset(w, h, 0, shiftPx, w, h);
+			else {
+				this.camera.clearViewOffset();
+				this.camera.updateProjectionMatrix();
+			}
+		}
 	}
 	adjustEngineBayOrbit(dYawRad, dPitchRad, dZoom = 0) {
 		this.bayOrbitYaw = Math.max(-1.65, Math.min(1.65, this.bayOrbitYaw + dYawRad));
@@ -81269,7 +83197,7 @@ var Drive3DScene = class {
 		}
 	}
 	buildTrafficPool() {
-		this.trafficPool = createTrafficCarPool(28, this.anisotropy);
+		this.trafficPool = createTrafficCarPool(44, this.anisotropy);
 		this.trafficEntries = this.trafficPool.entries;
 		for (let i = 0; i < this.trafficEntries.length; i++) this.trafficGroup.add(this.trafficEntries[i].root);
 	}
@@ -81586,7 +83514,7 @@ var Drive3DScene = class {
 		this.engineBayHandle = buildEngineBayAssembly(variant, p, this.anisotropy);
 		this.chassisGroup.add(this.engineBayHandle.bayGroup);
 	}
-	updateAndRender(drive3d, sim, cameraMode, timeOfDay, roadSurface, speedUnit, dt, trafficVehicles, trafficEnabled = true, cameraSettings, hoodOpen = false, bloomIntensity = 1.25, motionBlurIntensity = 1.3, flashActive = false) {
+	updateAndRender(drive3d, sim, cameraMode, timeOfDay, roadSurface, speedUnit, dt, trafficVehicles, trafficEnabled = true, cameraSettings, hoodOpen = false, bloomIntensity = 1.25, motionBlurIntensity = 1.3, flashActive = false, bottomDockFrac = 0) {
 		if (this.disposed) return;
 		this.updateAtmosphere(timeOfDay, roadSurface);
 		this.skyDome.position.set(drive3d.x, drive3d.y, drive3d.z);
@@ -81638,13 +83566,17 @@ var Drive3DScene = class {
 		if (this.trafficGroup.visible && trafficVehicles) {
 			const darkLights = timeOfDay !== "DAY";
 			const blinkOn = Math.floor(performance.now() / 240) % 2 === 0;
-			for (let i = 0; i < this.trafficEntries.length; i++) {
-				const entry = this.trafficEntries[i];
-				const tv = trafficVehicles[i];
-				if (!tv) {
-					entry.root.visible = false;
-					continue;
+			const usedMask = new Uint8Array(this.trafficEntries.length);
+			for (let ti = 0; ti < trafficVehicles.length; ti++) {
+				const tv = trafficVehicles[ti];
+				let matchedIdx = -1;
+				for (let ei = 0; ei < this.trafficEntries.length; ei++) if (usedMask[ei] === 0 && this.trafficEntries[ei].kind === tv.kind) {
+					matchedIdx = ei;
+					break;
 				}
+				if (matchedIdx < 0) continue;
+				usedMask[matchedIdx] = 1;
+				const entry = this.trafficEntries[matchedIdx];
 				entry.root.visible = true;
 				entry.root.position.set(tv.x, tv.y, tv.z);
 				entry.root.rotation.order = "YXZ";
@@ -81661,6 +83593,7 @@ var Drive3DScene = class {
 				entry.blinkerRMat.emissiveIntensity = rightBlink ? 4.6 : 0;
 				for (let wi = 0; wi < entry.wheels.length; wi++) entry.wheels[wi].rotation.x = -tv.wheelSpinRad;
 			}
+			for (let ei = 0; ei < this.trafficEntries.length; ei++) if (usedMask[ei] === 0) this.trafficEntries[ei].root.visible = false;
 		}
 		if (this.shadowDirty || Math.abs(drive3d.x - this.lastShadowX) > .04 || Math.abs(drive3d.y - this.lastShadowY) > .04 || Math.abs(drive3d.z - this.lastShadowZ) > .04 || Math.abs(drive3d.yaw - this.lastShadowYaw) > .008 || Math.abs(this.hoodOpenFrac - targetHoodOpen) > .015 || this.trafficGroup.visible && ++this.shadowIdleSkip >= 6) {
 			this.sunLight.target.position.set(drive3d.x, drive3d.y, drive3d.z);
@@ -81782,23 +83715,25 @@ var Drive3DScene = class {
 			lookPitchDeg: 0,
 			chaseDistScale: 1
 		};
+		const viewShiftFrac = cameraMode === "CABIN" ? bottomDockFrac : cameraMode === "HOOD" ? bottomDockFrac * .85 : cameraMode === "CHASE" ? bottomDockFrac * .45 : 0;
+		this.applyCameraViewOffset(viewShiftFrac, cameraMode !== "ENGINE_BAY" && viewShiftFrac > .01);
 		if (cameraMode === "CABIN") {
 			this.exteriorShellGroup.visible = false;
 			this.hoodViewGroup.visible = true;
 			const aspect = Math.max(.45, this.camera.aspect || 1.6);
 			const isNarrow = aspect < 1.15;
 			const camX = (p.isRhd ? 1 : -1) * .14;
-			const camY = groundClear + (p.isTruck ? 1.16 : .94) + camCfg.seatYOffset;
-			const camZ = -.14 + camCfg.seatZOffset;
+			const camY = groundClear + (p.isTruck ? 1.28 : 1.06) + camCfg.seatYOffset;
+			const camZ = -.18 + camCfg.seatZOffset;
 			_v1.set(camX, camY, camZ);
 			this.chassisGroup.localToWorld(_v1);
 			this.camera.position.copy(_v1);
 			const pitchOffsetY = Math.tan(camCfg.lookPitchDeg * Math.PI / 180) * 26;
 			const lookYawOffset = Math.max(-.22, Math.min(.22, drive3d.driftAngleDeg * .005));
-			_v2.set(camX + Math.sin(lookYawOffset) * 26, camY - (isNarrow ? 1.15 : 1.65) + pitchOffsetY, -26);
+			_v2.set(camX + Math.sin(lookYawOffset) * 26, camY - (isNarrow ? 1.9 : 2.35) + pitchOffsetY, -26);
 			this.chassisGroup.localToWorld(_v2);
 			this.camera.lookAt(_v2);
-			const baseFov = 68 + (isNarrow ? Math.min(18, (1.15 - aspect) * 24) : 0) + camCfg.fovOffset;
+			const baseFov = 70 + (isNarrow ? Math.min(18, (1.15 - aspect) * 24) : 0) + camCfg.fovOffset;
 			const targetFov = Math.max(50, Math.min(108, baseFov + Math.min(8, drive3d.worldSpeedKmh / 240 * 8)));
 			if (Math.abs(this.camera.fov - targetFov) > .05) {
 				this.camera.fov += (targetFov - this.camera.fov) * (1 - Math.exp(-8 * dt));
@@ -81807,11 +83742,11 @@ var Drive3DScene = class {
 		} else if (cameraMode === "HOOD") {
 			this.exteriorShellGroup.visible = false;
 			this.hoodViewGroup.visible = true;
-			_v1.set(0, groundClear + p.bodyHeightM * .52 + camCfg.seatYOffset * .5, -.78);
+			_v1.set(0, groundClear + p.bodyHeightM * .62 + camCfg.seatYOffset * .5, -.78);
 			this.chassisGroup.localToWorld(_v1);
 			this.camera.position.copy(_v1);
 			const pitchOffsetY = Math.tan(camCfg.lookPitchDeg * Math.PI / 180) * 28;
-			_v2.set(0, groundClear + p.bodyHeightM * .36 + pitchOffsetY, -28);
+			_v2.set(0, groundClear + p.bodyHeightM * .34 + pitchOffsetY, -28);
 			this.chassisGroup.localToWorld(_v2);
 			this.camera.lookAt(_v2);
 			const targetFov = Math.max(50, Math.min(108, 72 + camCfg.fovOffset + Math.min(10, drive3d.worldSpeedKmh / 240 * 10)));
@@ -81928,7 +83863,9 @@ var Drive3DScene = class {
 			this.motionBlurPass.uniforms.uBlurStrength.value = this.blurStrengthSmoothed;
 			this.motionBlurPass.uniforms.uYawBlur.value = this.yawBlurSmoothed;
 			this.motionBlurPass.uniforms.uChroma.value = chromaTarget;
-			this.motionBlurPass.uniforms.uCenter.value.set(.5, cameraMode === "CHASE" ? .42 : .47);
+			const centerUniform = this.motionBlurPass.uniforms.uCenter.value;
+			const baseCenterY = cameraMode === "CHASE" ? .42 : .47;
+			centerUniform.set(.5, Math.min(.8, baseCenterY + this.lastDockFrac * .42));
 		}
 		if (!this.isSoftwareGl) {
 			if (this.composer) this.composer.render();
@@ -82008,7 +83945,7 @@ function formatLapTime(sec) {
 	const rem = sec % 60;
 	return `${mins}:${rem < 10 ? "0" : ""}${rem.toFixed(1)}`;
 }
-var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, roadSurface, speedUnit, ambientTempC, removeSpeedLimiter, windowCrack, mods, onOpenGarage, cameraMode, timeOfDay, mapId, steerStyle, cameraSettings, steerInput, trafficVehicles, trafficEnabled, registerRenderCallback, onSteerChange, onSteerActiveChange, onCameraModeChange, onTimeOfDayChange, onMapChange, onTurnOffAllLights, onSteerStyleChange, onUpdateCameraSettings, onResetCameraSettings, onRoadSurfaceChange, onToggleTraffic, onResetTrack, onThrottleChange, onBrakeChange, onClutchChange, onSelectGear, onPaddleShift, onToggleParkingBrake, onToggleBrakeHold, onInsertKey, onRemoveKey, onSetIgnition, onCrankStart, onCrankEnd, onToggleTurn, onToggleHazard, onSetHeadlightMode, onToggleHighBeam, onToggleFogLights, onJumpStart, onRebuildEngine, onRefuel, onColdSoak, onStepWindow, onOpenTripComputer, onOpenAc, onToggleOdoMode, onResetTrip, onToggleSeatbelt, onToggleDoor, onResetFuelAvg, onToggleTcs, onToggleEsp, onSetTransferCaseMode, onToggleDiffLock, onToggleBrandMode, onToggleZeroToHundred, bloomIntensity = 1.25, motionBlurIntensity = 1.3, flashActive = false, hornActive = false, onFlashStart, onFlashEnd, onHornStart, onHornEnd, onUpdateSettings }) => {
+var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, roadSurface, speedUnit, ambientTempC, removeSpeedLimiter, windowCrack, mods, onOpenGarage, cameraMode, timeOfDay, mapId, steerStyle, gyroSensitivity = 1, cameraSettings, steerInput, trafficVehicles, trafficEnabled, trafficIntensity, trafficManiacs, registerRenderCallback, onSteerChange, onSteerActiveChange, onCameraModeChange, onTimeOfDayChange, onMapChange, onTurnOffAllLights, onSteerStyleChange, onGyroSensitivityChange, onUpdateCameraSettings, onResetCameraSettings, onRoadSurfaceChange, onToggleTraffic, onTrafficIntensityChange, onTrafficManiacsChange, onResetTrack, onThrottleChange, onBrakeChange, onClutchChange, onSelectGear, onPaddleShift, onToggleParkingBrake, onToggleBrakeHold, onInsertKey, onRemoveKey, onSetIgnition, onCrankStart, onCrankEnd, onToggleTurn, onToggleHazard, onSetHeadlightMode, onToggleHighBeam, onToggleFogLights, onJumpStart, onRebuildEngine, onRefuel, onColdSoak, onStepWindow, onOpenTripComputer, onOpenAc, onToggleOdoMode, onResetTrip, onToggleSeatbelt, onToggleDoor, onResetFuelAvg, onToggleTcs, onToggleEsp, onSetTransferCaseMode, onToggleDiffLock, onToggleBrandMode, onToggleZeroToHundred, bloomIntensity = 1.25, motionBlurIntensity = 1.3, flashActive = false, hornActive = false, onFlashStart, onFlashEnd, onHornStart, onHornEnd, onUpdateSettings }) => {
 	const mountRef = (0, import_react.useRef)(null);
 	const sceneRef = (0, import_react.useRef)(null);
 	const isPhoneLandscape = usePhoneLandscape();
@@ -82016,6 +83953,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 	const [cleanHud, setCleanHud] = (0, import_react.useState)(false);
 	const [camTuneOpen, setCamTuneOpen] = (0, import_react.useState)(false);
 	const [mapMenuOpen, setMapMenuOpen] = (0, import_react.useState)(false);
+	const [trafficMenuOpen, setTrafficMenuOpen] = (0, import_react.useState)(false);
 	const [drawerOpen, setDrawerOpen] = (0, import_react.useState)(false);
 	const mapList = getDrive3DMapList();
 	const activeMapMeta = mapList.find((m) => m.id === mapId) ?? mapList[0];
@@ -82065,14 +84003,47 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 	const resetCamSettings = (0, import_react.useCallback)(() => {
 		onResetCameraSettings();
 	}, [onResetCameraSettings]);
+	const bottomDockRef = (0, import_react.useRef)(null);
+	const bottomDockFracRef = (0, import_react.useRef)(0);
+	(0, import_react.useEffect)(() => {
+		const updateDockFrac = () => {
+			const mount = mountRef.current;
+			const dock = bottomDockRef.current;
+			if (!mount || !dock) {
+				bottomDockFracRef.current = 0;
+				return;
+			}
+			const vh = mount.clientHeight || window.innerHeight || 1;
+			const dh = dock.getBoundingClientRect().height || 0;
+			bottomDockFracRef.current = Math.max(0, Math.min(.46, dh / vh));
+		};
+		updateDockFrac();
+		let ro = null;
+		if (typeof ResizeObserver !== "undefined") {
+			ro = new ResizeObserver(updateDockFrac);
+			if (mountRef.current) ro.observe(mountRef.current);
+			if (bottomDockRef.current) ro.observe(bottomDockRef.current);
+		}
+		window.addEventListener("resize", updateDockFrac);
+		window.addEventListener("orientationchange", updateDockFrac);
+		return () => {
+			ro?.disconnect();
+			window.removeEventListener("resize", updateDockFrac);
+			window.removeEventListener("orientationchange", updateDockFrac);
+		};
+	}, [
+		cameraMode,
+		steerStyle,
+		isPhoneLandscape
+	]);
 	(0, import_react.useEffect)(() => {
 		const container = mountRef.current;
 		if (!container) return;
 		const scene = new Drive3DScene(container, engineVariant, roadSurfaceRef.current, timeOfDayRef.current, (lost) => setContextLost(lost), mapId);
 		sceneRef.current = scene;
-		scene.updateAndRender(drive3dState, simState, cameraModeRef.current, timeOfDayRef.current, roadSurfaceRef.current, speedUnitRef.current, .016, trafficVehiclesRef.current, trafficEnabledRef.current, cameraSettingsRef.current, hoodOpenRef.current, bloomIntensityRef.current, motionBlurIntensityRef.current, flashActiveRef.current);
+		scene.updateAndRender(drive3dState, simState, cameraModeRef.current, timeOfDayRef.current, roadSurfaceRef.current, speedUnitRef.current, .016, trafficVehiclesRef.current, trafficEnabledRef.current, cameraSettingsRef.current, hoodOpenRef.current, bloomIntensityRef.current, motionBlurIntensityRef.current, flashActiveRef.current, bottomDockFracRef.current);
 		registerRenderCallback((next3d, nextSim, dt) => {
-			scene.updateAndRender(next3d, nextSim, cameraModeRef.current, timeOfDayRef.current, roadSurfaceRef.current, speedUnitRef.current, dt, trafficVehiclesRef.current, trafficEnabledRef.current, cameraSettingsRef.current, hoodOpenRef.current, bloomIntensityRef.current, motionBlurIntensityRef.current, flashActiveRef.current);
+			scene.updateAndRender(next3d, nextSim, cameraModeRef.current, timeOfDayRef.current, roadSurfaceRef.current, speedUnitRef.current, dt, trafficVehiclesRef.current, trafficEnabledRef.current, cameraSettingsRef.current, hoodOpenRef.current, bloomIntensityRef.current, motionBlurIntensityRef.current, flashActiveRef.current, bottomDockFracRef.current);
 		});
 		return () => {
 			registerRenderCallback(null);
@@ -82147,6 +84118,122 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 	(0, import_react.useEffect)(() => {
 		return () => onSteerActiveChange(false);
 	}, [onSteerActiveChange]);
+	const [gyroStatus, setGyroStatus] = (0, import_react.useState)("IDLE");
+	const [gyroTiltDeg, setGyroTiltDeg] = (0, import_react.useState)(0);
+	const gyroZeroRef = (0, import_react.useRef)(null);
+	const gyroRawRef = (0, import_react.useRef)(0);
+	const gyroSmoothRef = (0, import_react.useRef)(0);
+	const gyroSensRef = (0, import_react.useRef)(gyroSensitivity);
+	gyroSensRef.current = gyroSensitivity;
+	const recalibrateGyro = (0, import_react.useCallback)(() => {
+		gyroZeroRef.current = gyroRawRef.current;
+		gyroSmoothRef.current = 0;
+		setGyroTiltDeg(0);
+		onSteerChange(0);
+	}, [onSteerChange]);
+	const handleCycleSteerStyle = (0, import_react.useCallback)(() => {
+		const next = steerStyle === "WHEEL" ? "BUTTONS" : steerStyle === "BUTTONS" ? "GYRO" : "WHEEL";
+		if (next === "GYRO") {
+			gyroZeroRef.current = null;
+			gyroSmoothRef.current = 0;
+			const DOE = typeof window !== "undefined" ? window.DeviceOrientationEvent : void 0;
+			if (DOE && typeof DOE.requestPermission === "function") {
+				DOE.requestPermission().then((res) => {
+					if (res === "granted") {
+						setGyroStatus("IDLE");
+						onSteerStyleChange("GYRO");
+					} else {
+						setGyroStatus("DENIED");
+						onSteerStyleChange("GYRO");
+					}
+				}).catch(() => {
+					setGyroStatus("DENIED");
+					onSteerStyleChange("GYRO");
+				});
+				return;
+			}
+			setGyroStatus("IDLE");
+		} else onSteerActiveChange(false);
+		onSteerStyleChange(next);
+	}, [
+		onSteerActiveChange,
+		onSteerStyleChange,
+		steerStyle
+	]);
+	(0, import_react.useEffect)(() => {
+		if (steerStyle !== "GYRO" || cameraMode === "ENGINE_BAY") {
+			if (steerStyle !== "GYRO") setGyroStatus("IDLE");
+			return;
+		}
+		if (typeof window === "undefined" || typeof window.DeviceOrientationEvent === "undefined") {
+			setGyroStatus("UNSUPPORTED");
+			return;
+		}
+		onSteerActiveChange(true);
+		let receivedSample = false;
+		let lastUiTs = 0;
+		const noSensorTimer = window.setTimeout(() => {
+			if (!receivedSample) setGyroStatus((s) => s === "DENIED" ? s : "UNSUPPORTED");
+		}, 1500);
+		const normalizeDeltaDeg = (d) => {
+			let x = d;
+			while (x > 180) x -= 360;
+			while (x < -180) x += 360;
+			return x;
+		};
+		const getScreenAngle = () => {
+			const so = window.screen?.orientation?.angle;
+			if (typeof so === "number") return so;
+			const wo = window.orientation;
+			return typeof wo === "number" ? wo : 0;
+		};
+		const onOrientation = (e) => {
+			const beta = e.beta;
+			const gamma = e.gamma;
+			if (typeof beta !== "number" || typeof gamma !== "number") return;
+			const angle = (getScreenAngle() % 360 + 360) % 360;
+			let rawTilt = gamma;
+			if (angle === 90) rawTilt = beta;
+			else if (angle === 270) rawTilt = -beta;
+			else if (angle === 180) rawTilt = -gamma;
+			if (!receivedSample) {
+				receivedSample = true;
+				window.clearTimeout(noSensorTimer);
+				setGyroStatus("ACTIVE");
+			}
+			gyroRawRef.current = rawTilt;
+			if (gyroZeroRef.current === null) gyroZeroRef.current = rawTilt;
+			const deltaDeg = normalizeDeltaDeg(rawTilt - gyroZeroRef.current);
+			const deadzone = 2.4;
+			const maxLockDeg = Math.max(14, 30 / Math.max(.5, Math.min(2, gyroSensRef.current)));
+			let target = 0;
+			if (Math.abs(deltaDeg) > deadzone) {
+				const sign = deltaDeg > 0 ? 1 : -1;
+				const norm = Math.min(1, (Math.abs(deltaDeg) - deadzone) / (maxLockDeg - deadzone));
+				target = sign * Math.pow(norm, 1.18);
+			}
+			gyroSmoothRef.current += (target - gyroSmoothRef.current) * .24;
+			const smoothed = Math.abs(gyroSmoothRef.current) < .004 ? 0 : gyroSmoothRef.current;
+			latestSteerInputRef.current = smoothed;
+			onSteerChange(smoothed);
+			const now = performance.now();
+			if (now - lastUiTs > 60) {
+				lastUiTs = now;
+				setGyroTiltDeg(deltaDeg);
+			}
+		};
+		window.addEventListener("deviceorientation", onOrientation, true);
+		return () => {
+			window.clearTimeout(noSensorTimer);
+			window.removeEventListener("deviceorientation", onOrientation, true);
+			onSteerActiveChange(false);
+		};
+	}, [
+		cameraMode,
+		onSteerActiveChange,
+		onSteerChange,
+		steerStyle
+	]);
 	const updateRotationalWheelFromPointer = (0, import_react.useCallback)((clientX, clientY) => {
 		const el = wheelSteerRef.current;
 		if (!el) return;
@@ -82438,6 +84525,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 						type: "button",
 						...scrollSafePointerButton(() => {
 							setMapMenuOpen(false);
+							setTrafficMenuOpen(false);
 							setCamTuneOpen((o) => !o);
 						}),
 						title: "Adjust Camera FOV, Seat Distance, Height & Tilt",
@@ -82469,6 +84557,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 							type: "button",
 							...scrollSafePointerButton(() => {
 								setCamTuneOpen(false);
+								setTrafficMenuOpen(false);
 								setMapMenuOpen((o) => !o);
 							}),
 							title: "Switch 3D Drive Map",
@@ -82477,9 +84566,13 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
-							...scrollSafePointerButton(onToggleTraffic),
-							title: "Toggle AI Circuit Traffic",
-							className: `touch-pan-x min-h-[28px] px-1.5 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${trafficEnabled ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200" : "bg-white/[0.05] border-white/10 text-slate-400"}`,
+							...scrollSafePointerButton(() => {
+								setCamTuneOpen(false);
+								setMapMenuOpen(false);
+								setTrafficMenuOpen((o) => !o);
+							}),
+							title: "Traffic Intensity, Maniacs & Toggle",
+							className: `touch-pan-x min-h-[28px] px-1.5 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${trafficMenuOpen ? "bg-emerald-500/30 border-emerald-300/70 text-emerald-100" : trafficEnabled ? trafficManiacs >= 60 ? "bg-amber-500/20 border-amber-400/50 text-amber-200" : "bg-emerald-500/20 border-emerald-400/50 text-emerald-200" : "bg-white/[0.05] border-white/10 text-slate-400"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CarFront, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 								className: "hidden lg:inline",
 								children: "Traffic"
@@ -82740,6 +84833,134 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 						})
 					})]
 				}),
+				trafficMenuOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: `pointer-events-auto absolute top-2 right-2 z-20 w-[268px] rounded-xl bg-[#090d14] border border-white/15 p-3 text-[11px] text-slate-200 font-mono-tabular shadow-xl ${isPhoneLandscape ? "max-h-[76vh] overflow-y-auto touch-pan-y" : ""}`,
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-between mb-2.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "font-bold text-emerald-300 tracking-wide",
+							children: "TRAFFIC CONTROLS"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							...instantPointerButton(() => setTrafficMenuOpen(false)),
+							"aria-label": "Close traffic menu",
+							className: "touch-none p-1 rounded bg-white/[0.08] text-slate-300 cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex flex-col gap-3",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-[10px] text-slate-400 uppercase tracking-wider",
+									children: "Traffic"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex gap-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										...instantPointerButton(() => {
+											if (!trafficEnabled) onToggleTraffic();
+										}),
+										className: `touch-none px-2.5 py-1 rounded text-[10px] font-bold border cursor-pointer ${trafficEnabled ? "bg-emerald-500/25 border-emerald-400/60 text-emerald-100" : "bg-white/[0.04] border-white/10 text-slate-400"}`,
+										children: "ON"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										...instantPointerButton(() => {
+											if (trafficEnabled) onToggleTraffic();
+										}),
+										className: `touch-none px-2.5 py-1 rounded text-[10px] font-bold border cursor-pointer ${!trafficEnabled ? "bg-rose-500/25 border-rose-400/60 text-rose-100" : "bg-white/[0.04] border-white/10 text-slate-400"}`,
+										children: "OFF"
+									})]
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-col gap-1.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] text-slate-400 uppercase tracking-wider",
+										children: "Intensity"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] font-bold text-sky-300",
+										children: trafficIntensity
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "grid grid-cols-4 gap-1",
+									children: [
+										"LOW",
+										"NORMAL",
+										"HEAVY",
+										"RUSH"
+									].map((lvl) => {
+										const active = trafficIntensity === lvl;
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											...instantPointerButton(() => onTrafficIntensityChange(lvl)),
+											className: `touch-none py-1.5 rounded text-[9.5px] font-bold border cursor-pointer transition-colors ${active ? "bg-sky-500/25 border-sky-400/70 text-white" : "bg-white/[0.04] hover:bg-white/[0.09] border-white/10 text-slate-300"}`,
+											children: lvl === "NORMAL" ? "NORM" : lvl
+										}, lvl);
+									})
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-col gap-1.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] text-slate-400 uppercase tracking-wider",
+										children: "Maniacs"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: `text-[10px] font-bold ${trafficManiacs === 0 ? "text-emerald-300" : trafficManiacs <= 25 ? "text-sky-300" : trafficManiacs <= 50 ? "text-amber-300" : trafficManiacs <= 80 ? "text-orange-300" : "text-rose-400"}`,
+										children: [trafficManiacs, "%"]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "grid grid-cols-5 gap-1",
+									children: [
+										0,
+										25,
+										50,
+										80,
+										100
+									].map((pct) => {
+										const active = trafficManiacs === pct;
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											...instantPointerButton(() => onTrafficManiacsChange(pct)),
+											className: `touch-none py-1.5 rounded text-[9.5px] font-bold border cursor-pointer transition-colors ${active ? pct >= 80 ? "bg-rose-500/30 border-rose-400/70 text-rose-100" : pct >= 50 ? "bg-amber-500/25 border-amber-400/70 text-amber-100" : "bg-emerald-500/25 border-emerald-400/70 text-emerald-100" : "bg-white/[0.04] hover:bg-white/[0.09] border-white/10 text-slate-300"}`,
+											children: [pct, "%"]
+										}, pct);
+									})
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1.5 text-[9.5px] leading-snug text-slate-300",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "text-[9px] uppercase tracking-wider text-slate-400 mb-0.5",
+									children: "Highway Lanes (LHT)"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-amber-300 font-bold",
+										children: "L:"
+									}),
+									" Trucks ·",
+									" ",
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-sky-300 font-bold",
+										children: "M:"
+									}),
+									" Coaches & Small ·",
+									" ",
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-emerald-300 font-bold",
+										children: "R:"
+									}),
+									" Fast Sedans"
+								] })]
+							})
+						]
+					})]
+				}),
 				mapId === "DRAG_STRIP" && cameraMode !== "ENGINE_BAY" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: `pointer-events-auto absolute top-2 z-10 flex flex-col gap-1 rounded-xl bg-[#090d14] border border-amber-400/40 px-2.5 py-1.5 text-[10px] font-mono-tabular text-slate-200 shadow-lg ${isPhoneLandscape ? "left-[132px]" : "left-[160px]"}`,
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -82872,11 +85093,11 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 									})]
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 									type: "range",
-									min: -.08,
-									max: .12,
+									min: -.1,
+									max: .28,
 									step: .005,
 									value: cameraSettings.seatYOffset,
-									...pointerRangeProps(-.08, .12, .005, (val) => updateCamSetting({ seatYOffset: val })),
+									...pointerRangeProps(-.1, .28, .005, (val) => updateCamSetting({ seatYOffset: val })),
 									onChange: (e) => updateCamSetting({ seatYOffset: Number(e.target.value) }),
 									className: "touch-none w-full accent-sky-400 cursor-pointer"
 								})]
@@ -82895,13 +85116,46 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 									})]
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 									type: "range",
-									min: -12,
-									max: 10,
+									min: -18,
+									max: 12,
 									step: .5,
 									value: cameraSettings.lookPitchDeg,
-									...pointerRangeProps(-12, 10, .5, (val) => updateCamSetting({ lookPitchDeg: val })),
+									...pointerRangeProps(-18, 12, .5, (val) => updateCamSetting({ lookPitchDeg: val })),
 									onChange: (e) => updateCamSetting({ lookPitchDeg: Number(e.target.value) }),
 									className: "touch-none w-full accent-sky-400 cursor-pointer"
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "pt-2 mt-1 border-t border-white/10 flex flex-col gap-1.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between text-[10px]",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "font-bold uppercase tracking-wider text-emerald-300",
+										children: "Gyro Tilt Steering"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										...scrollSafePointerButton(() => steerStyle === "GYRO" ? onSteerStyleChange("WHEEL") : handleCycleSteerStyle()),
+										className: `touch-pan-y px-2 py-0.5 rounded border text-[9.5px] font-semibold cursor-pointer ${steerStyle === "GYRO" ? "bg-emerald-500/25 border-emerald-400/60 text-emerald-200" : "bg-white/[0.08] border-white/15 text-slate-300"}`,
+										children: steerStyle === "GYRO" ? "On" : "Cycle"
+									})]
+								}), onGyroSensitivityChange && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+									className: "flex flex-col gap-0.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex justify-between text-[10px] text-slate-300",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Tilt Sensitivity" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-emerald-300",
+											children: [gyroSensitivity.toFixed(1), "x"]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "range",
+										min: .6,
+										max: 2,
+										step: .1,
+										value: gyroSensitivity,
+										...pointerRangeProps(.6, 2, .1, (val) => onGyroSensitivityChange(val)),
+										onChange: (e) => onGyroSensitivityChange(Number(e.target.value)),
+										className: "touch-none w-full accent-emerald-400 cursor-pointer"
+									})]
 								})]
 							}),
 							cameraMode === "CHASE" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
@@ -83201,12 +85455,12 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 									className: `touch-none min-h-[30px] px-2 rounded-md border text-[9.5px] font-bold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${simState.headlightMode !== "OFF" ? "bg-sky-500/25 border-sky-400/55 text-sky-200" : "bg-[#090d14] border-white/14 text-slate-300"}`,
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lightbulb, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: simState.headlightMode })]
 								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
-									...instantPointerButton(() => onSteerStyleChange(steerStyle === "WHEEL" ? "BUTTONS" : "WHEEL")),
-									title: "Switch Steering Wheel / Arrow Pads",
-									className: "touch-none min-h-[30px] px-2 rounded-md bg-[#090d14] border border-white/14 text-[9.5px] font-semibold text-slate-200 cursor-pointer whitespace-nowrap",
-									children: steerStyle === "WHEEL" ? "Pads" : "Wheel"
+									...instantPointerButton(handleCycleSteerStyle),
+									title: "Switch Steering: Wheel · Arrow Pads · Phone Gyro Tilt",
+									className: `touch-none min-h-[30px] px-2 rounded-md border text-[9.5px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${steerStyle === "GYRO" ? "bg-emerald-500/25 border-emerald-400/60 text-emerald-200" : "bg-[#090d14] border-white/14 text-slate-200"}`,
+									children: [steerStyle === "GYRO" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: steerStyle === "WHEEL" ? "Pads" : steerStyle === "BUTTONS" ? "Gyro" : "Wheel" })]
 								}),
 								onFlashStart && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 									type: "button",
@@ -83388,6 +85642,41 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 							title: "900° steering angle · Returns automatically when rolling (tap to straighten)",
 							className: "touch-none text-[9px] font-mono-tabular text-slate-400 hover:text-slate-200 leading-none mt-0.5 cursor-pointer",
 							children: roundedWheelDeg === 0 ? "900° · 0°" : roundedWheelDeg < 0 ? `L ${Math.abs(roundedWheelDeg)}°` : `R ${roundedWheelDeg}°`
+						})]
+					}) : steerStyle === "GYRO" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex flex-col items-center gap-1 shrink-0 min-w-[106px] sm:min-w-[122px]",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							...instantPointerButton(recalibrateGyro),
+							title: "Hold phone comfortably and tap to set straight-ahead center",
+							className: "touch-none w-full rounded-xl bg-[#090d14] border border-emerald-400/45 px-2.5 py-2 flex flex-col items-center gap-1.5 cursor-pointer hover:bg-[#0d1620]",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wider text-emerald-300",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: gyroStatus === "DENIED" ? "No Access" : gyroStatus === "UNSUPPORTED" ? "No Gyro" : "Tilt · Zero" })]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "relative w-full h-2.5 rounded-full bg-slate-800 border border-white/10 overflow-hidden",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[1.5px] bg-white/40" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "absolute top-0.5 bottom-0.5 w-3 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)] transition-transform duration-75",
+										style: {
+											left: "50%",
+											transform: `translateX(${Math.max(-1, Math.min(1, steerInput)) * 34 - 6}px)`
+										}
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-[9px] font-mono-tabular text-slate-300 leading-none",
+									children: gyroStatus === "ACTIVE" ? `${Math.round(gyroTiltDeg)}° · ${roundedWheelDeg === 0 ? "0°" : roundedWheelDeg < 0 ? `L ${Math.abs(roundedWheelDeg)}°` : `R ${roundedWheelDeg}°`}` : gyroStatus === "DENIED" ? "Allow motion" : gyroStatus === "UNSUPPORTED" ? "Use phone" : "Calibrating..."
+								})
+							]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "text-[8.5px] font-mono-tabular text-slate-400 leading-none",
+							children: [
+								"Tap to zero · ",
+								gyroSensitivity.toFixed(1),
+								"x"
+							]
 						})]
 					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "flex flex-col items-center gap-1 shrink-0",
@@ -83926,7 +86215,8 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: `relative touch-none overscroll-none bg-gradient-to-b from-[#1a202c] via-[#10141d] to-[#080b10] border-t-2 border-white/15 shadow-[0_-8px_28px_rgba(0,0,0,0.85)] ${isPhoneLandscape ? "rounded-t-[14px] pt-1 pl-[max(26px,calc(env(safe-area-inset-left)+14px))] pr-[max(26px,calc(env(safe-area-inset-right)+14px))] pb-[max(12px,calc(env(safe-area-inset-bottom)+6px))]" : "rounded-t-[20px] sm:rounded-t-[30px] pt-1.5 sm:pt-2 pl-[max(22px,calc(env(safe-area-inset-left)+10px))] pr-[max(22px,calc(env(safe-area-inset-right)+10px))] pb-[max(12px,calc(env(safe-area-inset-bottom)+6px))]"}`,
+								ref: bottomDockRef,
+								className: `relative touch-none overscroll-none bg-gradient-to-b from-[#1a202c] via-[#10141d] to-[#080b10] border-t-2 border-white/15 shadow-[0_-8px_28px_rgba(0,0,0,0.85)] ${isPhoneLandscape ? "rounded-t-[14px] pt-0.5 pl-[max(26px,calc(env(safe-area-inset-left)+14px))] pr-[max(26px,calc(env(safe-area-inset-right)+14px))] pb-[max(5px,calc(env(safe-area-inset-bottom)+2px))]" : "rounded-t-[20px] sm:rounded-t-[30px] pt-1.5 sm:pt-2 pl-[max(22px,calc(env(safe-area-inset-left)+10px))] pr-[max(22px,calc(env(safe-area-inset-right)+10px))] pb-[max(10px,calc(env(safe-area-inset-bottom)+4px))]"}`,
 								children: [
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: `flex justify-center ${isPhoneLandscape ? "-mt-3.5 mb-1" : "-mt-4 mb-1"}`,
@@ -87139,7 +89429,10 @@ var FACTORY_DRIVE3D_PREFS = {
 	cameraMode: "CABIN",
 	timeOfDay: "DAY",
 	trafficEnabled: true,
+	trafficIntensity: "NORMAL",
+	trafficManiacs: 25,
 	steerStyle: "WHEEL",
+	gyroSensitivity: 1,
 	mapId: "CIRCUIT",
 	cameraSettings: { ...FACTORY_CAMERA_SETTINGS }
 };
@@ -87164,8 +89457,8 @@ function sanitizeCameraSettings(raw) {
 	return {
 		fovOffset: clampNum(obj.fovOffset, -16, 22, FACTORY_CAMERA_SETTINGS.fovOffset),
 		seatZOffset: clampNum(obj.seatZOffset, -.18, .28, FACTORY_CAMERA_SETTINGS.seatZOffset),
-		seatYOffset: clampNum(obj.seatYOffset, -.08, .12, FACTORY_CAMERA_SETTINGS.seatYOffset),
-		lookPitchDeg: clampNum(obj.lookPitchDeg, -12, 10, FACTORY_CAMERA_SETTINGS.lookPitchDeg),
+		seatYOffset: clampNum(obj.seatYOffset, -.1, .28, FACTORY_CAMERA_SETTINGS.seatYOffset),
+		lookPitchDeg: clampNum(obj.lookPitchDeg, -18, 12, FACTORY_CAMERA_SETTINGS.lookPitchDeg),
 		chaseDistScale: clampNum(obj.chaseDistScale, .75, 1.45, FACTORY_CAMERA_SETTINGS.chaseDistScale)
 	};
 }
@@ -87276,15 +89569,21 @@ function sanitizeDrive3DPrefs(raw) {
 	const tod = obj.timeOfDay;
 	const timeOfDay = tod === "DAY" || tod === "DUSK" || tod === "NIGHT" ? tod : FACTORY_DRIVE3D_PREFS.timeOfDay;
 	const ss = obj.steerStyle;
-	const steerStyle = ss === "WHEEL" || ss === "BUTTONS" ? ss : FACTORY_DRIVE3D_PREFS.steerStyle;
+	const steerStyle = ss === "WHEEL" || ss === "BUTTONS" || ss === "GYRO" ? ss : FACTORY_DRIVE3D_PREFS.steerStyle;
+	const gyroSensitivity = clampNum(obj.gyroSensitivity, .5, 2, 1);
 	const mp = obj.mapId;
 	const mapId = mp === "CIRCUIT" || mp === "MOUNTAIN" || mp === "HIGHWAY" || mp === "DRAG_STRIP" ? mp : FACTORY_DRIVE3D_PREFS.mapId;
+	const ti = obj.trafficIntensity;
+	const trafficIntensity = ti === "LOW" || ti === "NORMAL" || ti === "HEAVY" || ti === "RUSH" ? ti : FACTORY_DRIVE3D_PREFS.trafficIntensity;
 	return {
 		appMode,
 		cameraMode,
 		timeOfDay,
 		trafficEnabled: boolVal(obj.trafficEnabled, FACTORY_DRIVE3D_PREFS.trafficEnabled),
+		trafficIntensity,
+		trafficManiacs: Math.round(clampNum(obj.trafficManiacs, 0, 100, FACTORY_DRIVE3D_PREFS.trafficManiacs)),
 		steerStyle,
+		gyroSensitivity,
 		mapId,
 		cameraSettings: sanitizeCameraSettings(obj.cameraSettings)
 	};
@@ -87831,7 +90130,7 @@ function computeTarget6SpeedAutoGear(selector, currentGear, speedKmh, throttle, 
 	const wheelRpm = speedKmh * 1e3 / (60 * spec.tireCircumferenceM);
 	const ratios = spec.gearRatios || GEAR_RATIOS_DSG_DQ250;
 	const gearRpm = (g) => wheelRpm * (ratios[g] || 0) * spec.finalDrive;
-	const isSport = selector === "S" || brandModeActive && (spec.id === "M156-V8" || spec.id === "VR38-V6TT");
+	const isSport = selector === "S" || brandModeActive && (spec.id === "M156-V8" || spec.id === "VR38-V6TT" || spec.id === "1LR-V10" || spec.id === "F140-V12");
 	const isTow = brandModeActive && spec.id === "POWERSTROKE-V8";
 	const isWinter2ndStart = brandModeActive && spec.id === "2.0-TDI" && selector === "D";
 	const kickPedal = rawPedal >= .72 ? Math.max(throttle, rawPedal) : throttle;
@@ -87853,6 +90152,12 @@ function computeTarget6SpeedAutoGear(selector, currentGear, speedKmh, throttle, 
 		spanUp = isSport || isTow ? 1550 : 1980;
 		downRpmFloor = isTow ? 1320 : isSport ? 1220 : 920;
 		kickdownCap = isSport || isTow ? 3250 : 2950;
+	} else if (spec.id === "1LR-V10" || spec.id === "F140-V12") {
+		const red = spec.redlineRpm;
+		minUp = isSport ? 3600 : 2100;
+		spanUp = (isSport ? red - 100 : red - 220) - minUp;
+		downRpmFloor = isSport ? 2800 : 1350;
+		kickdownCap = red - 600;
 	} else {
 		const red = spec.redlineRpm;
 		minUp = isSport ? 2650 : 1720;
@@ -88420,7 +90725,10 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 					s.shiftBlendProgress = 0;
 					s.shiftStartRatio = isManualRevMatch && prev.actualGear === 0 ? Math.max(.45, Math.min(4.5, (activeRatios[requestedGear] || 1) * (s.rpm / Math.max(600, predictedTurbineRpm)))) : activeRatios[prev.actualGear] || 0;
 					s.shiftTargetRpm = isManualRevMatch ? Math.max(targetIdleRpm, isDownshiftOverRev ? predictedTurbineRpm : Math.min(specs.fuelCutRpm - 160, predictedTurbineRpm)) : 0;
-					s.shiftDuration = (requestedGear === 0 ? .1 : isPaddlesMode ? .18 : isManualRevMatch ? .25 : .2) * (1 + (1 - synchroHealth) * .55);
+					const isFerrariPaddle = specs.id === "F140-V12";
+					const isLfaPaddle = specs.id === "1LR-V10";
+					const exoticFast = s.brandModeActive || s.gearSelector === "S";
+					s.shiftDuration = (requestedGear === 0 ? .08 : isPaddlesMode && isFerrariPaddle ? exoticFast ? .045 : .065 : isPaddlesMode && isLfaPaddle ? exoticFast ? .08 : .11 : isPaddlesMode ? .18 : isManualRevMatch ? .25 : .2) * (1 + (1 - synchroHealth) * .55);
 					s.shiftShock = reverseAtSpeed || isDownshiftOverRev ? -1 : poorSynchroGrind ? -.64 : isManualRevMatch ? isRevMatchUpshift ? .06 : isRevMatchDownshift ? -.04 : .03 : isUpshift ? .24 : -.18;
 					if (poorSynchroGrind) {
 						s.gearGrindTriggered = true;
@@ -88466,11 +90774,14 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			s.shiftStartRatio = isEngagementFromNeutral ? (activeRatios[targetGear] || 1) * .58 : currentBlendedRatio;
 			const fastRMode = specs.id === "VR38-V6TT" && s.brandModeActive;
 			const fastAmg = specs.id === "M156-V8" && s.brandModeActive;
+			const isFerrariShift = specs.id === "F140-V12";
+			const isLfaShift = specs.id === "1LR-V10";
+			const exoticSportShift = s.brandModeActive || s.gearSelector === "S";
 			const autoWearDelayMult = 1 + (1 - transFluidQuality) * .85 + (prev.transOverheated ? .35 : 0);
 			const autoSlamMult = 1 + (1 - tfCond) * .95 + (1 - clutchHealth) * .45;
-			s.shiftDuration = (isEngagementFromNeutral ? .26 : fastRMode ? .09 : isDsg ? .14 : fastAmg ? .22 : .36) * autoWearDelayMult;
-			s.shiftCooldown = selectorChanged ? .18 : fastRMode ? .36 : isDsg ? .52 : fastAmg ? .48 : .72;
-			s.shiftShock = Math.max(-1, Math.min(1, (quietIdleDownshift ? 0 : reverseAtSpeed ? -1 : isEngagementFromNeutral ? .28 : isUpshift ? isDsg ? .22 : .18 : -.18) * (reverseAtSpeed ? 1 : autoSlamMult)));
+			s.shiftDuration = (isEngagementFromNeutral ? isFerrariShift || isLfaShift ? .18 : .26 : isFerrariShift ? exoticSportShift ? .045 : .065 : isLfaShift ? exoticSportShift ? .08 : .11 : fastRMode ? .09 : isDsg ? .14 : fastAmg ? .22 : .36) * autoWearDelayMult;
+			s.shiftCooldown = selectorChanged ? isFerrariShift || isLfaShift ? .12 : .18 : isFerrariShift ? exoticSportShift ? .16 : .22 : isLfaShift ? exoticSportShift ? .2 : .26 : fastRMode ? .36 : isDsg ? .52 : fastAmg ? .48 : .72;
+			s.shiftShock = Math.max(-1, Math.min(1, (quietIdleDownshift ? 0 : reverseAtSpeed ? -1 : isEngagementFromNeutral ? .28 : isUpshift ? isFerrariShift ? .32 : isLfaShift ? .28 : isDsg ? .22 : .18 : -.18) * (reverseAtSpeed ? 1 : autoSlamMult)));
 			if (reverseAtSpeed) s.lastEventMessage = "Reverse lockout · slow down!";
 		} else if (s.gearSelector === "P" || s.gearSelector === "N") {
 			s.actualGear = 0;
@@ -88902,11 +91213,12 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			}
 		} else {
 			const isReverse = s.actualGear === -1;
-			const launchStall = isDsg ? 1680 : specs.stallRpm;
-			const launchFadeSpeed = isDsg ? 14 : isCvt ? 24 : 55;
+			const isExoticDct = specs.id === "1LR-V10" || specs.id === "F140-V12";
+			const launchStall = isExoticDct ? 4400 : isDsg ? 1680 : specs.stallRpm;
+			const launchFadeSpeed = isExoticDct ? 42 : isDsg ? 14 : isCvt ? 24 : 55;
 			const launchBlend = Math.max(0, Math.min(1, 1 - s.speedKmh / launchFadeSpeed));
 			const rawSlipRatio = s.rpm > 100 ? Math.max(0, Math.min(1, 1 - turbineRpm / Math.max(1, s.rpm))) : 1;
-			const slipRatio = isManual ? 0 : isDsg ? rawSlipRatio * (shiftActive ? .55 : launchBlend * .45) : rawSlipRatio * (1 - s.torqueConverterLockupBlend * .9);
+			const slipRatio = isManual ? 0 : isDsg ? rawSlipRatio * (shiftActive ? isExoticDct ? .18 : .55 : launchBlend * (isExoticDct ? .22 : .45)) : rawSlipRatio * (1 - s.torqueConverterLockupBlend * .9);
 			s.torqueConverterSlip = isManual ? s.speedKmh < 12 && isThrottlePressed ? .35 : 0 : Math.max(isDsg ? 0 : .02, slipRatio);
 			const statorSlip = Math.max(0, (slipRatio - .15) / .85);
 			const effectiveTcMult = (isManual ? 1 : isDsg ? 1 + .08 * launchBlend : 1 + .84 * Math.pow(statorSlip, 1.15)) * (isManual ? 1 : isDsg ? 1 - Math.min(.03, slipRatio * .06) : 1 - (1 - s.torqueConverterLockupBlend) * (.025 + Math.min(.045, slipRatio * .07)));
@@ -89025,7 +91337,13 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 					targetEngineRpm = Math.max(targetIdleRpm * (1 - manualLugLevel * .22), turbineRpm + oscRpm * clutchCoupling + lugChugRpm);
 				}
 			} else if (isDsg) {
-				const dsgSlipRpm = specs.id === "VR38-V6TT" && s.brandModeActive && s.speedKmh < 3 && s.brake > .15 && isThrottlePressed ? Math.max(0, 4050 - turbineRpm) * effectiveThrottle : isThrottlePressed && s.speedKmh < 14 ? launchBlend * effectiveThrottle * Math.max(0, stallTarget - turbineRpm) : 0;
+				const isLfaLaunch = specs.id === "1LR-V10";
+				const isFerrariLaunch = specs.id === "F140-V12";
+				const isExoticLaunch = isLfaLaunch || isFerrariLaunch;
+				const gtrLaunchControl = specs.id === "VR38-V6TT" && s.brandModeActive && s.speedKmh < 3 && s.brake > .15 && isThrottlePressed;
+				const exoticLaunchHold = isExoticLaunch && s.speedKmh < 3 && s.brake > .15 && isThrottlePressed;
+				const exoticLaunchTarget = isLfaLaunch ? s.brandModeActive || s.gearSelector === "S" ? 5600 : 4600 : s.brandModeActive || s.gearSelector === "S" ? 5200 : 4400;
+				const dsgSlipRpm = gtrLaunchControl ? Math.max(0, 4050 - turbineRpm) * effectiveThrottle : exoticLaunchHold ? Math.max(0, exoticLaunchTarget - turbineRpm) * effectiveThrottle : isExoticLaunch && isThrottlePressed && s.speedKmh < launchFadeSpeed && s.actualGear === 1 ? launchBlend * Math.pow(effectiveThrottle, .72) * Math.max(0, exoticLaunchTarget - turbineRpm) : isThrottlePressed && s.speedKmh < 14 ? launchBlend * effectiveThrottle * Math.max(0, stallTarget - turbineRpm) : 0;
 				targetEngineRpm = Math.max(targetIdleRpm, turbineRpm + dsgSlipRpm);
 			} else if (isThrottlePressed) {
 				const launchFadeSpeed = isCvt ? 24 : 55;
@@ -89063,13 +91381,13 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			const effectiveTargetRpm = isStartFlaringGear ? Math.max(targetEngineRpm, s.startupFlarePeakRpm + idleHuntRpm * .65) : Math.max(manualStallDragging ? 110 : s.idleInstability > .36 ? 240 : 430, targetEngineRpm + inGearAcDipRpm);
 			const gearStartClimbRate = (1.08 + catchQualGear * 1.15) * (.7 + .3 * thermalWarmth) + s.throttle * 1.9;
 			const gearStartMaxSlew = (520 + catchQualGear * 780) * (.7 + .3 * thermalWarmth) + s.throttle * 2200;
-			const baseCoupleRate = isStartFlaringGear ? gearStartClimbRate : manualStallDragging ? 3.8 : isManual ? !isClutchManual && shiftActive && s.actualGear > 0 && s.speedKmh > 6 ? specs.isRotary || specs.isVtec || specs.isItb ? 14 : 11.5 : isClutchManual && clutchCoupling < .25 ? 3.8 : shiftActive ? 4.6 : isClutchManual && (clutchCoupling < .94 || s.speedKmh < 24) ? 1.9 + clutchCoupling * 2.7 : !isClutchManual && s.speedKmh < 22 ? 4.2 : 10.2 : isBraking && !isThrottlePressed && !isOverRevMomentum ? 2.6 : shiftActive ? 3.8 : isCvt && isThrottlePressed ? 3.4 : turbineRpm > s.rpm + 400 ? 4.6 : effectiveTargetRpm > s.rpm + 120 && isThrottlePressed ? !isCvt && !isDsg && s.rpm < launchStall + 450 ? 7.2 : 4 : s.torqueConverterLockupBlend > .7 ? 5.2 : 2.5;
+			const baseCoupleRate = isStartFlaringGear ? gearStartClimbRate : manualStallDragging ? 3.8 : isManual ? !isClutchManual && shiftActive && s.actualGear > 0 && s.speedKmh > 6 ? specs.isRotary || specs.isVtec || specs.isItb ? 14 : 11.5 : isClutchManual && clutchCoupling < .25 ? 3.8 : shiftActive ? 4.6 : isClutchManual && (clutchCoupling < .94 || s.speedKmh < 24) ? 1.9 + clutchCoupling * 2.7 : !isClutchManual && s.speedKmh < 22 ? 4.2 : 10.2 : isBraking && !isThrottlePressed && !isOverRevMomentum ? 2.6 : shiftActive ? specs.id === "F140-V12" ? 24 : specs.id === "1LR-V10" ? 18 : 3.8 : isCvt && isThrottlePressed ? 3.4 : turbineRpm > s.rpm + 400 ? 4.6 : effectiveTargetRpm > s.rpm + 120 && isThrottlePressed ? specs.id === "1LR-V10" || specs.id === "F140-V12" ? 11.5 : !isCvt && !isDsg && s.rpm < launchStall + 450 ? 7.2 : 4 : s.torqueConverterLockupBlend > .7 ? 5.2 : 2.5;
 			const flywheelBreakawaySoften = (prev.launchShockNm ?? 0) > 20 || isManualClutchActive && prevClutchCoupling < .48 && clutchCoupling >= .42 && prev.rpm > 2050;
 			const rawCoupleRate = !manualStallDragging && s.acClutchImpulseRpm < -10 ? Math.max(baseCoupleRate, 5.2) : baseCoupleRate;
 			const coupleRate = flywheelBreakawaySoften ? Math.min(rawCoupleRate, 3.6) : rawCoupleRate;
 			if (acCompressorEvent === "ENGAGE" && !manualStallDragging && !isStartFlaringGear && s.rpm > 520) s.rpm = Math.max(470, s.rpm - 50);
 			const gearRpmStep = (effectiveTargetRpm - s.rpm) * Math.min(1, coupleRate * clampedDt);
-			const maxGearSlew = isStartFlaringGear ? gearStartMaxSlew * clampedDt : (specs.redlineRpm > 7500 ? 6800 : 5400) * (specs.tuning.revSpeedMult || 1) * clampedDt;
+			const maxGearSlew = isStartFlaringGear ? gearStartMaxSlew * clampedDt : (specs.id === "1LR-V10" || specs.id === "F140-V12" ? 12500 : specs.redlineRpm > 7500 ? 6800 : 5400) * (specs.tuning.revSpeedMult || 1) * clampedDt;
 			s.rpm += gearRpmStep > 0 ? Math.min(gearRpmStep, maxGearSlew) : gearRpmStep;
 			if (manualStallDragging && s.rpm < 280) {
 				s.isRunning = false;
@@ -89091,7 +91409,8 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			const isFwdOnly = specs.driveLayout === "FWD" && !isAwdTraction;
 			const isOnDemandAtcStandby = specs.diffLockLabel === "4WD LOCK" && !s.diffLocked;
 			const awdParasiticLoss = isAwdTraction ? isOnDemandAtcStandby ? .018 : .032 : 0;
-			const drivetrainEff = isManual ? .895 - awdParasiticLoss : isDsg ? .88 - awdParasiticLoss : isCvt ? .795 + s.torqueConverterLockupBlend * .025 - awdParasiticLoss : .855 + s.torqueConverterLockupBlend * .02 - awdParasiticLoss;
+			const isExoticTransaxle = specs.id === "1LR-V10" || specs.id === "F140-V12";
+			const drivetrainEff = isManual ? .895 - awdParasiticLoss : isExoticTransaxle ? .935 - awdParasiticLoss : isDsg ? .88 - awdParasiticLoss : isCvt ? .795 + s.torqueConverterLockupBlend * .025 - awdParasiticLoss : .855 + s.torqueConverterLockupBlend * .02 - awdParasiticLoss;
 			const oscWheelForceN = isManual && s.actualGear !== 0 && !shiftActive && s.speedKmh > .8 ? Math.max(-2400, Math.min(2400, oscRpm / 220 * (Math.abs(s.actualGear) === 1 ? 1 : .5) * clutchCoupling * 740)) : 0;
 			const targetGearRatio = Math.max(.5, activeRatios[Math.max(1, s.actualGear)] || 1);
 			const gearEngagedFrac = s.actualGear > 0 ? Math.min(1, ratio / targetGearRatio) : 0;
@@ -89122,7 +91441,7 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			const vehicleMassKg = specs.vehicleMassKg + 75;
 			const totalDriveRatio = Math.abs(effectiveLaunchRatio) * specs.finalDrive * transferRangeMult;
 			const cvtFlywheelCouple = isCvt && s.cvtRatio < 2.356 ? .25 : 1;
-			const effectiveMassKg = vehicleMassKg * (1.03 + Math.min(.22, 75e-5 * totalDriveRatio * totalDriveRatio * cvtFlywheelCouple));
+			const effectiveMassKg = vehicleMassKg * (isExoticTransaxle ? 1.022 + Math.min(.11, 42e-5 * totalDriveRatio * totalDriveRatio) : 1.03 + Math.min(.22, 75e-5 * totalDriveRatio * totalDriveRatio * cvtFlywheelCouple));
 			const brakeEffMassKg = vehicleMassKg * 1.035;
 			const rawDriveForceN = driveTorqueAtWheels / wheelRadiusM + oscWheelForceN;
 			const speedMs = s.speedKmh / 3.6;
@@ -89133,7 +91452,7 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			const dieselExhBrakeMult = specs.id === "POWERSTROKE-V8" && s.brandModeActive && s.speedKmh > (s.transferCaseMode === "4L" ? 8 : 20) ? 2.65 : 1;
 			const engineBrakeN = !isThrottlePressed && s.speedKmh > creepCapKmh ? clutchCoupling * (85 + Math.max(0, chassisWheelRpm * ratio * specs.finalDrive * transferRangeMult - targetIdleRpm) * (isManual ? .22 : .16)) * (ratio / 1.5) * transferRangeMult * cvtBrakeMult * dieselExhBrakeMult : 0;
 			const prevAccelGuess = Math.max(0, Math.min(1, rawDriveForceN / (vehicleMassKg * 9.81)));
-			const drivenAxleFrac = specs.hasTransferCase ? s.transferCaseMode === "4L" ? 1.04 : s.transferCaseMode === "4H" ? .98 : Math.min(.58, .45 + prevAccelGuess * .12) : specs.driveLayout === "AWD" ? specs.hasDiffLock && s.diffLocked ? 1 : specs.diffLockLabel === "4WD LOCK" ? .84 : .94 : specs.driveLayout === "FWD" ? Math.max(.47, .59 - prevAccelGuess * .12) : Math.min(.61, .47 + prevAccelGuess * .13);
+			const drivenAxleFrac = specs.hasTransferCase ? s.transferCaseMode === "4L" ? 1.04 : s.transferCaseMode === "4H" ? .98 : Math.min(.58, .45 + prevAccelGuess * .12) : specs.driveLayout === "AWD" ? specs.hasDiffLock && s.diffLocked ? 1 : specs.diffLockLabel === "4WD LOCK" ? .84 : .94 : specs.driveLayout === "FWD" ? Math.max(.47, .59 - prevAccelGuess * .12) : isExoticTransaxle ? Math.min(.71, .52 + prevAccelGuess * .17) : Math.min(.61, .47 + prevAccelGuess * .13);
 			const maxTractionForceN = vehicleMassKg * 9.81 * drivenAxleFrac * effectiveMu;
 			const isLineLockBurnout = specs.id === "COYOTE-V8" && s.brandModeActive && s.actualGear > 0 && s.speedKmh < 7 && s.throttle > .22;
 			const isFwdHandbrakeBurnout = isFwdOnly && s.parkingBrake && s.actualGear > 0 && s.throttle > .18;
@@ -92696,6 +95015,8 @@ function App() {
 	const drive3dTimeOfDay = drive3dPrefs.timeOfDay;
 	const drive3dMapId = drive3dPrefs.mapId ?? "CIRCUIT";
 	const trafficEnabled = drive3dPrefs.trafficEnabled;
+	const trafficIntensity = drive3dPrefs.trafficIntensity ?? "NORMAL";
+	const trafficManiacs = drive3dPrefs.trafficManiacs ?? 25;
 	const appShellRef = (0, import_react.useRef)(null);
 	const appModeRef = (0, import_react.useRef)(appMode);
 	const drive3dPrefsRef = (0, import_react.useRef)(drive3dPrefs);
@@ -92704,7 +95025,19 @@ function App() {
 	drive3dMapIdRef.current = drive3dMapId;
 	const trafficEnabledRef = (0, import_react.useRef)(trafficEnabled);
 	trafficEnabledRef.current = trafficEnabled;
-	const trafficVehiclesRef = (0, import_react.useRef)(createInitialTrafficVehicles(bootResult.profile.drive3d.mapId));
+	const trafficIntensityRef = (0, import_react.useRef)(trafficIntensity);
+	trafficIntensityRef.current = trafficIntensity;
+	const trafficManiacsRef = (0, import_react.useRef)(trafficManiacs);
+	trafficManiacsRef.current = trafficManiacs;
+	const trafficInitializedRef = (0, import_react.useRef)(false);
+	const trafficVehiclesRef = (0, import_react.useRef)([]);
+	if (!trafficInitializedRef.current) {
+		trafficInitializedRef.current = true;
+		trafficVehiclesRef.current = createInitialTrafficVehicles(bootResult.profile.drive3d.mapId, {
+			intensity: bootResult.profile.drive3d.trafficIntensity,
+			maniacsPct: bootResult.profile.drive3d.trafficManiacs
+		});
+	}
 	const steerInputRef = (0, import_react.useRef)(0);
 	const steerActiveRef = (0, import_react.useRef)(false);
 	const drive3dRenderCbRef = (0, import_react.useRef)(null);
@@ -92807,8 +95140,40 @@ function App() {
 	}, []);
 	const triggerHaptic = (0, import_react.useCallback)((pattern) => {
 		if (!settingsRef.current.hapticsEnabled) return;
+		if (typeof window === "undefined") return;
+		const minPulse = (ms) => ms > 0 ? Math.max(12, Math.round(ms)) : 0;
+		const normalized = Array.isArray(pattern) ? pattern.map((ms, idx) => idx % 2 === 0 ? minPulse(ms) : Math.max(0, Math.round(ms))) : minPulse(pattern);
+		const w = window;
+		if (w.PremioHaptics) try {
+			if (Array.isArray(normalized) && w.PremioHaptics.vibratePattern) {
+				w.PremioHaptics.vibratePattern(JSON.stringify(normalized));
+				return;
+			}
+			if (!Array.isArray(normalized) && w.PremioHaptics.vibrate) {
+				if (normalized > 0) w.PremioHaptics.vibrate(normalized);
+				return;
+			}
+		} catch {}
+		const capHaptics = w.Capacitor?.Plugins?.Haptics;
+		if (capHaptics?.vibrate) try {
+			if (Array.isArray(normalized)) {
+				let offsetMs = 0;
+				normalized.forEach((seg, idx) => {
+					if (idx % 2 === 0 && seg > 0) {
+						const delay = offsetMs;
+						const dur = seg;
+						if (delay === 0) capHaptics.vibrate?.({ duration: dur });
+						else window.setTimeout(() => {
+							if (settingsRef.current.hapticsEnabled) capHaptics.vibrate?.({ duration: dur });
+						}, delay);
+					}
+					offsetMs += seg;
+				});
+			} else if (normalized > 0) capHaptics.vibrate({ duration: normalized });
+			return;
+		} catch {}
 		if (typeof navigator !== "undefined" && "vibrate" in navigator) try {
-			navigator.vibrate(pattern);
+			navigator.vibrate(normalized);
 		} catch {}
 	}, []);
 	(0, import_react.useEffect)(() => {
@@ -92848,7 +95213,9 @@ function App() {
 				if (trafficEnabledRef.current) stepTrafficVehicles(trafficVehiclesRef.current, drive3dStateRef.current.x, drive3dStateRef.current.z, dt, activeMapId, {
 					flashActive: flashHeldRef.current,
 					hornActive: hornHeldRef.current,
-					playerYaw: drive3dStateRef.current.yaw
+					playerYaw: drive3dStateRef.current.yaw,
+					playerTrackIdx: drive3dStateRef.current.nearestTrackIdx,
+					playerSpeedMs: drive3dStateRef.current.worldSpeedKmh / 3.6
 				});
 				const res3d = stepDrive3DPhysics(drive3dStateRef.current, next, settingsRef.current, steerInputRef.current, dt, trafficEnabledRef.current ? trafficVehiclesRef.current : void 0, activeMapId);
 				next.speedKmh = res3d.speedKmhOverride;
@@ -93611,7 +95978,10 @@ function App() {
 			const fresh3d = createInitialDrive3DState(next.engineVariant, drive3dMapIdRef.current);
 			drive3dStateRef.current = fresh3d;
 			setDrive3dState(fresh3d);
-			trafficVehiclesRef.current = createInitialTrafficVehicles(drive3dMapIdRef.current);
+			trafficVehiclesRef.current = createInitialTrafficVehicles(drive3dMapIdRef.current, {
+				intensity: trafficIntensityRef.current,
+				maniacsPct: trafficManiacsRef.current
+			});
 			lastEventPopupRef.current = null;
 			prevPopupFlagsRef.current = {
 				brakeToShiftFlash: false,
@@ -94661,7 +97031,10 @@ function App() {
 		const fresh3d = createInitialDrive3DState(settingsRef.current.engineVariant, activeMapId);
 		drive3dStateRef.current = fresh3d;
 		setDrive3dState(fresh3d);
-		trafficVehiclesRef.current = createInitialTrafficVehicles(activeMapId);
+		trafficVehiclesRef.current = createInitialTrafficVehicles(activeMapId, {
+			intensity: trafficIntensityRef.current,
+			maniacsPct: trafficManiacsRef.current
+		});
 		steerInputRef.current = 0;
 		steerActiveRef.current = false;
 		setSteerInputUi(0);
@@ -94690,7 +97063,10 @@ function App() {
 		const fresh3d = createInitialDrive3DState(settingsRef.current.engineVariant, nextMapId);
 		drive3dStateRef.current = fresh3d;
 		setDrive3dState(fresh3d);
-		trafficVehiclesRef.current = createInitialTrafficVehicles(nextMapId);
+		trafficVehiclesRef.current = createInitialTrafficVehicles(nextMapId, {
+			intensity: trafficIntensityRef.current,
+			maniacsPct: trafficManiacsRef.current
+		});
 		steerInputRef.current = 0;
 		steerActiveRef.current = false;
 		setSteerInputUi(0);
@@ -94814,7 +97190,10 @@ function App() {
 		const fresh3d = createInitialDrive3DState(profile.settings.engineVariant, profile.drive3d.mapId);
 		drive3dStateRef.current = fresh3d;
 		setDrive3dState(fresh3d);
-		trafficVehiclesRef.current = createInitialTrafficVehicles(profile.drive3d.mapId);
+		trafficVehiclesRef.current = createInitialTrafficVehicles(profile.drive3d.mapId, {
+			intensity: profile.drive3d.trafficIntensity,
+			maniacsPct: profile.drive3d.trafficManiacs
+		});
 		audioRef.current?.update(nextSim, profile.settings);
 		pushToast(toastText, "success");
 	}, [applyStateUpdate, pushToast]);
@@ -94991,10 +97370,13 @@ function App() {
 				timeOfDay: drive3dTimeOfDay,
 				mapId: drive3dMapId,
 				steerStyle: drive3dPrefs.steerStyle,
+				gyroSensitivity: drive3dPrefs.gyroSensitivity ?? 1,
 				cameraSettings: drive3dPrefs.cameraSettings,
 				steerInput: steerInputUi,
 				trafficVehicles: trafficVehiclesRef.current,
 				trafficEnabled,
+				trafficIntensity,
+				trafficManiacs,
 				registerRenderCallback: handleRegisterDrive3DRender,
 				onSteerChange: handleSteerChange,
 				onSteerActiveChange: handleSteerActiveChange,
@@ -95011,6 +97393,10 @@ function App() {
 				onSteerStyleChange: (style) => setDrive3dPrefs((prev) => ({
 					...prev,
 					steerStyle: style
+				})),
+				onGyroSensitivityChange: (val) => setDrive3dPrefs((prev) => ({
+					...prev,
+					gyroSensitivity: val
 				})),
 				onUpdateCameraSettings: (patch) => setDrive3dPrefs((prev) => ({
 					...prev,
@@ -95031,6 +97417,31 @@ function App() {
 						...prev,
 						trafficEnabled: !prev.trafficEnabled
 					}));
+				},
+				onTrafficIntensityChange: (nextIntensity) => {
+					ensureAudio();
+					audioRef.current?.playStalkClick();
+					trafficIntensityRef.current = nextIntensity;
+					setDrive3dPrefs((prev) => ({
+						...prev,
+						trafficIntensity: nextIntensity
+					}));
+					trafficVehiclesRef.current = createInitialTrafficVehicles(drive3dMapIdRef.current, {
+						intensity: nextIntensity,
+						maniacsPct: trafficManiacsRef.current,
+						anchorTrackIdx: drive3dStateRef.current.nearestTrackIdx
+					});
+				},
+				onTrafficManiacsChange: (nextPct) => {
+					ensureAudio();
+					audioRef.current?.playStalkClick();
+					const clamped = Math.max(0, Math.min(100, Math.round(nextPct)));
+					trafficManiacsRef.current = clamped;
+					setDrive3dPrefs((prev) => ({
+						...prev,
+						trafficManiacs: clamped
+					}));
+					applyTrafficManiacRatio(trafficVehiclesRef.current, drive3dMapIdRef.current, clamped);
 				},
 				onResetTrack: handleResetDrive3DTrack,
 				onThrottleChange: handleThrottleChange,
@@ -95624,5 +98035,80 @@ function App() {
 		]
 	});
 }
+// src/components/ErrorBoundary.tsx
+var ErrorBoundary = class extends import_react.Component {
+	constructor(..._args) {
+		super(..._args);
+		this.state = {
+			hasError: false,
+			message: ""
+		};
+		this.handleReload = () => {
+			window.location.reload();
+		};
+		this.handleClearAndReset = async () => {
+			try {
+				if ("serviceWorker" in navigator) {
+					const regs = await navigator.serviceWorker.getRegistrations();
+					await Promise.all(regs.map((r) => r.unregister().catch(() => {})));
+				}
+				if ("caches" in window) {
+					const keys = await caches.keys();
+					await Promise.all(keys.map((k) => caches.delete(k).catch(() => {})));
+				}
+			} catch {}
+			try {
+				window.localStorage.removeItem("premio-app-profile-v1");
+			} catch {}
+			window.location.reload();
+		};
+	}
+	static getDerivedStateFromError(error) {
+		return {
+			hasError: true,
+			message: error instanceof Error ? error.message : String(error ?? "Unexpected error")
+		};
+	}
+	componentDidCatch(error, info) {
+		console.error("App crashed:", error, info.componentStack);
+	}
+	render() {
+		if (!this.state.hasError) return this.props.children;
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "min-h-screen w-full bg-[#090b0f] text-slate-100 flex items-center justify-center p-6",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "max-w-md w-full rounded-2xl border border-slate-700/80 bg-[#11151d] p-6 shadow-2xl space-y-4",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
+						className: "text-lg font-bold tracking-tight text-white",
+						children: "Something interrupted startup"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-xs font-mono text-rose-300 bg-rose-950/40 border border-rose-500/30 rounded-lg p-3 break-words",
+						children: this.state.message || "Unknown rendering error"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex flex-wrap gap-2 pt-1",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: this.handleReload,
+							className: "px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-semibold cursor-pointer",
+							children: "Reload"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: this.handleClearAndReset,
+							className: "px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 text-sm font-semibold cursor-pointer",
+							children: "Clear cache & reset"
+						})]
+					})
+				]
+			})
+		});
+	}
+};
 // src/main.tsx
-(0, import_client.createRoot)(document.getElementById("root")).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(App, {}));
+if (typeof window !== "undefined") window.addEventListener("vite:preloadError", (event) => {
+	event.preventDefault();
+	window.location.reload();
+});
+(0, import_client.createRoot)(document.getElementById("root")).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ErrorBoundary, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(App, {}) }));

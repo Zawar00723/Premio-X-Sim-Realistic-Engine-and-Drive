@@ -16,7 +16,11 @@ import { TripComputerSheet } from './components/TripComputerSheet';
 import { WindowPreviewWidget } from './components/WindowPreviewWidget';
 import { usePhoneLandscape } from './hooks/usePhoneLandscape';
 import { createInitialDrive3DState, stepDrive3DPhysics } from './engine/drive3dPhysics';
-import { createInitialTrafficVehicles, stepTrafficVehicles } from './engine/drive3dTraffic';
+import {
+  applyTrafficManiacRatio,
+  createInitialTrafficVehicles,
+  stepTrafficVehicles,
+} from './engine/drive3dTraffic';
 import { isInfiniteMap, resetInfiniteRoad } from './engine/drive3dInfiniteRoad';
 import {
   AppMode,
@@ -27,6 +31,7 @@ import {
   Drive3DState,
   Drive3DSteerStyle,
   Drive3DTimeOfDay,
+  TrafficIntensity,
   TrafficVehicleState,
 } from './types/drive3d';
 import {
@@ -180,6 +185,8 @@ export default function App() {
   const drive3dTimeOfDay = drive3dPrefs.timeOfDay;
   const drive3dMapId = drive3dPrefs.mapId ?? 'CIRCUIT';
   const trafficEnabled = drive3dPrefs.trafficEnabled;
+  const trafficIntensity: TrafficIntensity = drive3dPrefs.trafficIntensity ?? 'NORMAL';
+  const trafficManiacs = drive3dPrefs.trafficManiacs ?? 25;
 
   const appShellRef = useRef<HTMLDivElement | null>(null);
   const appModeRef = useRef<AppMode>(appMode);
@@ -189,9 +196,19 @@ export default function App() {
   drive3dMapIdRef.current = drive3dMapId;
   const trafficEnabledRef = useRef(trafficEnabled);
   trafficEnabledRef.current = trafficEnabled;
-  const trafficVehiclesRef = useRef<TrafficVehicleState[]>(
-    createInitialTrafficVehicles(bootResult.profile.drive3d.mapId)
-  );
+  const trafficIntensityRef = useRef<TrafficIntensity>(trafficIntensity);
+  trafficIntensityRef.current = trafficIntensity;
+  const trafficManiacsRef = useRef<number>(trafficManiacs);
+  trafficManiacsRef.current = trafficManiacs;
+  const trafficInitializedRef = useRef(false);
+  const trafficVehiclesRef = useRef<TrafficVehicleState[]>([]);
+  if (!trafficInitializedRef.current) {
+    trafficInitializedRef.current = true;
+    trafficVehiclesRef.current = createInitialTrafficVehicles(bootResult.profile.drive3d.mapId, {
+      intensity: bootResult.profile.drive3d.trafficIntensity,
+      maniacsPct: bootResult.profile.drive3d.trafficManiacs,
+    });
+  }
   const steerInputRef = useRef(0);
   const steerActiveRef = useRef(false);
   const drive3dRenderCbRef = useRef<Drive3DRenderCallback | null>(null);
@@ -325,9 +342,79 @@ export default function App() {
 
   const triggerHaptic = useCallback((pattern: number | number[]) => {
     if (!settingsRef.current.hapticsEnabled) return;
+    if (typeof window === 'undefined') return;
+
+    const minPulse = (ms: number) => (ms > 0 ? Math.max(12, Math.round(ms)) : 0);
+    const isArray = Array.isArray(pattern);
+    const normalized = isArray
+      ? pattern.map((ms, idx) => (idx % 2 === 0 ? minPulse(ms) : Math.max(0, Math.round(ms))))
+      : minPulse(pattern);
+
+    const w = window as unknown as {
+      PremioHaptics?: {
+        vibrate?: (ms: number) => void;
+        vibratePattern?: (json: string) => void;
+      };
+      Capacitor?: {
+        Plugins?: {
+          Haptics?: {
+            vibrate?: (opts: { duration: number }) => Promise<void> | void;
+          };
+        };
+      };
+    };
+
+    // 1. Native Android VibratorManager / VibrationEffect bridge (bypasses WebView gesture limits)
+    if (w.PremioHaptics) {
+      try {
+        if (Array.isArray(normalized) && w.PremioHaptics.vibratePattern) {
+          w.PremioHaptics.vibratePattern(JSON.stringify(normalized));
+          return;
+        }
+        if (!Array.isArray(normalized) && w.PremioHaptics.vibrate) {
+          if (normalized > 0) w.PremioHaptics.vibrate(normalized);
+          return;
+        }
+      } catch {
+        // Fall through to Capacitor plugin / Web Vibration API
+      }
+    }
+
+    // 2. Capacitor Haptics plugin (installed by GitHub Actions standalone APK workflow)
+    const capHaptics = w.Capacitor?.Plugins?.Haptics;
+    if (capHaptics?.vibrate) {
+      try {
+        if (Array.isArray(normalized)) {
+          let offsetMs = 0;
+          normalized.forEach((seg, idx) => {
+            if (idx % 2 === 0 && seg > 0) {
+              const delay = offsetMs;
+              const dur = seg;
+              if (delay === 0) {
+                void capHaptics.vibrate?.({ duration: dur });
+              } else {
+                window.setTimeout(() => {
+                  if (settingsRef.current.hapticsEnabled) {
+                    void capHaptics.vibrate?.({ duration: dur });
+                  }
+                }, delay);
+              }
+            }
+            offsetMs += seg;
+          });
+        } else if (normalized > 0) {
+          void capHaptics.vibrate({ duration: normalized });
+        }
+        return;
+      } catch {
+        // Fall through to Web Vibration API
+      }
+    }
+
+    // 3. Web Vibration API fallback (mobile browsers / PWAs)
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
-        navigator.vibrate(pattern);
+        navigator.vibrate(normalized);
       } catch {
         // Ignore on unsupported browsers
       }
@@ -424,6 +511,8 @@ export default function App() {
               flashActive: flashHeldRef.current,
               hornActive: hornHeldRef.current,
               playerYaw: drive3dStateRef.current.yaw,
+              playerTrackIdx: drive3dStateRef.current.nearestTrackIdx,
+              playerSpeedMs: drive3dStateRef.current.worldSpeedKmh / 3.6,
             }
           );
         }
@@ -1332,7 +1421,10 @@ export default function App() {
         const fresh3d = createInitialDrive3DState(next.engineVariant, drive3dMapIdRef.current);
         drive3dStateRef.current = fresh3d;
         setDrive3dState(fresh3d);
-        trafficVehiclesRef.current = createInitialTrafficVehicles(drive3dMapIdRef.current);
+        trafficVehiclesRef.current = createInitialTrafficVehicles(drive3dMapIdRef.current, {
+          intensity: trafficIntensityRef.current,
+          maniacsPct: trafficManiacsRef.current,
+        });
         lastEventPopupRef.current = null;
         prevPopupFlagsRef.current = {
           brakeToShiftFlash: false,
@@ -2612,7 +2704,10 @@ export default function App() {
     const fresh3d = createInitialDrive3DState(settingsRef.current.engineVariant, activeMapId);
     drive3dStateRef.current = fresh3d;
     setDrive3dState(fresh3d);
-    trafficVehiclesRef.current = createInitialTrafficVehicles(activeMapId);
+    trafficVehiclesRef.current = createInitialTrafficVehicles(activeMapId, {
+      intensity: trafficIntensityRef.current,
+      maniacsPct: trafficManiacsRef.current,
+    });
     steerInputRef.current = 0;
     steerActiveRef.current = false;
     setSteerInputUi(0);
@@ -2640,7 +2735,10 @@ export default function App() {
       const fresh3d = createInitialDrive3DState(settingsRef.current.engineVariant, nextMapId);
       drive3dStateRef.current = fresh3d;
       setDrive3dState(fresh3d);
-      trafficVehiclesRef.current = createInitialTrafficVehicles(nextMapId);
+      trafficVehiclesRef.current = createInitialTrafficVehicles(nextMapId, {
+        intensity: trafficIntensityRef.current,
+        maniacsPct: trafficManiacsRef.current,
+      });
       steerInputRef.current = 0;
       steerActiveRef.current = false;
       setSteerInputUi(0);
@@ -2790,7 +2888,10 @@ export default function App() {
       );
       drive3dStateRef.current = fresh3d;
       setDrive3dState(fresh3d);
-      trafficVehiclesRef.current = createInitialTrafficVehicles(profile.drive3d.mapId);
+      trafficVehiclesRef.current = createInitialTrafficVehicles(profile.drive3d.mapId, {
+        intensity: profile.drive3d.trafficIntensity,
+        maniacsPct: profile.drive3d.trafficManiacs,
+      });
       audioRef.current?.update(nextSim, profile.settings);
       pushToast(toastText, 'success');
     },
@@ -3094,10 +3195,13 @@ export default function App() {
           timeOfDay={drive3dTimeOfDay}
           mapId={drive3dMapId}
           steerStyle={drive3dPrefs.steerStyle}
+          gyroSensitivity={drive3dPrefs.gyroSensitivity ?? 1.0}
           cameraSettings={drive3dPrefs.cameraSettings}
           steerInput={steerInputUi}
           trafficVehicles={trafficVehiclesRef.current}
           trafficEnabled={trafficEnabled}
+          trafficIntensity={trafficIntensity}
+          trafficManiacs={trafficManiacs}
           registerRenderCallback={handleRegisterDrive3DRender}
           onSteerChange={handleSteerChange}
           onSteerActiveChange={handleSteerActiveChange}
@@ -3111,6 +3215,9 @@ export default function App() {
           onTurnOffAllLights={handleTurnOffAllLights}
           onSteerStyleChange={(style: Drive3DSteerStyle) =>
             setDrive3dPrefs((prev) => ({ ...prev, steerStyle: style }))
+          }
+          onGyroSensitivityChange={(val: number) =>
+            setDrive3dPrefs((prev) => ({ ...prev, gyroSensitivity: val }))
           }
           onUpdateCameraSettings={(patch: Partial<Drive3DCameraSettings>) =>
             setDrive3dPrefs((prev) => ({
@@ -3129,6 +3236,25 @@ export default function App() {
             ensureAudio();
             audioRef.current?.playStalkClick();
             setDrive3dPrefs((prev) => ({ ...prev, trafficEnabled: !prev.trafficEnabled }));
+          }}
+          onTrafficIntensityChange={(nextIntensity: TrafficIntensity) => {
+            ensureAudio();
+            audioRef.current?.playStalkClick();
+            trafficIntensityRef.current = nextIntensity;
+            setDrive3dPrefs((prev) => ({ ...prev, trafficIntensity: nextIntensity }));
+            trafficVehiclesRef.current = createInitialTrafficVehicles(drive3dMapIdRef.current, {
+              intensity: nextIntensity,
+              maniacsPct: trafficManiacsRef.current,
+              anchorTrackIdx: drive3dStateRef.current.nearestTrackIdx,
+            });
+          }}
+          onTrafficManiacsChange={(nextPct: number) => {
+            ensureAudio();
+            audioRef.current?.playStalkClick();
+            const clamped = Math.max(0, Math.min(100, Math.round(nextPct)));
+            trafficManiacsRef.current = clamped;
+            setDrive3dPrefs((prev) => ({ ...prev, trafficManiacs: clamped }));
+            applyTrafficManiacRatio(trafficVehiclesRef.current, drive3dMapIdRef.current, clamped);
           }}
           onResetTrack={handleResetDrive3DTrack}
           onThrottleChange={handleThrottleChange}

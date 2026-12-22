@@ -97,7 +97,10 @@ export const FACTORY_DRIVE3D_PREFS: Drive3DPreferences = {
   cameraMode: 'CABIN',
   timeOfDay: 'DAY',
   trafficEnabled: true,
+  trafficIntensity: 'NORMAL',
+  trafficManiacs: 25,
   steerStyle: 'WHEEL',
+  gyroSensitivity: 1.0,
   mapId: 'CIRCUIT',
   cameraSettings: { ...FACTORY_CAMERA_SETTINGS },
 };
@@ -137,8 +140,8 @@ export function sanitizeCameraSettings(raw: unknown): Drive3DCameraSettings {
   return {
     fovOffset: clampNum(obj.fovOffset, -16, 22, FACTORY_CAMERA_SETTINGS.fovOffset),
     seatZOffset: clampNum(obj.seatZOffset, -0.18, 0.28, FACTORY_CAMERA_SETTINGS.seatZOffset),
-    seatYOffset: clampNum(obj.seatYOffset, -0.08, 0.12, FACTORY_CAMERA_SETTINGS.seatYOffset),
-    lookPitchDeg: clampNum(obj.lookPitchDeg, -12, 10, FACTORY_CAMERA_SETTINGS.lookPitchDeg),
+    seatYOffset: clampNum(obj.seatYOffset, -0.1, 0.28, FACTORY_CAMERA_SETTINGS.seatYOffset),
+    lookPitchDeg: clampNum(obj.lookPitchDeg, -18, 12, FACTORY_CAMERA_SETTINGS.lookPitchDeg),
     chaseDistScale: clampNum(
       obj.chaseDistScale,
       0.75,
@@ -329,7 +332,8 @@ export function sanitizeDrive3DPrefs(raw: unknown): Drive3DPreferences {
 
   const ss = obj.steerStyle;
   const steerStyle: Drive3DSteerStyle =
-    ss === 'WHEEL' || ss === 'BUTTONS' ? ss : FACTORY_DRIVE3D_PREFS.steerStyle;
+    ss === 'WHEEL' || ss === 'BUTTONS' || ss === 'GYRO' ? ss : FACTORY_DRIVE3D_PREFS.steerStyle;
+  const gyroSensitivity = clampNum(obj.gyroSensitivity, 0.5, 2.0, 1.0);
 
   const mp = obj.mapId;
   const mapId: Drive3DMapId =
@@ -337,12 +341,21 @@ export function sanitizeDrive3DPrefs(raw: unknown): Drive3DPreferences {
       ? mp
       : FACTORY_DRIVE3D_PREFS.mapId;
 
+  const ti = obj.trafficIntensity;
+  const trafficIntensity =
+    ti === 'LOW' || ti === 'NORMAL' || ti === 'HEAVY' || ti === 'RUSH'
+      ? ti
+      : FACTORY_DRIVE3D_PREFS.trafficIntensity;
+
   return {
     appMode,
     cameraMode,
     timeOfDay,
     trafficEnabled: boolVal(obj.trafficEnabled, FACTORY_DRIVE3D_PREFS.trafficEnabled),
+    trafficIntensity,
+    trafficManiacs: Math.round(clampNum(obj.trafficManiacs, 0, 100, FACTORY_DRIVE3D_PREFS.trafficManiacs)),
     steerStyle,
+    gyroSensitivity,
     mapId,
     cameraSettings: sanitizeCameraSettings(obj.cameraSettings),
   };

@@ -508,3 +508,260 @@ export const ClusterOemTelltales: React.FC<{
     </g>
   );
 };
+
+export type IsoTelltaleKind =
+  | 'TURN_LEFT'
+  | 'TURN_RIGHT'
+  | 'TAIL_LAMP'
+  | 'HIGH_BEAM'
+  | 'FOG_LAMP'
+  | 'CHECK_ENGINE'
+  | 'OIL'
+  | 'BATTERY'
+  | 'BRAKE'
+  | 'ABS'
+  | 'ESC'
+  | 'SEATBELT'
+  | 'DOOR'
+  | 'COOLANT'
+  | 'FUEL';
+
+/**
+ * Authentic vector ISO automotive telltale icon centered at (x, y).
+ * Shows a subtle unlit stencil when inactive and glows with its OEM color when active.
+ */
+export const IsoTelltaleIcon: React.FC<{
+  kind: IsoTelltaleKind;
+  x: number;
+  y: number;
+  active: boolean;
+  isPowered: boolean;
+  scale?: number;
+  ghostOpacity?: number;
+  title?: string;
+  onClick?: () => void;
+}> = ({
+  kind,
+  x,
+  y,
+  active,
+  isPowered,
+  scale = 1,
+  ghostOpacity = 0.13,
+  title,
+  onClick,
+}) => {
+  const activeColor =
+    kind === 'TURN_LEFT' || kind === 'TURN_RIGHT' || kind === 'TAIL_LAMP'
+      ? '#4ade80'
+      : kind === 'HIGH_BEAM'
+      ? '#3b82f6'
+      : kind === 'CHECK_ENGINE' || kind === 'ABS' || kind === 'ESC' || kind === 'FUEL' || kind === 'FOG_LAMP'
+      ? '#f59e0b'
+      : '#ef4444';
+  const stroke = active ? activeColor : '#94a3b8';
+  const fill = active ? activeColor : '#94a3b8';
+  const opacity = active ? 1 : isPowered ? ghostOpacity : 0.04;
+
+  const renderGlyph = () => {
+    switch (kind) {
+      case 'TURN_LEFT':
+        return (
+          <path
+            d="M -11 0 L -2 -8.5 L -2 -4 L 10 -4 L 10 4 L -2 4 L -2 8.5 Z"
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="0.6"
+            strokeLinejoin="round"
+          />
+        );
+      case 'TURN_RIGHT':
+        return (
+          <path
+            d="M 11 0 L 2 -8.5 L 2 -4 L -10 -4 L -10 4 L 2 4 L 2 8.5 Z"
+            fill={fill}
+            stroke={stroke}
+            strokeWidth="0.6"
+            strokeLinejoin="round"
+          />
+        );
+      case 'TAIL_LAMP':
+        return (
+          <g>
+            <path d="M -2 -4.5 C -5 -4.5 -6.5 -2.6 -6.5 0 C -6.5 2.6 -5 4.5 -2 4.5 Z" fill={fill} />
+            <path d="M 2 -4.5 C 5 -4.5 6.5 -2.6 6.5 0 C 6.5 2.6 5 4.5 2 4.5 Z" fill={fill} />
+            <line x1="-10.5" y1="-2.5" x2="-8" y2="-1.6" stroke={stroke} strokeWidth="1.25" strokeLinecap="round" />
+            <line x1="-11" y1="0" x2="-8" y2="0" stroke={stroke} strokeWidth="1.25" strokeLinecap="round" />
+            <line x1="-10.5" y1="2.5" x2="-8" y2="1.6" stroke={stroke} strokeWidth="1.25" strokeLinecap="round" />
+            <line x1="8" y1="-1.6" x2="10.5" y2="-2.5" stroke={stroke} strokeWidth="1.25" strokeLinecap="round" />
+            <line x1="8" y1="0" x2="11" y2="0" stroke={stroke} strokeWidth="1.25" strokeLinecap="round" />
+            <line x1="8" y1="1.6" x2="10.5" y2="2.5" stroke={stroke} strokeWidth="1.25" strokeLinecap="round" />
+          </g>
+        );
+      case 'HIGH_BEAM':
+        return (
+          <g>
+            <path
+              d="M 0 -5.5 C 5.5 -5.5 8.5 -3.4 8.5 0 C 8.5 3.4 5.5 5.5 0 5.5 Z"
+              fill={active ? fill : 'none'}
+              stroke={stroke}
+              strokeWidth="1.45"
+              strokeLinejoin="round"
+            />
+            <line x1="-9.5" y1="-4" x2="-2.5" y2="-4" stroke={stroke} strokeWidth="1.45" strokeLinecap="round" />
+            <line x1="-10.5" y1="-1.3" x2="-2.5" y2="-1.3" stroke={stroke} strokeWidth="1.45" strokeLinecap="round" />
+            <line x1="-10.5" y1="1.4" x2="-2.5" y2="1.4" stroke={stroke} strokeWidth="1.45" strokeLinecap="round" />
+            <line x1="-9.5" y1="4.1" x2="-2.5" y2="4.1" stroke={stroke} strokeWidth="1.45" strokeLinecap="round" />
+          </g>
+        );
+      case 'FOG_LAMP':
+        return (
+          <g>
+            <path
+              d="M 0 -5 C 5 -5 8 -3 8 0 C 8 3 5 5 0 5 Z"
+              fill={active ? fill : 'none'}
+              stroke={stroke}
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+            <line x1="-9.5" y1="-2" x2="-2.2" y2="-3.6" stroke={stroke} strokeWidth="1.35" strokeLinecap="round" />
+            <line x1="-9.5" y1="1.4" x2="-2.2" y2="-0.2" stroke={stroke} strokeWidth="1.35" strokeLinecap="round" />
+            <line x1="-9.5" y1="4.8" x2="-2.2" y2="3.2" stroke={stroke} strokeWidth="1.35" strokeLinecap="round" />
+            <path d="M -5.8 -6 Q -4.6 -4 -5.8 -2 T -5.8 2 T -5.8 6" fill="none" stroke={stroke} strokeWidth="1.2" strokeLinecap="round" />
+          </g>
+        );
+      case 'CHECK_ENGINE':
+        return (
+          <g fill="none" stroke={stroke} strokeWidth="1.35" strokeLinejoin="round" strokeLinecap="round">
+            <path d="M -6 -2.5 L -4 -2.5 L -3 -4.5 L 3 -4.5 L 4 -2.5 L 6.5 -2.5 L 6.5 4.5 L -4 4.5 L -6 2.5 Z" />
+            <line x1="-3.2" y1="-6.5" x2="2.2" y2="-6.5" />
+            <line x1="-0.5" y1="-6.5" x2="-0.5" y2="-4.5" />
+            <line x1="-8.2" y1="-1" x2="-8.2" y2="3" />
+            <line x1="-8.2" y1="1" x2="-6" y2="1" />
+            <line x1="6.5" y1="1" x2="8.5" y2="1" />
+            <line x1="8.5" y1="-1.5" x2="8.5" y2="3.5" />
+          </g>
+        );
+      case 'OIL':
+        return (
+          <g>
+            <path
+              d="M -8 1.5 L -8 -2 L -5 -2 L -3 0 L 2.5 0 L 4 -2 L 8.5 -4.5 L 9.5 -3 L 5.5 1.5 L 3.5 4.5 L -5.5 4.5 Z"
+              fill="none"
+              stroke={stroke}
+              strokeWidth="1.35"
+              strokeLinejoin="round"
+            />
+            <line x1="-2.5" y1="-3.2" x2="1.5" y2="-3.2" stroke={stroke} strokeWidth="1.35" strokeLinecap="round" />
+            <line x1="-0.5" y1="-3.2" x2="-0.5" y2="0" stroke={stroke} strokeWidth="1.25" />
+            <path d="M 9.8 -0.8 C 11 1.2 11 2.8 9.8 3.2 C 8.6 2.8 8.6 1.2 9.8 -0.8 Z" fill={fill} />
+          </g>
+        );
+      case 'BATTERY':
+        return (
+          <g fill="none" stroke={stroke} strokeWidth="1.35" strokeLinejoin="round">
+            <rect x="-8" y="-4" width="16" height="10" rx="1.2" />
+            <rect x="-5.5" y="-6.2" width="3" height="2.2" />
+            <rect x="2.5" y="-6.2" width="3" height="2.2" />
+            <line x1="-5.2" y1="1" x2="-2.2" y2="1" strokeLinecap="round" />
+            <line x1="2.2" y1="1" x2="5.2" y2="1" strokeLinecap="round" />
+            <line x1="3.7" y1="-0.5" x2="3.7" y2="2.5" strokeLinecap="round" />
+          </g>
+        );
+      case 'BRAKE':
+        return (
+          <g>
+            <circle cx="0" cy="0" r="6" fill="none" stroke={stroke} strokeWidth="1.35" />
+            <path d="M -7.4 -4.5 A 8.4 8.4 0 0 0 -7.4 4.5" fill="none" stroke={stroke} strokeWidth="1.3" strokeLinecap="round" />
+            <path d="M 7.4 -4.5 A 8.4 8.4 0 0 1 7.4 4.5" fill="none" stroke={stroke} strokeWidth="1.3" strokeLinecap="round" />
+            <text x="0" y="3" textAnchor="middle" fill={fill} fontSize="7.4" fontWeight="900" fontFamily="ui-sans-serif, system-ui, sans-serif">
+              P
+            </text>
+          </g>
+        );
+      case 'ABS':
+        return (
+          <g>
+            <circle cx="0" cy="0" r="6.3" fill="none" stroke={stroke} strokeWidth="1.25" />
+            <path d="M -7.8 -4.4 A 8.6 8.6 0 0 0 -7.8 4.4" fill="none" stroke={stroke} strokeWidth="1.2" strokeLinecap="round" />
+            <path d="M 7.8 -4.4 A 8.6 8.6 0 0 1 7.8 4.4" fill="none" stroke={stroke} strokeWidth="1.2" strokeLinecap="round" />
+            <text x="0" y="2.2" textAnchor="middle" fill={fill} fontSize="5.2" fontWeight="900" fontFamily="ui-sans-serif, system-ui, sans-serif" letterSpacing="-0.2">
+              ABS
+            </text>
+          </g>
+        );
+      case 'ESC':
+        return (
+          <g fill="none" stroke={stroke} strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M -5.5 -2 L -3.6 -5.4 L 3.6 -5.4 L 5.5 -2 L 6.5 -1 L 6.5 1.6 L -6.5 1.6 L -6.5 -1 Z" />
+            <line x1="-4.5" y1="1.6" x2="-4.5" y2="3" />
+            <line x1="4.5" y1="1.6" x2="4.5" y2="3" />
+            <path d="M -5.2 4.3 Q -2.8 5.6 -5 7.4" />
+            <path d="M 5.2 4.3 Q 2.8 5.6 5 7.4" />
+          </g>
+        );
+      case 'SEATBELT':
+        return (
+          <g>
+            <circle cx="-1" cy="-5.2" r="2.2" fill={fill} />
+            <path d="M -4.2 -1.2 L 2.2 -1.2 L 3.6 3.5 L 5.5 3.5 L 5.5 5.6 L 1.6 5.6 L 0.2 1.8 L -3.5 1.8 L -4.2 5.6 L -6.4 5.6 Z" fill={fill} />
+            <line x1="-5" y1="-3.5" x2="4.2" y2="6.2" stroke={active ? '#090b10' : '#0f172a'} strokeWidth="1.45" strokeLinecap="round" />
+            <line x1="-5" y1="-3.5" x2="4.2" y2="6.2" stroke={stroke} strokeWidth="0.65" strokeLinecap="round" opacity={active ? 0.5 : 1} />
+          </g>
+        );
+      case 'DOOR':
+        return (
+          <g fill="none" stroke={stroke} strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round">
+            <rect x="-4.5" y="-6.2" width="9" height="12.4" rx="2.6" />
+            <line x1="-4.5" y1="-2" x2="-8.6" y2="1.2" strokeWidth="1.5" />
+            <line x1="4.5" y1="-2" x2="8.6" y2="1.2" strokeWidth="1.5" />
+            <line x1="-2.5" y1="-2.2" x2="2.5" y2="-2.2" />
+            <line x1="-2.5" y1="2.2" x2="2.5" y2="2.2" />
+          </g>
+        );
+      case 'COOLANT':
+        return (
+          <g fill="none" stroke={stroke} strokeWidth="1.3" strokeLinecap="round">
+            <line x1="0" y1="-6.2" x2="0" y2="1.6" strokeWidth="1.6" />
+            <circle cx="0" cy="2.6" r="2" fill={fill} stroke="none" />
+            <line x1="0" y1="-4.4" x2="2.8" y2="-4.4" />
+            <line x1="0" y1="-2.2" x2="2.8" y2="-2.2" />
+            <path d="M -7 5.8 Q -5.2 4.6 -3.5 5.8 T 0 5.8 T 3.5 5.8 T 7 5.8" />
+          </g>
+        );
+      case 'FUEL':
+        return (
+          <g>
+            <rect x="-5.5" y="-5.5" width="7.8" height="11.5" rx="1" fill="none" stroke={stroke} strokeWidth="1.3" />
+            <rect x="-4" y="-3.8" width="4.8" height="3.2" fill={fill} />
+            <line x1="-6.5" y1="6.2" x2="3.3" y2="6.2" stroke={stroke} strokeWidth="1.35" strokeLinecap="round" />
+            <path d="M 2.5 -2.5 L 5 -2.5 L 5.8 -0.8 L 5.8 3.2 C 5.8 4.2 4.2 4.2 4.2 3.2 L 4.2 0.2 L 2.5 0.2" fill="none" stroke={stroke} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+        );
+    }
+  };
+
+  return (
+    <g
+      transform={`translate(${x}, ${y}) scale(${scale})`}
+      opacity={opacity}
+      filter={active ? 'url(#telltaleGlow)' : undefined}
+      style={onClick ? { cursor: 'pointer' } : undefined}
+      onPointerDown={
+        onClick
+          ? (e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.stopPropagation();
+              e.preventDefault();
+              onClick();
+            }
+          : undefined
+      }
+    >
+      {title && <title>{title}</title>}
+      {onClick && <rect x="-13" y="-11" width="26" height="22" fill="transparent" />}
+      {renderGlyph()}
+    </g>
+  );
+};
+

@@ -432,6 +432,10 @@ export class Drive3DScene {
   private onContextStatusChange?: (lost: boolean) => void;
   private swRenderBusy = false;
   private lastSwRenderMs = 0;
+  private lastViewOffsetY = 0;
+  private lastDockFrac = 0;
+  private lastViewportW = 0;
+  private lastViewportH = 0;
 
   // Post-processing HDR Bloom + Radial Speed Motion Blur (GPU path)
   private composer: EffectComposer | null = null;
@@ -670,7 +674,16 @@ export class Drive3DScene {
     const w = Math.max(320, this.container.clientWidth || window.innerWidth);
     const h = Math.max(240, this.container.clientHeight || window.innerHeight);
     this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.lastViewportW = w;
+    this.lastViewportH = h;
+    if (this.lastViewOffsetY > 0) {
+      const shiftPx = Math.round(h * this.lastDockFrac * 0.5);
+      this.camera.setViewOffset(w, h, 0, shiftPx, w, h);
+      this.lastViewOffsetY = shiftPx;
+    } else {
+      this.camera.clearViewOffset();
+      this.camera.updateProjectionMatrix();
+    }
     this.renderer.setSize(w, h);
     if (this.composer) {
       this.composer.setSize(w, h);
@@ -680,6 +693,29 @@ export class Drive3DScene {
         Math.max(160, Math.floor(w * 0.5)),
         Math.max(120, Math.floor(h * 0.5))
       );
+    }
+  }
+
+  private applyCameraViewOffset(dockFrac: number, active: boolean) {
+    const w = Math.max(320, this.container.clientWidth || window.innerWidth);
+    const h = Math.max(240, this.container.clientHeight || window.innerHeight);
+    const clampedFrac = active ? Math.max(0, Math.min(0.46, dockFrac)) : 0;
+    const shiftPx = active ? Math.round(h * clampedFrac * 0.5) : 0;
+    this.lastDockFrac = clampedFrac;
+    if (
+      shiftPx !== this.lastViewOffsetY ||
+      w !== this.lastViewportW ||
+      h !== this.lastViewportH
+    ) {
+      this.lastViewportW = w;
+      this.lastViewportH = h;
+      this.lastViewOffsetY = shiftPx;
+      if (shiftPx > 0) {
+        this.camera.setViewOffset(w, h, 0, shiftPx, w, h);
+      } else {
+        this.camera.clearViewOffset();
+        this.camera.updateProjectionMatrix();
+      }
     }
   }
 
@@ -1842,7 +1878,8 @@ export class Drive3DScene {
     hoodOpen = false,
     bloomIntensity = 1.25,
     motionBlurIntensity = 1.3,
-    flashActive = false
+    flashActive = false,
+    bottomDockFrac = 0
   ) {
     if (this.disposed) return;
 
@@ -1914,18 +1951,25 @@ export class Drive3DScene {
 
     void speedUnit;
 
-    // Sync Traffic Vehicle Meshes (true 1:1 archetype proportions + slope/brake pitch + hazard/turn blinkers)
+    // Sync Traffic Vehicle Meshes (strict kind-matched pool binding + slope/brake pitch + hazard/turn blinkers)
     this.trafficGroup.visible = trafficEnabled && Boolean(trafficVehicles && trafficVehicles.length > 0);
     if (this.trafficGroup.visible && trafficVehicles) {
       const darkLights = timeOfDay !== 'DAY';
       const blinkOn = Math.floor(performance.now() / 240) % 2 === 0;
-      for (let i = 0; i < this.trafficEntries.length; i++) {
-        const entry = this.trafficEntries[i];
-        const tv = trafficVehicles[i];
-        if (!tv) {
-          entry.root.visible = false;
-          continue;
+      const usedMask = new Uint8Array(this.trafficEntries.length);
+
+      for (let ti = 0; ti < trafficVehicles.length; ti++) {
+        const tv = trafficVehicles[ti];
+        let matchedIdx = -1;
+        for (let ei = 0; ei < this.trafficEntries.length; ei++) {
+          if (usedMask[ei] === 0 && this.trafficEntries[ei].kind === tv.kind) {
+            matchedIdx = ei;
+            break;
+          }
         }
+        if (matchedIdx < 0) continue;
+        usedMask[matchedIdx] = 1;
+        const entry = this.trafficEntries[matchedIdx];
         entry.root.visible = true;
         entry.root.position.set(tv.x, tv.y, tv.z);
         entry.root.rotation.order = 'YXZ';
@@ -1946,6 +1990,12 @@ export class Drive3DScene {
         entry.blinkerRMat.emissiveIntensity = rightBlink ? 4.6 : 0;
         for (let wi = 0; wi < entry.wheels.length; wi++) {
           entry.wheels[wi].rotation.x = -tv.wheelSpinRad;
+        }
+      }
+
+      for (let ei = 0; ei < this.trafficEntries.length; ei++) {
+        if (usedMask[ei] === 0) {
+          this.trafficEntries[ei].root.visible = false;
         }
       }
     }
@@ -2115,6 +2165,18 @@ export class Drive3DScene {
       chaseDistScale: 1,
     };
 
+    // Shift optical horizon UP into the clear windshield above the bottom cockpit deck
+    // without removing or distorting any dashboard, gauge, wheel, hood, or pillar geometry.
+    const viewShiftFrac =
+      cameraMode === 'CABIN'
+        ? bottomDockFrac
+        : cameraMode === 'HOOD'
+        ? bottomDockFrac * 0.85
+        : cameraMode === 'CHASE'
+        ? bottomDockFrac * 0.45
+        : 0;
+    this.applyCameraViewOffset(viewShiftFrac, cameraMode !== 'ENGINE_BAY' && viewShiftFrac > 0.01);
+
     if (cameraMode === 'CABIN') {
       this.exteriorShellGroup.visible = false;
       this.hoodViewGroup.visible = true;
@@ -2122,26 +2184,27 @@ export class Drive3DScene {
       const aspect = Math.max(0.45, this.camera.aspect || 1.6);
       const isNarrow = aspect < 1.15;
       const camX = (p.isRhd ? 1 : -1) * 0.14;
-      const camY = groundClear + (p.isTruck ? 1.16 : 0.94) + camCfg.seatYOffset;
-      const camZ = -0.14 + camCfg.seatZOffset;
+      // Slightly higher natural driver eye height so the road ahead reads clearly over the hood
+      const camY = groundClear + (p.isTruck ? 1.28 : 1.06) + camCfg.seatYOffset;
+      const camZ = -0.18 + camCfg.seatZOffset;
 
       _v1.set(camX, camY, camZ);
       this.chassisGroup.localToWorld(_v1);
       this.camera.position.copy(_v1);
 
-      // Level horizon open windshield view placing painted hood sliver right above the 2D bottom dash deck
+      // Gentle downward driver sightline toward the lane ahead instead of staring at sky
       const pitchOffsetY = Math.tan((camCfg.lookPitchDeg * Math.PI) / 180) * 26;
       const lookYawOffset = Math.max(-0.22, Math.min(0.22, drive3d.driftAngleDeg * 0.005));
       _v2.set(
         camX + Math.sin(lookYawOffset) * 26,
-        camY - (isNarrow ? 1.15 : 1.65) + pitchOffsetY,
+        camY - (isNarrow ? 1.9 : 2.35) + pitchOffsetY,
         -26
       );
       this.chassisGroup.localToWorld(_v2);
       this.camera.lookAt(_v2);
 
       const narrowFovBoost = isNarrow ? Math.min(18, (1.15 - aspect) * 24) : 0;
-      const baseFov = 68 + narrowFovBoost + camCfg.fovOffset;
+      const baseFov = 70 + narrowFovBoost + camCfg.fovOffset;
       const targetFov = Math.max(
         50,
         Math.min(108, baseFov + Math.min(8, (drive3d.worldSpeedKmh / 240) * 8))
@@ -2154,12 +2217,12 @@ export class Drive3DScene {
       this.exteriorShellGroup.visible = false;
       this.hoodViewGroup.visible = true;
 
-      _v1.set(0, groundClear + p.bodyHeightM * 0.52 + camCfg.seatYOffset * 0.5, -0.78);
+      _v1.set(0, groundClear + p.bodyHeightM * 0.62 + camCfg.seatYOffset * 0.5, -0.78);
       this.chassisGroup.localToWorld(_v1);
       this.camera.position.copy(_v1);
 
       const pitchOffsetY = Math.tan((camCfg.lookPitchDeg * Math.PI) / 180) * 28;
-      _v2.set(0, groundClear + p.bodyHeightM * 0.36 + pitchOffsetY, -28);
+      _v2.set(0, groundClear + p.bodyHeightM * 0.34 + pitchOffsetY, -28);
       this.chassisGroup.localToWorld(_v2);
       this.camera.lookAt(_v2);
 
@@ -2381,7 +2444,8 @@ export class Drive3DScene {
       this.motionBlurPass.uniforms.uYawBlur.value = this.yawBlurSmoothed;
       this.motionBlurPass.uniforms.uChroma.value = chromaTarget;
       const centerUniform = this.motionBlurPass.uniforms.uCenter.value as THREE.Vector2;
-      centerUniform.set(0.5, cameraMode === 'CHASE' ? 0.42 : 0.47);
+      const baseCenterY = cameraMode === 'CHASE' ? 0.42 : 0.47;
+      centerUniform.set(0.5, Math.min(0.8, baseCenterY + this.lastDockFrac * 0.42));
     }
 
     if (!this.isSoftwareGl) {
