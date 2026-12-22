@@ -23,7 +23,10 @@ import {
   OilCoolerMod,
   SuspensionMod,
   TireCompoundMod,
+  TRUCK_CARGO_PRESETS,
   TransmissionOverride,
+  TruckCargoLoad,
+  TruckCargoPreset,
   WeightReductionMod,
 } from '../types/simulator';
 import {
@@ -848,9 +851,37 @@ export function sanitizeGarageMods(raw: unknown): GarageMods {
   };
 }
 
+export function isSemiTruckVariant(variant: EngineVariant): boolean {
+  return (
+    variant === 'ACTROS-OM471' ||
+    variant === 'VOLVO-D16' ||
+    variant === 'SCANIA-V8' ||
+    variant === 'CUMMINS-ISX' ||
+    variant === 'MAN-TGX-D26'
+  );
+}
+
+export function getTruckCargoSpec(
+  spec: Pick<EngineSpec, 'id' | 'vehicleKind'>,
+  cargoLoad?: TruckCargoLoad
+): TruckCargoPreset {
+  if (spec.vehicleKind !== 'TRUCK' || !isSemiTruckVariant(spec.id)) {
+    return TRUCK_CARGO_PRESETS.BOBTAIL;
+  }
+  return cargoLoad && cargoLoad in TRUCK_CARGO_PRESETS
+    ? TRUCK_CARGO_PRESETS[cargoLoad]
+    : TRUCK_CARGO_PRESETS.BOBTAIL;
+}
+
 function getBaseWithTx(variant: EngineVariant, transmissionOverride: TransmissionOverride): EngineSpec {
   const base = getEngineSpec(variant);
-  if (!transmissionOverride || transmissionOverride === 'STOCK' || transmissionOverride === base.transmissionType) {
+  if (
+    !transmissionOverride ||
+    transmissionOverride === 'STOCK' ||
+    transmissionOverride === base.transmissionType ||
+    base.vehicleKind === 'BIKE' ||
+    isSemiTruckVariant(base.id)
+  ) {
     return base;
   }
   if (transmissionOverride === '5MT') {
@@ -1149,10 +1180,11 @@ export function getTunedEngineSpec(
     m.brakes === 'CARBON_CERAMIC' ? 1.34 : m.brakes === 'SLOTTED_SPORT' ? 1.18 : 1.0;
   const maxBrakeN = Math.round(base.maxBrakeN * brakeMult);
 
-  // Mass
+  // Mass (allow motorcycles down to 95 kg; cars/trucks keep 820 kg minimum)
   const weightDrop =
     m.weightReduction === 'STAGE2_CARBON' ? 175 : m.weightReduction === 'STAGE1_INTERIOR' ? 85 : 0;
-  const vehicleMassKg = Math.max(820, base.vehicleMassKg - weightDrop);
+  const minWeightKg = base.vehicleKind === 'BIKE' ? 95 : 820;
+  const vehicleMassKg = Math.max(minWeightKg, base.vehicleMassKg - weightDrop);
 
   // Audio synthesis character metrics
   const intakeRoar =
@@ -1311,11 +1343,16 @@ export function getTunedEngineSpec(
     if (hp > peakHp) peakHp = hp;
   }
 
+  const stockMods = areGarageModsStock(m) && transmissionOverride === 'STOCK';
+  const moddedTopSpeed = Math.round(
+    base.topSpeedKmh / finalDriveMult + Math.max(0, (peakHp - base.peakHp) * 0.14)
+  );
+
   return {
     ...specForPeak,
     peakTorqueNm: Math.round(peakTorqueNm),
     peakHp: Math.round(peakHp),
-    topSpeedKmh: Math.round(base.topSpeedKmh / finalDriveMult + Math.max(0, (peakHp - base.peakHp) * 0.14)),
+    topSpeedKmh: stockMods ? base.topSpeedKmh : Math.min(460, moddedTopSpeed),
     tuning: {
       isModified: !areGarageModsStock(m),
       isSupercharged,

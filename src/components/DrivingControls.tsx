@@ -15,22 +15,32 @@ import {
   HeadlightMode,
   IgnitionState,
   ManualControlMode,
+  RetarderStage,
   SimulatorState,
+  TRUCK_CARGO_PRESETS,
+  TruckCargoLoad,
+  TruckDriveMode,
 } from '../types/simulator';
 import { getEngineSpec } from '../engine/engineCatalog';
+import { isSemiTruckVariant } from '../engine/garageMods';
 import { IgnitionKeyModule } from './IgnitionKeyModule';
 import { PremioGatedShifter } from './PremioGatedShifter';
+import { BikeControls } from './BikeControls';
 import { instantPointerButton } from '../utils/pointerControls';
 
 interface DrivingControlsProps {
   state: SimulatorState;
   engineVariant: EngineVariant;
   manualControlMode: ManualControlMode;
+  truckCargoLoad?: TruckCargoLoad;
   onInsertKey: () => void;
   onRemoveKey: () => void;
   onSetIgnition: (mode: IgnitionState) => void;
   onCrankStart: () => void;
   onCrankEnd: () => void;
+  onKickStroke?: (strength: number) => void;
+  onKickLeverPos?: (pos: number) => void;
+  onSetChoke?: (level: number) => void;
   onSelectGear: (gear: GearSelector) => void;
   onPaddleShift: (dir: -1 | 1) => void;
   onThrottleChange: (val: number) => void;
@@ -45,6 +55,9 @@ interface DrivingControlsProps {
   onToggleTurn: (dir: 'LEFT' | 'RIGHT') => void;
   onToggleHazard: () => void;
   onJumpStart: () => void;
+  onSetTruckCargo?: (load: TruckCargoLoad) => void;
+  onSetTruckDriveMode?: (mode: TruckDriveMode) => void;
+  onSetRetarderStage?: (stage: RetarderStage) => void;
   isPhoneLandscape?: boolean;
 }
 
@@ -55,15 +68,27 @@ const HEADLIGHT_MODES: { id: HeadlightMode; label: string }[] = [
   { id: 'LOW', label: 'LOW' },
 ];
 
+const CARGO_ORDER: TruckCargoLoad[] = [
+  'BOBTAIL',
+  'EMPTY_TRAILER',
+  'CONTAINER_20FT',
+  'CONTAINER_40FT',
+  'HEAVY_44T',
+];
+
 export const DrivingControls: React.FC<DrivingControlsProps> = ({
   state,
   engineVariant,
   manualControlMode,
+  truckCargoLoad = 'BOBTAIL',
   onInsertKey,
   onRemoveKey,
   onSetIgnition,
   onCrankStart,
   onCrankEnd,
+  onKickStroke,
+  onKickLeverPos,
+  onSetChoke,
   onSelectGear,
   onPaddleShift,
   onThrottleChange,
@@ -78,10 +103,19 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
   onToggleTurn,
   onToggleHazard,
   onJumpStart,
+  onSetTruckCargo,
+  onSetTruckDriveMode,
+  onSetRetarderStage,
   isPhoneLandscape = false,
 }) => {
   const spec = getEngineSpec(engineVariant);
-  const isManual = state.transmissionType === '6MT' || state.transmissionType === '5MT';
+  const isBike = spec.vehicleKind === 'BIKE';
+  const isSemi = isSemiTruckVariant(engineVariant);
+  const isManual =
+    state.transmissionType === '6MT' ||
+    state.transmissionType === '5MT' ||
+    state.transmissionType === '4MT' ||
+    state.transmissionType === '16MT';
   const showClutchPedal = isManual && manualControlMode === 'CLUTCH';
   const isPremioTrim =
     engineVariant === '1ZZ-FE' ||
@@ -310,7 +344,19 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
       state.headlightMode === 'LOW' ||
       (state.headlightMode === 'AUTO' && isPowered));
 
-  const gearboxHeaderLabel = isManual
+  const gearboxHeaderLabel = isBike
+    ? `${spec.modelLabel} ${state.transmissionType} Foot Shift`
+    : state.transmissionType === '16MT'
+    ? 'Kenworth Eaton 16-Spd'
+    : state.transmissionType === '12AT'
+    ? engineVariant === 'ACTROS-OM471'
+      ? 'Actros PowerShift 12'
+      : engineVariant === 'VOLVO-D16'
+      ? 'Volvo I-Shift 12'
+      : 'Scania Opticruise 12'
+    : state.transmissionType === '16AT'
+    ? 'MAN TipMatic 16'
+    : isManual
     ? `${spec.modelLabel} ${state.transmissionType} ${
         manualControlMode === 'PADDLES'
           ? 'Paddles'
@@ -321,6 +367,10 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
     : state.transmissionType === 'DSG6'
     ? engineVariant === 'VR38-V6TT'
       ? 'GT-R GR6 6-DCT'
+      : engineVariant === 'F140-V12'
+      ? 'Ferrari F1 6-DCT'
+      : engineVariant === '1LR-V10'
+      ? 'Lexus LFA 6-ASG'
       : 'VW Golf 6-DSG'
     : state.transmissionType === '6AT'
     ? `${spec.modelLabel} 6AT`
@@ -335,6 +385,14 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
       ? isManual
         ? 'Neutral'
         : 'Park/Neutral'
+      : state.transmissionType === '16MT'
+      ? `Gear ${state.actualGear}/16${
+          showClutchPedal
+            ? state.clutch > 0.42
+              ? ' · Clutch In'
+              : ' · Engaged'
+            : ''
+        }`
       : isManual
       ? `Gear ${state.actualGear}${
           showClutchPedal
@@ -347,11 +405,103 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
         }`
       : state.manualLockGear !== null
       ? `M${state.manualLockGear} · Manual`
-      : state.transmissionType === 'DSG6'
+      : state.transmissionType === 'DSG6' ||
+        state.transmissionType === '12AT' ||
+        state.transmissionType === '16AT'
       ? `${state.gearSelector}${state.actualGear}${state.torqueConverterLockup ? ' · Locked' : ' · Clutch'}`
       : state.transmissionType === 'CVT'
       ? `${state.gearSelector === 'S' ? 'Sport ' : state.gearSelector === 'B' ? 'Brake ' : ''}${state.cvtRatio.toFixed(2)}:1${state.torqueConverterLockup ? ' · Lockup' : ''}`
       : `Gear ${state.actualGear}${state.torqueConverterLockup ? ' · Lockup' : ''}`;
+
+  const renderTruckFleetBar = (isCompactBar = false) => {
+    if (!isSemi) return null;
+    const psi = Math.round(state.airPressurePsi ?? 116);
+    const cargo = TRUCK_CARGO_PRESETS[truckCargoLoad] ?? TRUCK_CARGO_PRESETS.BOBTAIL;
+    const driveMode = state.truckDriveMode ?? 'STANDARD';
+    const retarder = state.retarderStage ?? 0;
+    const nextCargo = () => {
+      const idx = CARGO_ORDER.indexOf(truckCargoLoad);
+      onSetTruckCargo?.(CARGO_ORDER[(idx + 1) % CARGO_ORDER.length]);
+    };
+
+    return (
+      <div
+        className={`w-full max-w-[1040px] mx-auto rounded-lg sm:rounded-xl tex-console-panel border ${
+          state.lowAirWarning ? 'border-red-500/65' : 'border-white/[0.08]'
+        } ${isCompactBar ? 'px-1.5 py-1 gap-1' : 'px-3 py-1.5 gap-2'} flex flex-wrap items-center justify-between text-[9.5px] sm:text-xs font-mono-tabular shrink-0`}
+      >
+        {/* Air Pressure Status */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            className={`px-1.5 py-0.5 rounded font-bold ${
+              state.springBrakeApplied
+                ? 'bg-red-600/35 text-red-200 border border-red-400/70'
+                : state.lowAirWarning
+                ? 'bg-red-500/25 text-red-300 border border-red-400/50'
+                : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+            }`}
+          >
+            {state.springBrakeApplied ? `SPRING LOCK ${psi} PSI` : state.lowAirWarning ? `LOW AIR ${psi} PSI` : `AIR ${psi} PSI`}
+          </span>
+        </div>
+
+        {/* Cargo Load Selector */}
+        <button
+          type="button"
+          {...instantPointerButton(nextCargo)}
+          title="Tap to cycle semi-truck trailer & container weight"
+          className="min-h-[24px] sm:min-h-[28px] px-2 rounded-md border border-sky-400/40 bg-sky-500/15 text-sky-200 font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+        >
+          <span>Cargo: {cargo.shortLabel}</span>
+        </button>
+
+        {/* Drive Mode (ECO / STD / PWR) */}
+        <div className="flex items-center gap-0.5 bg-black/45 border border-white/[0.08] rounded-md p-0.5">
+          {(['ECO', 'STANDARD', 'POWER'] as TruckDriveMode[]).map((m) => (
+            <button
+              key={m}
+              type="button"
+              {...instantPointerButton(() => onSetTruckDriveMode?.(m))}
+              className={`min-h-[22px] sm:min-h-[26px] px-1.5 rounded text-[9px] sm:text-[10.5px] font-bold transition-colors cursor-pointer ${
+                driveMode === m
+                  ? m === 'POWER'
+                    ? 'bg-orange-500/30 text-orange-200 border border-orange-400/60'
+                    : m === 'ECO'
+                    ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/60'
+                    : 'bg-sky-500/25 text-sky-100 border border-sky-400/60'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+            >
+              {m === 'STANDARD' ? 'STD' : m === 'POWER' ? 'PWR' : 'ECO'}
+            </button>
+          ))}
+        </div>
+
+        {/* Retarder / Jake Brake Stage */}
+        <div className="flex items-center gap-0.5 bg-black/45 border border-white/[0.08] rounded-md p-0.5">
+          <span className="text-[9px] sm:text-[10px] text-amber-300 font-semibold px-1">
+            {spec.hasJakeBrake ? 'JAKE' : 'RET'}
+          </span>
+          {([0, 1, 2, 3] as RetarderStage[]).map((stg) => (
+            <button
+              key={stg}
+              type="button"
+              {...instantPointerButton(() => onSetRetarderStage?.(stg))}
+              className={`min-h-[22px] sm:min-h-[26px] min-w-[22px] px-1 rounded text-[9px] sm:text-[10.5px] font-bold transition-colors cursor-pointer ${
+                retarder === stg
+                  ? stg === 0
+                    ? 'bg-slate-600/45 text-white border border-white/25'
+                    : 'bg-amber-500/30 text-amber-200 border border-amber-400/70'
+                  : 'text-slate-400 hover:text-white border border-transparent'
+              }`}
+            >
+              {stg === 0 ? 'OFF' : stg}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <>
@@ -365,12 +515,19 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
         <IgnitionKeyModule
           state={state}
           compact
+          hasKickStarter={spec.hasKickStarter}
+          hasCarbChoke={spec.hasCarbChoke}
           onInsertKey={onInsertKey}
           onRemoveKey={onRemoveKey}
           onSetIgnition={onSetIgnition}
           onCrankStart={onCrankStart}
           onCrankEnd={onCrankEnd}
+          onKickStroke={onKickStroke}
+          onKickLeverPos={onKickLeverPos}
+          onSetChoke={onSetChoke}
         />
+
+        {renderTruckFleetBar(true)}
 
         {(state.batteryTooLow || state.batteryVoltage < 11.4 || state.jumpStartTimer > 0) && (
           <div
@@ -396,13 +553,13 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
           </div>
         )}
 
-        {/* Row 2: Turn Signals + Door Open/Close + Handbrake */}
+        {/* Row 2: Turn Signals + Door Open/Close (cars/trucks only) + Handbrake / Side-Stand */}
         <div className="grid grid-cols-12 gap-1 items-stretch shrink-0">
           <button
             type="button"
             {...instantPointerButton(() => onToggleTurn('LEFT'))}
             aria-label="Left turn signal"
-            className={`touch-none col-span-2 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${
+            className={`touch-none ${isBike ? 'col-span-3' : 'col-span-2'} min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${
               state.turnSignal === 'LEFT'
                 ? leftLit
                   ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
@@ -432,7 +589,7 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
             type="button"
             {...instantPointerButton(() => onToggleTurn('RIGHT'))}
             aria-label="Right turn signal"
-            className={`touch-none col-span-2 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${
+            className={`touch-none ${isBike ? 'col-span-3' : 'col-span-2'} min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${
               state.turnSignal === 'RIGHT'
                 ? rightLit
                   ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
@@ -443,29 +600,31 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
 
-          <button
-            type="button"
-            {...instantPointerButton(onToggleDoor)}
-            className={`touch-none col-span-3 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
-              state.doorOpen
-                ? 'bg-red-500/20 border-red-400/60 text-red-200'
-                : 'tex-abs-switch border-white/[0.08] text-slate-300'
-            }`}
-          >
-            <DoorOpen className="w-3 h-3 shrink-0" />
-            <span>{state.doorOpen ? 'Open' : 'Door'}</span>
-          </button>
+          {!isBike && (
+            <button
+              type="button"
+              {...instantPointerButton(onToggleDoor)}
+              className={`touch-none col-span-3 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                state.doorOpen
+                  ? 'bg-red-500/20 border-red-400/60 text-red-200'
+                  : 'tex-abs-switch border-white/[0.08] text-slate-300'
+              }`}
+            >
+              <DoorOpen className="w-3 h-3 shrink-0" />
+              <span>{state.doorOpen ? 'Open' : 'Door'}</span>
+            </button>
+          )}
 
           <button
             type="button"
             {...instantPointerButton(onToggleParkingBrake)}
-            className={`touch-none col-span-3 min-h-[28px] rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+            className={`touch-none ${isBike ? 'col-span-4' : 'col-span-3'} min-h-[28px] rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
               state.parkingBrake
                 ? 'bg-red-500/20 border-red-400/55 text-red-200'
                 : 'tex-abs-switch border-white/[0.08] text-slate-400'
             }`}
           >
-            {state.parkingBrake ? 'P-Brk On' : 'P-Brk'}
+            {isBike ? (state.parkingBrake ? 'Stand Down' : 'Side Stand') : state.parkingBrake ? 'P-Brk On' : 'P-Brk'}
           </button>
         </div>
 
@@ -528,9 +687,24 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
           </button>
         </div>
 
-        {/* Main Driving Zone (strictly bounded height + min-h-0 + overflow-hidden so nothing overlaps previews):
-            - Clutch Mode: Clutch (Far Left) | Gearbox (Middle) | Brake + Throttle (Right)
-            - Otherwise:   Gearbox (Left) | Brake + Throttle (Right) */}
+        {/* Main Driving Zone */}
+        {isBike ? (
+          <div className={`${isPhoneLandscape ? 'flex-1 min-h-0' : 'h-[154px] shrink-0'} overflow-hidden`}>
+            <BikeControls
+              state={state}
+              engineVariant={engineVariant}
+              manualControlMode={manualControlMode}
+              onSelectGear={onSelectGear}
+              onPaddleShift={onPaddleShift}
+              onThrottleChange={onThrottleChange}
+              onBrakeChange={onBrakeChange}
+              onClutchChange={onClutchChange}
+              onToggleBrakeHold={onToggleBrakeHold}
+              variant="cockpit"
+              compact
+            />
+          </div>
+        ) : (
         <div
           className={`grid grid-rows-[minmax(0,1fr)] gap-1 overflow-hidden ${
             isPhoneLandscape ? 'flex-1 min-h-0' : 'h-[144px] shrink-0'
@@ -741,10 +915,165 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
             </div>
           </div>
         </div>
+        )}
       </div>
 
       {/* DESKTOP / TABLET WIDE COCKPIT DECK (Visible md+ only when NOT phone landscape) */}
-      {!isPhoneLandscape && (showClutchPedal ? (
+      {!isPhoneLandscape && (isBike ? (
+        /* MOTORCYCLE DESKTOP COCKPIT: [Ignition & Bike Switches] | [Foot Shifter + Pull-Down Levers + Twist Grip] */
+        <div className="hidden md:grid w-full max-w-[1040px] mx-auto grid-cols-12 gap-3 items-stretch">
+          <div className="col-span-4 flex flex-col justify-between gap-2.5 rounded-2xl tex-console-panel border border-white/[0.08] p-3 relative overflow-hidden">
+            <div className="h-1 -mx-3 -mt-3 mb-0.5 opacity-85 tex-brushed-alloy" />
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-xs font-medium text-slate-200 flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-slate-400" />
+                  Ignition &amp; Kick/Starter
+                </span>
+                <span className="font-mono-tabular text-xs font-semibold text-slate-300">
+                  {state.batteryVoltage.toFixed(1)}V
+                </span>
+              </div>
+              <IgnitionKeyModule
+                state={state}
+                hasKickStarter={spec.hasKickStarter}
+                hasCarbChoke={spec.hasCarbChoke}
+                onInsertKey={onInsertKey}
+                onRemoveKey={onRemoveKey}
+                onSetIgnition={onSetIgnition}
+                onCrankStart={onCrankStart}
+                onCrankEnd={onCrankEnd}
+                onKickStroke={onKickStroke}
+                onKickLeverPos={onKickLeverPos}
+                onSetChoke={onSetChoke}
+              />
+            </div>
+
+            <div className="flex flex-col gap-2.5 pt-2.5 border-t border-white/[0.08]">
+              <div className="grid grid-cols-4 gap-1 p-1 rounded-xl tex-chrome-barrel border border-white/[0.08]">
+                {HEADLIGHT_MODES.map((m) => {
+                  const active = state.headlightMode === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      {...instantPointerButton(() => onSetHeadlightMode(m.id))}
+                      className={`touch-none min-h-[34px] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? m.id === 'OFF'
+                            ? 'tex-brushed-alloy text-white border border-white/20'
+                            : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/60'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  {...instantPointerButton(() => onToggleTurn('LEFT'))}
+                  className={`touch-none min-h-[38px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    state.turnSignal === 'LEFT'
+                      ? leftLit
+                        ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
+                        : 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
+                      : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>Left</span>
+                </button>
+                <button
+                  type="button"
+                  {...instantPointerButton(onToggleHighBeam)}
+                  className={`touch-none min-h-[38px] rounded-xl text-xs font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    highBeamCanLit
+                      ? 'bg-sky-500/25 border-sky-400/70 text-sky-200'
+                      : state.highBeam
+                      ? 'bg-sky-500/10 border-sky-400/40 text-sky-300'
+                      : 'tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Sun className="w-3.5 h-3.5" />
+                  <span>High</span>
+                </button>
+                <button
+                  type="button"
+                  {...instantPointerButton(() => onToggleTurn('RIGHT'))}
+                  className={`touch-none min-h-[38px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    state.turnSignal === 'RIGHT'
+                      ? rightLit
+                        ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
+                        : 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
+                      : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <span>Right</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  {...instantPointerButton(onToggleHazard)}
+                  className={`touch-none min-h-[38px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    state.hazardOn
+                      ? state.flasherPhaseOn
+                        ? 'bg-red-600/35 border-red-400/80 text-red-100'
+                        : 'bg-red-500/15 border-red-500/45 text-red-300'
+                      : 'tex-abs-switch border-red-500/20 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
+                  <span>Hazard</span>
+                </button>
+                <button
+                  type="button"
+                  {...instantPointerButton(onToggleParkingBrake)}
+                  className={`touch-none min-h-[38px] px-2.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                    state.parkingBrake
+                      ? 'bg-red-500/20 border-red-400/55 text-red-200'
+                      : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {state.parkingBrake ? 'Side Stand Down' : 'Side Stand Up'}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-span-8 rounded-2xl tex-console-panel border border-white/[0.08] p-3 flex flex-col justify-between relative overflow-hidden">
+            <div className="h-1 -mx-3 -mt-3 mb-1.5 opacity-85 tex-brushed-alloy" />
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-xs font-semibold text-slate-200">
+                Handlebar &amp; Foot Controls · {spec.modelLabel}
+              </span>
+              <span className="font-mono-tabular text-[11px] text-slate-400">
+                {gearboxStatusLabel}
+              </span>
+            </div>
+            <div className="flex-1 min-h-[250px]">
+              <BikeControls
+                state={state}
+                engineVariant={engineVariant}
+                manualControlMode={manualControlMode}
+                onSelectGear={onSelectGear}
+                onPaddleShift={onPaddleShift}
+                onThrottleChange={onThrottleChange}
+                onBrakeChange={onBrakeChange}
+                onClutchChange={onClutchChange}
+                onToggleBrakeHold={onToggleBrakeHold}
+                variant="cockpit"
+              />
+            </div>
+          </div>
+        </div>
+      ) : showClutchPedal ? (
         /* CLUTCH MODE DESKTOP: Compact Ignition/Switches Header + [Clutch (Far Left)] | [Gearbox (Middle)] | [Brake + Gas (Right)] */
         <div className="hidden md:flex w-full max-w-[1040px] mx-auto flex-col gap-2.5">
           {/* Top Switch & Ignition Console Bar */}
@@ -789,11 +1118,16 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
               <IgnitionKeyModule
                 state={state}
                 compact
+                hasKickStarter={spec.hasKickStarter}
+                hasCarbChoke={spec.hasCarbChoke}
                 onInsertKey={onInsertKey}
                 onRemoveKey={onRemoveKey}
                 onSetIgnition={onSetIgnition}
                 onCrankStart={onCrankStart}
                 onCrankEnd={onCrankEnd}
+                onKickStroke={onKickStroke}
+                onKickLeverPos={onKickLeverPos}
+                onSetChoke={onSetChoke}
               />
             </div>
 
@@ -925,6 +1259,8 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
               </div>
             </div>
           </div>
+
+          {renderTruckFleetBar(false)}
 
           {/* 3-Column Driving Stage: [CLUTCH (FAR LEFT)] | [GEARBOX (MIDDLE)] | [BRAKE & THROTTLE (RIGHT)] */}
           <div className="grid grid-cols-12 gap-3 items-stretch">
@@ -1219,11 +1555,16 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
 
               <IgnitionKeyModule
                 state={state}
+                hasKickStarter={spec.hasKickStarter}
+                hasCarbChoke={spec.hasCarbChoke}
                 onInsertKey={onInsertKey}
                 onRemoveKey={onRemoveKey}
                 onSetIgnition={onSetIgnition}
                 onCrankStart={onCrankStart}
                 onCrankEnd={onCrankEnd}
+                onKickStroke={onKickStroke}
+                onKickLeverPos={onKickLeverPos}
+                onSetChoke={onSetChoke}
               />
             </div>
 
@@ -1548,6 +1889,11 @@ export const DrivingControls: React.FC<DrivingControlsProps> = ({
           </div>
         </div>
       ))}
+      {!isPhoneLandscape && isSemi && !showClutchPedal && (
+        <div className="hidden md:block mt-2">
+          {renderTruckFleetBar(false)}
+        </div>
+      )}
     </>
   );
 };

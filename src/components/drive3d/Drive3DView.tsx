@@ -34,7 +34,11 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { getEngineSpec } from '../../engine/engineCatalog';
-import { areGarageModsStock, getTunedEngineSpec } from '../../engine/garageMods';
+import {
+  areGarageModsStock,
+  getTunedEngineSpec,
+  isSemiTruckVariant,
+} from '../../engine/garageMods';
 import { getDrive3DMapList } from '../../engine/drive3dTrack';
 import { Drive3DMiniMap } from './Drive3DMiniMap';
 import {
@@ -54,15 +58,20 @@ import {
   HeadlightMode,
   IgnitionState,
   ManualControlMode,
+  RetarderStage,
   RoadSurface,
   SimulatorSettings,
   SimulatorState,
   SpeedUnit,
+  TRUCK_CARGO_PRESETS,
   TransferCaseMode,
+  TruckCargoLoad,
+  TruckDriveMode,
 } from '../../types/simulator';
 import { OptitronCluster } from '../OptitronCluster';
 import { IgnitionKeyModule } from '../IgnitionKeyModule';
 import { PremioGatedShifter } from '../PremioGatedShifter';
+import { BikeControls } from '../BikeControls';
 import { usePhoneLandscape } from '../../hooks/usePhoneLandscape';
 import { AuthenticSteeringWheel } from './AuthenticSteeringWheel';
 import { BrandEmblem } from './BrandEmblem';
@@ -138,6 +147,13 @@ interface Drive3DViewProps {
   onToggleHighBeam: () => void;
   onToggleFogLights: () => void;
   onJumpStart: () => void;
+  onKickStroke?: (strength: number) => void;
+  onKickLeverPos?: (pos: number) => void;
+  onSetChoke?: (level: number) => void;
+  truckCargoLoad?: TruckCargoLoad;
+  onSetTruckCargo?: (load: TruckCargoLoad) => void;
+  onSetTruckDriveMode?: (mode: TruckDriveMode) => void;
+  onSetRetarderStage?: (stage: RetarderStage) => void;
   onRebuildEngine: () => void;
   onRefuel: () => void;
   onColdSoak: () => void;
@@ -229,6 +245,13 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
   onToggleHighBeam,
   onToggleFogLights,
   onJumpStart,
+  onKickStroke,
+  onKickLeverPos,
+  onSetChoke,
+  truckCargoLoad = 'BOBTAIL',
+  onSetTruckCargo,
+  onSetTruckDriveMode,
+  onSetRetarderStage,
   onRebuildEngine,
   onRefuel,
   onColdSoak,
@@ -385,7 +408,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       roadSurfaceRef.current,
       timeOfDayRef.current,
       (lost) => setContextLost(lost),
-      mapId
+      mapId,
+      truckCargoLoad
     );
     sceneRef.current = scene;
 
@@ -433,18 +457,20 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       scene.dispose();
       sceneRef.current = null;
     };
-    // Intentionally mount/unmount once; engineVariant updates are handled below via rebuildVehicle
+    // Intentionally mount/unmount once; engineVariant and truckCargoLoad updates are handled below via rebuildVehicle
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [registerRenderCallback]);
 
-  // Rebuild 3D chassis & engine bay cleanly when user swaps vehicles in Settings
+  // Rebuild 3D chassis, trailer/container & engine bay cleanly when user swaps vehicles or cargo
   const prevVariantRef = useRef(engineVariant);
+  const prevCargoRef = useRef(truckCargoLoad);
   useEffect(() => {
-    if (prevVariantRef.current !== engineVariant) {
+    if (prevVariantRef.current !== engineVariant || prevCargoRef.current !== truckCargoLoad) {
       prevVariantRef.current = engineVariant;
-      sceneRef.current?.rebuildVehicle(engineVariant);
+      prevCargoRef.current = truckCargoLoad;
+      sceneRef.current?.rebuildVehicle(engineVariant, truckCargoLoad);
     }
-  }, [engineVariant]);
+  }, [engineVariant, truckCargoLoad]);
 
   // Rebuild 3D map/track/fuel-station cleanly when user switches maps
   const prevMapIdRef = useRef(mapId);
@@ -739,7 +765,13 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
   const spec = getEngineSpec(engineVariant);
   const tunedSpec = getTunedEngineSpec(engineVariant, 'STOCK', mods);
   const isModdedCar = !areGarageModsStock(mods);
-  const isManual = simState.transmissionType === '5MT' || simState.transmissionType === '6MT';
+  const isBike = spec.vehicleKind === 'BIKE';
+  const isSemi = isSemiTruckVariant(engineVariant);
+  const isManual =
+    simState.transmissionType === '4MT' ||
+    simState.transmissionType === '5MT' ||
+    simState.transmissionType === '6MT' ||
+    simState.transmissionType === '16MT';
   const showClutchPedal = isManual && manualControlMode === 'CLUTCH';
   const redlineRpm = tunedSpec.redlineRpm;
   const rpmPct = Math.min(100, (simState.rpm / (redlineRpm * 1.08)) * 100);
@@ -832,7 +864,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
   const wheelDisplayDeg = steerInput * 450;
   const roundedWheelDeg = Math.round(wheelDisplayDeg);
   const fanStatusText =
-    isPowered && (simState.acCompressorEngaged || simState.coolantTempC >= 86)
+    isPowered && ((!isBike && simState.acCompressorEngaged) || simState.coolantTempC >= 86)
       ? 'Fan On'
       : drive3dState.worldSpeedKmh > 25
       ? 'Ram Air'
@@ -957,68 +989,79 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               </button>
 
               {!simState.isRunning && (
-                <button
-                  type="button"
-                  onPointerDown={(e) => {
-                    if (e.pointerType === 'mouse' && e.button !== 0) return;
-                    if (topCrankRef.current?.timer != null) {
-                      window.clearTimeout(topCrankRef.current.timer);
-                    }
-                    const pointerId = e.pointerId;
-                    const timer = window.setTimeout(() => {
-                      if (topCrankRef.current && topCrankRef.current.pointerId === pointerId) {
-                        topCrankRef.current.started = true;
-                        topCrankRef.current.timer = null;
-                        onCrankStart();
+                spec.hasKickStarter ? (
+                  <button
+                    type="button"
+                    {...scrollSafePointerButton(() => setDrawerOpen(true))}
+                    title="Open Kick Starter & Choke Lever"
+                    className="touch-pan-x min-h-[28px] px-2 rounded border text-[10px] font-bold shrink-0 whitespace-nowrap cursor-pointer bg-amber-500/25 border-amber-400/60 text-amber-200"
+                  >
+                    Kick Lever
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      if (e.pointerType === 'mouse' && e.button !== 0) return;
+                      if (topCrankRef.current?.timer != null) {
+                        window.clearTimeout(topCrankRef.current.timer);
                       }
-                    }, 75);
-                    topCrankRef.current = {
-                      pointerId,
-                      startX: e.clientX,
-                      startY: e.clientY,
-                      started: false,
-                      timer,
-                    };
-                  }}
-                  onPointerMove={(e) => {
-                    const st = topCrankRef.current;
-                    if (!st || st.pointerId !== e.pointerId || st.started) return;
-                    if (Math.hypot(e.clientX - st.startX, e.clientY - st.startY) > 8) {
+                      const pointerId = e.pointerId;
+                      const timer = window.setTimeout(() => {
+                        if (topCrankRef.current && topCrankRef.current.pointerId === pointerId) {
+                          topCrankRef.current.started = true;
+                          topCrankRef.current.timer = null;
+                          onCrankStart();
+                        }
+                      }, 75);
+                      topCrankRef.current = {
+                        pointerId,
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        started: false,
+                        timer,
+                      };
+                    }}
+                    onPointerMove={(e) => {
+                      const st = topCrankRef.current;
+                      if (!st || st.pointerId !== e.pointerId || st.started) return;
+                      if (Math.hypot(e.clientX - st.startX, e.clientY - st.startY) > 8) {
+                        if (st.timer != null) window.clearTimeout(st.timer);
+                        topCrankRef.current = null;
+                      }
+                    }}
+                    onPointerUp={(e) => {
+                      const st = topCrankRef.current;
+                      if (!st || st.pointerId !== e.pointerId) return;
                       if (st.timer != null) window.clearTimeout(st.timer);
+                      const wasStarted = st.started;
                       topCrankRef.current = null;
-                    }
-                  }}
-                  onPointerUp={(e) => {
-                    const st = topCrankRef.current;
-                    if (!st || st.pointerId !== e.pointerId) return;
-                    if (st.timer != null) window.clearTimeout(st.timer);
-                    const wasStarted = st.started;
-                    topCrankRef.current = null;
-                    if (wasStarted) {
-                      onCrankEnd();
-                    }
-                  }}
-                  onPointerCancel={(e) => {
-                    const st = topCrankRef.current;
-                    if (!st || st.pointerId !== e.pointerId) return;
-                    if (st.timer != null) window.clearTimeout(st.timer);
-                    const wasStarted = st.started;
-                    topCrankRef.current = null;
-                    if (wasStarted) {
-                      onCrankEnd();
-                    }
-                  }}
-                  className={`touch-pan-x min-h-[28px] px-2 rounded border text-[10px] font-bold shrink-0 whitespace-nowrap cursor-pointer ${
-                    simState.isCranking
-                      ? 'bg-red-500/35 border-red-400 text-red-100'
-                      : 'bg-emerald-500/25 border-emerald-400/60 text-emerald-200'
-                  }`}
-                >
-                  {simState.isCranking ? 'CRANK' : 'START'}
-                </button>
+                      if (wasStarted) {
+                        onCrankEnd();
+                      }
+                    }}
+                    onPointerCancel={(e) => {
+                      const st = topCrankRef.current;
+                      if (!st || st.pointerId !== e.pointerId) return;
+                      if (st.timer != null) window.clearTimeout(st.timer);
+                      const wasStarted = st.started;
+                      topCrankRef.current = null;
+                      if (wasStarted) {
+                        onCrankEnd();
+                      }
+                    }}
+                    className={`touch-pan-x min-h-[28px] px-2 rounded border text-[10px] font-bold shrink-0 whitespace-nowrap cursor-pointer ${
+                      simState.isCranking
+                        ? 'bg-red-500/35 border-red-400 text-red-100'
+                        : 'bg-emerald-500/25 border-emerald-400/60 text-emerald-200'
+                    }`}
+                  >
+                    {simState.isCranking ? 'CRANK' : 'START'}
+                  </button>
+                )
               )}
 
-              {simState.batteryTooLow && simState.jumpStartTimer <= 0 && (
+              {simState.batteryTooLow && simState.jumpStartTimer <= 0 && !spec.hasKickStarter && (
                 <button
                   type="button"
                   {...scrollSafePointerButton(onJumpStart)}
@@ -1038,10 +1081,10 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
           <div className="flex items-center rounded bg-black/50 border border-white/10 p-0.5 gap-0.5 shrink-0 touch-pan-x">
             {(
               [
-                { id: 'CABIN', label: 'Dash' },
-                { id: 'HOOD', label: 'Hood' },
+                { id: 'CABIN', label: isBike ? 'Rider' : 'Dash' },
+                { id: 'HOOD', label: isBike ? 'Tank' : 'Hood' },
                 { id: 'CHASE', label: 'Chase' },
-                { id: 'ENGINE_BAY', label: 'Engine Bay' },
+                { id: 'ENGINE_BAY', label: isBike ? 'Engine' : 'Engine Bay' },
               ] as { id: Drive3DCameraMode; label: string }[]
             ).map((cam) => {
               const active = cameraMode === cam.id;
@@ -1064,19 +1107,21 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
             })}
           </div>
 
-          <button
-            type="button"
-            {...scrollSafePointerButton(() => setHoodOpen((h) => !h))}
-            title={hoodOpen ? 'Close Engine Hood' : 'Open Engine Hood'}
-            className={`touch-pan-x min-h-[28px] px-2 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
-              hoodOpen
-                ? 'bg-amber-500/30 hover:bg-amber-500/40 border-amber-400/70 text-amber-100'
-                : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-slate-300'
-            }`}
-          >
-            <Wrench className="w-3 h-3" />
-            <span>{hoodOpen ? 'Close Hood' : 'Open Hood'}</span>
-          </button>
+          {!isBike && (
+            <button
+              type="button"
+              {...scrollSafePointerButton(() => setHoodOpen((h) => !h))}
+              title={hoodOpen ? 'Close Engine Hood' : 'Open Engine Hood'}
+              className={`touch-pan-x min-h-[28px] px-2 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
+                hoodOpen
+                  ? 'bg-amber-500/30 hover:bg-amber-500/40 border-amber-400/70 text-amber-100'
+                  : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-slate-300'
+              }`}
+            >
+              <Wrench className="w-3 h-3" />
+              <span>{hoodOpen ? 'Close Hood' : 'Open Hood'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1203,13 +1248,15 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                 </button>
               )}
 
-              <button
-                type="button"
-                {...scrollSafePointerButton(onOpenAc)}
-                className="touch-pan-x min-h-[28px] px-2 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] font-semibold text-emerald-300 shrink-0 whitespace-nowrap cursor-pointer"
-              >
-                A/C
-              </button>
+              {!isBike && (
+                <button
+                  type="button"
+                  {...scrollSafePointerButton(onOpenAc)}
+                  className="touch-pan-x min-h-[28px] px-2 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] font-semibold text-emerald-300 shrink-0 whitespace-nowrap cursor-pointer"
+                >
+                  A/C
+                </button>
+              )}
             </>
           )}
 
@@ -1371,17 +1418,19 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
           >
             Reset Angle
           </button>
-          <button
-            type="button"
-            {...instantPointerButton(() => setHoodOpen((h) => !h))}
-            className={`touch-none px-2 py-0.5 rounded border text-[9.5px] font-semibold cursor-pointer whitespace-nowrap ${
-              hoodOpen
-                ? 'bg-amber-500/25 hover:bg-amber-500/35 border-amber-400/60 text-amber-100'
-                : 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/55 text-emerald-100'
-            }`}
-          >
-            {hoodOpen ? 'Shut Hood' : 'Open Hood'}
-          </button>
+          {!isBike && (
+            <button
+              type="button"
+              {...instantPointerButton(() => setHoodOpen((h) => !h))}
+              className={`touch-none px-2 py-0.5 rounded border text-[9.5px] font-semibold cursor-pointer whitespace-nowrap ${
+                hoodOpen
+                  ? 'bg-amber-500/25 hover:bg-amber-500/35 border-amber-400/60 text-amber-100'
+                  : 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/55 text-emerald-100'
+              }`}
+            >
+              {hoodOpen ? 'Shut Hood' : 'Open Hood'}
+            </button>
+          )}
           <button
             type="button"
             {...instantPointerButton(() => {
@@ -1431,7 +1480,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
       )}
 
       {/* ALWAYS-VISIBLE FLOATING CLOSE HOOD PILL WHEN HOOD IS OPEN OUTSIDE ENGINE BAY */}
-      {hoodOpen && cameraMode !== 'ENGINE_BAY' && (
+      {!isBike && hoodOpen && cameraMode !== 'ENGINE_BAY' && (
         <button
           type="button"
           {...instantPointerButton(() => setHoodOpen(false))}
@@ -2281,55 +2330,144 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
               )}
             </div>
 
-            {/* Paddle + / - + Handbrake (P) + Brake Hold */}
-            <div className="flex items-center gap-1.5">
-              {simState.transmissionType !== 'CVT' && manualControlMode !== 'PADDLES' && (
-                <>
-                  <button
-                    type="button"
-                    {...instantPointerButton(() => onPaddleShift(-1))}
-                    title="Shift Down (-)"
-                    className="touch-none min-h-[30px] min-w-[32px] px-2 rounded-md bg-[#090d14] border border-white/15 hover:border-amber-400/50 text-amber-300 text-sm font-bold cursor-pointer active:scale-95"
-                  >
-                    −
-                  </button>
-                  <button
-                    type="button"
-                    {...instantPointerButton(() => onPaddleShift(1))}
-                    title="Shift Up (+)"
-                    className="touch-none min-h-[30px] min-w-[32px] px-2 rounded-md bg-[#090d14] border border-white/15 hover:border-sky-400/50 text-sky-300 text-sm font-bold cursor-pointer active:scale-95"
-                  >
-                    +
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                {...instantPointerButton(onToggleParkingBrake)}
-                title="Handbrake / Parking Brake (P)"
-                className={`touch-none min-h-[30px] px-2 rounded-md border text-[9.5px] font-bold cursor-pointer whitespace-nowrap ${
-                  simState.parkingBrake
-                    ? 'bg-red-500/35 border-red-400 text-red-100'
-                    : 'bg-[#090d14] border-white/14 text-slate-300'
-                }`}
-              >
-                (P)
-              </button>
-              <button
-                type="button"
-                {...instantPointerButton(onToggleBrakeHold)}
-                title="Brake Hold"
-                className={`touch-none min-h-[30px] px-2 rounded-md border text-[9.5px] font-bold cursor-pointer whitespace-nowrap ${
-                  simState.brakeHold
-                    ? 'bg-emerald-500/30 border-emerald-400 text-emerald-100'
-                    : 'bg-[#090d14] border-white/14 text-slate-300'
-                }`}
-              >
-                HOLD
-              </button>
-            </div>
+            {/* Paddle + / - + Handbrake (P) + Brake Hold (hidden on motorbikes since BikeControls has foot shifter & hold) */}
+            {!isBike && (
+              <div className="flex items-center gap-1.5">
+                {simState.transmissionType !== 'CVT' && manualControlMode !== 'PADDLES' && (
+                  <>
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => onPaddleShift(-1))}
+                      title="Shift Down (-)"
+                      className="touch-none min-h-[30px] min-w-[32px] px-2 rounded-md bg-[#090d14] border border-white/15 hover:border-amber-400/50 text-amber-300 text-sm font-bold cursor-pointer active:scale-95"
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      {...instantPointerButton(() => onPaddleShift(1))}
+                      title="Shift Up (+)"
+                      className="touch-none min-h-[30px] min-w-[32px] px-2 rounded-md bg-[#090d14] border border-white/15 hover:border-sky-400/50 text-sky-300 text-sm font-bold cursor-pointer active:scale-95"
+                    >
+                      +
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  {...instantPointerButton(onToggleParkingBrake)}
+                  title="Handbrake / Parking Brake (P)"
+                  className={`touch-none min-h-[30px] px-2 rounded-md border text-[9.5px] font-bold cursor-pointer whitespace-nowrap ${
+                    simState.parkingBrake
+                      ? 'bg-red-500/35 border-red-400 text-red-100'
+                      : 'bg-[#090d14] border-white/14 text-slate-300'
+                  }`}
+                >
+                  (P)
+                </button>
+                <button
+                  type="button"
+                  {...instantPointerButton(onToggleBrakeHold)}
+                  title="Brake Hold"
+                  className={`touch-none min-h-[30px] px-2 rounded-md border text-[9.5px] font-bold cursor-pointer whitespace-nowrap ${
+                    simState.brakeHold
+                      ? 'bg-emerald-500/30 border-emerald-400 text-emerald-100'
+                      : 'bg-[#090d14] border-white/14 text-slate-300'
+                  }`}
+                >
+                  HOLD
+                </button>
+              </div>
+            )}
           </div>
         );
+
+        const truckFleetCargoOrder: TruckCargoLoad[] = [
+          'BOBTAIL',
+          'EMPTY_TRAILER',
+          'CONTAINER_20FT',
+          'CONTAINER_40FT',
+          'HEAVY_44T',
+        ];
+        const truckAirPsi = Math.round(simState.airPressurePsi ?? 116);
+        const truckCargo = TRUCK_CARGO_PRESETS[truckCargoLoad] ?? TRUCK_CARGO_PRESETS.BOBTAIL;
+        const truckDriveMode = simState.truckDriveMode ?? 'STANDARD';
+        const truckRetarder = simState.retarderStage ?? 0;
+
+        const truckFleetStripBlock = isSemi ? (
+          <div className="mb-1 pb-1 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-1 text-[9.5px] font-mono-tabular">
+            <span
+              className={`px-1.5 py-0.5 rounded font-bold border ${
+                simState.springBrakeApplied
+                  ? 'bg-red-600/35 text-red-100 border-red-400/75'
+                  : simState.lowAirWarning
+                  ? 'bg-red-500/25 text-red-200 border-red-400/55'
+                  : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+              }`}
+            >
+              {simState.springBrakeApplied
+                ? `SPRING LOCK ${truckAirPsi} PSI`
+                : simState.lowAirWarning
+                ? `LOW AIR ${truckAirPsi} PSI`
+                : `AIR ${truckAirPsi} PSI`}
+            </span>
+
+            <button
+              type="button"
+              {...instantPointerButton(() => {
+                const idx = truckFleetCargoOrder.indexOf(truckCargoLoad);
+                onSetTruckCargo?.(truckFleetCargoOrder[(idx + 1) % truckFleetCargoOrder.length]);
+              })}
+              title="Tap to cycle trailer / container weight"
+              className="touch-none min-h-[24px] px-2 rounded border border-sky-400/45 bg-sky-500/15 text-sky-200 font-semibold cursor-pointer whitespace-nowrap"
+            >
+              Load: {truckCargo.shortLabel}
+            </button>
+
+            <div className="flex items-center gap-0.5 rounded bg-black/45 border border-white/10 p-0.5">
+              {(['ECO', 'STANDARD', 'POWER'] as TruckDriveMode[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  {...instantPointerButton(() => onSetTruckDriveMode?.(m))}
+                  className={`touch-none min-h-[22px] px-1.5 rounded text-[9px] font-bold cursor-pointer ${
+                    truckDriveMode === m
+                      ? m === 'POWER'
+                        ? 'bg-orange-500/30 text-orange-200 border border-orange-400/60'
+                        : m === 'ECO'
+                        ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/60'
+                        : 'bg-sky-500/25 text-sky-100 border border-sky-400/60'
+                      : 'text-slate-400 hover:text-white border border-transparent'
+                  }`}
+                >
+                  {m === 'STANDARD' ? 'STD' : m === 'POWER' ? 'PWR' : 'ECO'}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-0.5 rounded bg-black/45 border border-white/10 p-0.5">
+              <span className="text-[9px] font-bold text-amber-300 px-1">
+                {spec.hasJakeBrake ? 'JAKE' : 'RET'}
+              </span>
+              {([0, 1, 2, 3] as RetarderStage[]).map((stg) => (
+                <button
+                  key={stg}
+                  type="button"
+                  {...instantPointerButton(() => onSetRetarderStage?.(stg))}
+                  className={`touch-none min-h-[22px] min-w-[22px] px-1 rounded text-[9px] font-bold cursor-pointer ${
+                    truckRetarder === stg
+                      ? stg === 0
+                        ? 'bg-slate-600/50 text-white border border-white/25'
+                        : 'bg-amber-500/30 text-amber-200 border border-amber-400/70'
+                      : 'text-slate-400 hover:text-white border border-transparent'
+                  }`}
+                >
+                  {stg === 0 ? 'OFF' : stg}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null;
 
         // Real Interactive Gated / H-Gate / Paddle Shifter mounted right on main dock controls
         const mainDockShifterBlock = (
@@ -2773,8 +2911,9 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         )}
                         <span>·</span>
                         <span>
-                          Out {ambientTempC}° · Cab {simState.cabinTempC.toFixed(0)}° · Cool{' '}
-                          {Math.round(simState.coolantTempC)}°C
+                          {isBike
+                            ? `Out ${ambientTempC}° · Cool ${Math.round(simState.coolantTempC)}°C`
+                            : `Out ${ambientTempC}° · Cab ${simState.cabinTempC.toFixed(0)}° · Cool ${Math.round(simState.coolantTempC)}°C`}
                         </span>
                         <span>·</span>
                         <span
@@ -2842,15 +2981,20 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                   {/* Column 1: Compact Key Ignition, Headlight Stalk, Turn Signals, Handbrake, Brake Hold & Body */}
                   <div className="lg:col-span-6 flex flex-col gap-2 font-mono-tabular">
                     <div className="rounded-xl bg-[#0d121b] border border-white/10 p-2 flex flex-col gap-2">
-                      <div className="w-full max-w-[310px]">
+                      <div className="w-full max-w-[360px]">
                         <IgnitionKeyModule
                           state={simState}
                           compact
+                          hasKickStarter={spec.hasKickStarter}
+                          hasCarbChoke={spec.hasCarbChoke}
                           onInsertKey={onInsertKey}
                           onRemoveKey={onRemoveKey}
                           onSetIgnition={onSetIgnition}
                           onCrankStart={onCrankStart}
                           onCrankEnd={onCrankEnd}
+                          onKickStroke={onKickStroke}
+                          onKickLeverPos={onKickLeverPos}
+                          onSetChoke={onSetChoke}
                         />
                       </div>
 
@@ -2874,17 +3018,19 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                             </button>
                           ))}
                         </div>
-                        <button
-                          type="button"
-                          {...scrollSafePointerButton(onToggleFogLights)}
-                          className={`touch-pan-y min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
-                            simState.fogLights
-                              ? 'bg-amber-500/25 border-amber-400/60 text-amber-100'
-                              : 'bg-black/40 border-white/12 text-slate-300'
-                          }`}
-                        >
-                          Fog
-                        </button>
+                        {!isBike && (
+                          <button
+                            type="button"
+                            {...scrollSafePointerButton(onToggleFogLights)}
+                            className={`touch-pan-y min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                              simState.fogLights
+                                ? 'bg-amber-500/25 border-amber-400/60 text-amber-100'
+                                : 'bg-black/40 border-white/12 text-slate-300'
+                            }`}
+                          >
+                            Fog
+                          </button>
+                        )}
                         <button
                           type="button"
                           {...scrollSafePointerButton(onToggleHighBeam)}
@@ -2898,8 +3044,8 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         </button>
                       </div>
 
-                      {/* Turn Signals (Left / Hazard / Right) + Handbrake + Brake Hold */}
-                      <div className="grid grid-cols-5 gap-1">
+                      {/* Turn Signals (Left / Hazard / Right) + Handbrake (car/truck) + Brake Hold */}
+                      <div className={`grid gap-1 ${isBike ? 'grid-cols-4' : 'grid-cols-5'}`}>
                         <button
                           type="button"
                           {...scrollSafePointerButton(() => onToggleTurn('LEFT'))}
@@ -2936,17 +3082,19 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                           <span>R</span>
                           <ChevronRight className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          {...scrollSafePointerButton(onToggleParkingBrake)}
-                          className={`touch-pan-y min-h-[30px] rounded-lg border text-[10px] font-bold cursor-pointer whitespace-nowrap ${
-                            simState.parkingBrake
-                              ? 'bg-red-500/30 border-red-400 text-red-100'
-                              : 'bg-black/40 border-white/12 text-slate-300'
-                          }`}
-                        >
-                          {simState.parkingBrake ? 'P-Brk ON' : 'P-Brk'}
-                        </button>
+                        {!isBike && (
+                          <button
+                            type="button"
+                            {...scrollSafePointerButton(onToggleParkingBrake)}
+                            className={`touch-pan-y min-h-[30px] rounded-lg border text-[10px] font-bold cursor-pointer whitespace-nowrap ${
+                              simState.parkingBrake
+                                ? 'bg-red-500/30 border-red-400 text-red-100'
+                                : 'bg-black/40 border-white/12 text-slate-300'
+                            }`}
+                          >
+                            {simState.parkingBrake ? 'P-Brk ON' : 'P-Brk'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           {...scrollSafePointerButton(onToggleBrakeHold)}
@@ -2960,77 +3108,79 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         </button>
                       </div>
 
-                      {/* Body Hardware & Climate Shortcut Row */}
-                      <div className="flex flex-wrap gap-1">
-                        <button
-                          type="button"
-                          {...scrollSafePointerButton(() => setHoodOpen((h) => !h))}
-                          className={`touch-pan-y min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                            hoodOpen
-                              ? 'bg-amber-500/25 border-amber-400/60 text-amber-100'
-                              : 'bg-black/40 border-white/12 text-slate-300'
-                          }`}
-                        >
-                          <Wrench className="w-3 h-3" />
-                          <span>{hoodOpen ? 'Close Hood' : 'Open Hood'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          {...scrollSafePointerButton(onToggleDoor)}
-                          className={`touch-pan-y min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                            simState.doorOpen
-                              ? 'bg-red-500/25 border-red-400/60 text-red-100'
-                              : 'bg-black/40 border-white/12 text-slate-300'
-                          }`}
-                        >
-                          <DoorOpen className="w-3 h-3" />
-                          <span>{simState.doorOpen ? 'Door Open' : 'Door'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          {...scrollSafePointerButton(onToggleSeatbelt)}
-                          className={`touch-pan-y min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
-                            simState.seatbeltFastened
-                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                              : 'bg-red-500/20 border-red-400/50 text-red-200'
-                          }`}
-                        >
-                          <ShieldCheck className="w-3 h-3" />
-                          <span>{simState.seatbeltFastened ? 'Belt On' : 'Belt Off'}</span>
-                        </button>
-                        <div className="flex items-center rounded-lg bg-black/40 border border-white/12 overflow-hidden">
+                      {/* Body Hardware & Climate Shortcut Row (hidden for open-air motorbikes) */}
+                      {!isBike && (
+                        <div className="flex flex-wrap gap-1">
                           <button
                             type="button"
-                            {...scrollSafePointerButton(() => onStepWindow(-25))}
-                            className="touch-pan-y min-h-[30px] px-1.5 text-[10px] text-slate-300 hover:bg-white/10 cursor-pointer"
-                            title="Roll Window Up"
+                            {...scrollSafePointerButton(() => setHoodOpen((h) => !h))}
+                            className={`touch-pan-y min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                              hoodOpen
+                                ? 'bg-amber-500/25 border-amber-400/60 text-amber-100'
+                                : 'bg-black/40 border-white/12 text-slate-300'
+                            }`}
                           >
-                            −
+                            <Wrench className="w-3 h-3" />
+                            <span>{hoodOpen ? 'Close Hood' : 'Open Hood'}</span>
                           </button>
-                          <span className="px-1.5 text-[10px] text-slate-300 whitespace-nowrap">
-                            Win {windowCrack}%
-                          </span>
                           <button
                             type="button"
-                            {...scrollSafePointerButton(() => onStepWindow(25))}
-                            className="touch-pan-y min-h-[30px] px-1.5 text-[10px] text-slate-300 hover:bg-white/10 cursor-pointer"
-                            title="Roll Window Down"
+                            {...scrollSafePointerButton(onToggleDoor)}
+                            className={`touch-pan-y min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                              simState.doorOpen
+                                ? 'bg-red-500/25 border-red-400/60 text-red-100'
+                                : 'bg-black/40 border-white/12 text-slate-300'
+                            }`}
                           >
-                            +
+                            <DoorOpen className="w-3 h-3" />
+                            <span>{simState.doorOpen ? 'Door Open' : 'Door'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            {...scrollSafePointerButton(onToggleSeatbelt)}
+                            className={`touch-pan-y min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                              simState.seatbeltFastened
+                                ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                                : 'bg-red-500/20 border-red-400/50 text-red-200'
+                            }`}
+                          >
+                            <ShieldCheck className="w-3 h-3" />
+                            <span>{simState.seatbeltFastened ? 'Belt On' : 'Belt Off'}</span>
+                          </button>
+                          <div className="flex items-center rounded-lg bg-black/40 border border-white/12 overflow-hidden">
+                            <button
+                              type="button"
+                              {...scrollSafePointerButton(() => onStepWindow(-25))}
+                              className="touch-pan-y min-h-[30px] px-1.5 text-[10px] text-slate-300 hover:bg-white/10 cursor-pointer"
+                              title="Roll Window Up"
+                            >
+                              −
+                            </button>
+                            <span className="px-1.5 text-[10px] text-slate-300 whitespace-nowrap">
+                              Win {windowCrack}%
+                            </span>
+                            <button
+                              type="button"
+                              {...scrollSafePointerButton(() => onStepWindow(25))}
+                              className="touch-pan-y min-h-[30px] px-1.5 text-[10px] text-slate-300 hover:bg-white/10 cursor-pointer"
+                              title="Roll Window Down"
+                            >
+                              +
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            {...scrollSafePointerButton(onOpenAc)}
+                            className={`touch-pan-y min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
+                              simState.acCompressorEngaged
+                                ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                                : 'bg-black/40 border-white/12 text-slate-200'
+                            }`}
+                          >
+                            A/C {simState.acFanSpeed > 0 ? `${Math.round(simState.acSetTempC)}°` : 'Off'}
                           </button>
                         </div>
-                        <button
-                          type="button"
-                          {...scrollSafePointerButton(onOpenAc)}
-                          className={`touch-pan-y min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${
-                            simState.acCompressorEngaged
-                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                              : 'bg-black/40 border-white/12 text-slate-200'
-                          }`}
-                        >
-                          A/C {simState.acFanSpeed > 0 ? `${Math.round(simState.acSetTempC)}°` : 'Off'}
-                        </button>
-                      </div>
+                      )}
                     </div>
                   </div>
 
@@ -3066,7 +3216,12 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                         {/* Shift Control Mode */}
                         {simState.transmissionType !== 'CVT' && (
                           <div className="flex items-center rounded-lg bg-black/50 border border-white/10 p-0.5 gap-0.5">
-                            {(isManual
+                            {(isBike
+                              ? ([
+                                  { id: 'H_GATE', label: 'Foot' },
+                                  { id: 'CLUTCH', label: 'Clutch' },
+                                ] as { id: ManualControlMode; label: string }[])
+                              : isManual
                               ? ([
                                   { id: 'H_GATE', label: 'H-Gate' },
                                   { id: 'CLUTCH', label: 'Clutch' },
@@ -3302,9 +3457,26 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                   ) : (
                     <ChevronUp className="w-3.5 h-3.5 text-sky-400" />
                   )}
-                  <span>{drawerOpen ? 'Close Car Systems' : 'Key, Lights & Car Systems'}</span>
+                  <span>
+                    {drawerOpen
+                      ? isBike
+                        ? 'Close Bike Systems'
+                        : isSemi
+                        ? 'Close Truck Systems'
+                        : 'Close Car Systems'
+                      : isBike
+                      ? spec.hasKickStarter
+                        ? 'Key, Kick, Choke & Lights'
+                        : 'Key, Lights & Bike Systems'
+                      : isSemi
+                      ? 'Key, Air, Lights & Truck Systems'
+                      : 'Key, Lights & Car Systems'}
+                  </span>
                 </button>
               </div>
+
+              {/* Semi-Truck Cargo, Air Brake & Retarder Quick Bar */}
+              {truckFleetStripBlock}
 
               {/* Phone Landscape Spacious Quick-Controls Row (Eliminates cramped 2-col misinputs!) */}
               {isPhoneLandscape && (
@@ -3343,6 +3515,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                     onToggleDoor={onToggleDoor}
                     onToggleTurn={onToggleTurn}
                     onResetFuelAvg={onResetFuelAvg}
+                    flashActive={flashActive}
                   />
                 </div>
 
@@ -3358,7 +3531,7 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                   </div>
                 )}
 
-                {/* Right: Real Gated / H-Gate Shifter + Quick Controls (desktop/tablet) + Ribbed Metallic Pedals */}
+                {/* Right: Bike Twist-Grip/Levers/Foot Shifter OR Car Shifter + Pedals */}
                 <div
                   className={`order-3 flex items-end ${
                     isPhoneLandscape
@@ -3366,13 +3539,31 @@ export const Drive3DView: React.FC<Drive3DViewProps> = ({
                       : 'gap-2 sm:gap-2.5 shrink-0'
                   }`}
                 >
-                  {mainDockShifterBlock}
                   {!isPhoneLandscape && (
                     <div className="hidden sm:flex items-end">
                       {quickDockControlsBlock}
                     </div>
                   )}
-                  {pedalsBlock}
+                  {isBike ? (
+                    <BikeControls
+                      variant="drive3d"
+                      compact
+                      state={simState}
+                      engineVariant={engineVariant}
+                      manualControlMode={manualControlMode}
+                      onSelectGear={onSelectGear}
+                      onPaddleShift={onPaddleShift}
+                      onThrottleChange={onThrottleChange}
+                      onBrakeChange={onBrakeChange}
+                      onClutchChange={onClutchChange}
+                      onToggleBrakeHold={onToggleBrakeHold}
+                    />
+                  ) : (
+                    <>
+                      {mainDockShifterBlock}
+                      {pedalsBlock}
+                    </>
+                  )}
                 </div>
               </div>
             </div>

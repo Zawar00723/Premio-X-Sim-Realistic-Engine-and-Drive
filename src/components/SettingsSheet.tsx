@@ -29,7 +29,7 @@ import {
   PersistedAppProfile,
 } from '../utils/settingsStorage';
 import { ENGINE_LIST, EngineCategory, getEngineSpec } from '../engine/engineCatalog';
-import { areGarageModsStock, computeVehicleStatsComparison } from '../engine/garageMods';
+import { areGarageModsStock, computeVehicleStatsComparison, isSemiTruckVariant } from '../engine/garageMods';
 import { getEngineSpecs, getGlowPlugCycleInfo, getRequiredCrankTime } from '../engine/premioPhysics';
 import {
   AudioMixerSettings,
@@ -43,7 +43,9 @@ import {
   MechanicalConditionSettings,
   SimulatorSettings,
   SimulatorState,
+  TRUCK_CARGO_PRESETS,
   TransmissionOverride,
+  TruckCargoLoad,
 } from '../types/simulator';
 import {
   instantPointerButton,
@@ -261,9 +263,14 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
     settings.transmissionOverride,
     settings.mods
   );
+  const isBike = spec.vehicleKind === 'BIKE';
+  const isSemi = isSemiTruckVariant(settings.engineVariant);
   const isModdedBuild = !areGarageModsStock(settings.mods);
   const isManualEffective =
-    effectiveSpec.transmissionType === '5MT' || effectiveSpec.transmissionType === '6MT';
+    effectiveSpec.transmissionType === '4MT' ||
+    effectiveSpec.transmissionType === '5MT' ||
+    effectiveSpec.transmissionType === '6MT' ||
+    effectiveSpec.transmissionType === '16MT';
   const isCvtEffective = effectiveSpec.transmissionType === 'CVT';
   const isPremio =
     settings.engineVariant === '1ZZ-FE' ||
@@ -431,7 +438,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
 
                 {/* Category filter tabs */}
                 <div className="flex flex-wrap gap-1.5 mb-3">
-                  {(['All', 'Toyota', 'VTEC', 'V8 & Diesel', 'Turbo & Icons'] as const).map(
+                  {(['All', 'Toyota', 'VTEC', 'V8 & Diesel', 'Turbo & Icons', 'Trucks', 'Motorbikes'] as const).map(
                     (cat) => {
                       const isCatActive = selectedCategory === cat;
                       return (
@@ -502,6 +509,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   </span>
                 </div>
 
+                {!isBike && !isSemi ? (
                 <div>
                   <div className="text-[11px] font-medium text-slate-400 mb-1.5">
                     Gearbox Type
@@ -535,7 +543,15 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     })}
                   </div>
                 </div>
+                ) : (
+                  <div className="rounded-lg bg-black/30 border border-white/[0.06] p-2.5 text-xs text-slate-400">
+                    {isBike
+                      ? `${spec.vehicleTitle} uses its dedicated ${spec.transmissionType} motorcycle dog-box with handlebar clutch & foot shift.`
+                      : `${spec.vehicleTitle} uses its dedicated ${spec.transmissionType} heavy commercial transmission (${spec.transmissionLabel}).`}
+                  </div>
+                )}
 
+                {!isBike && (
                 <div>
                   <div className="text-[11px] font-medium text-slate-400 mb-1.5">
                     Shift Control Style
@@ -550,12 +566,12 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                         [
                           {
                             id: 'H_GATE',
-                            title: 'H-Gate (Simple)',
-                            desc: 'Drag H-pattern stick · auto-clutch',
+                            title: effectiveSpec.transmissionType === '16MT' ? 'Sequential Range/Split' : 'H-Gate (Simple)',
+                            desc: effectiveSpec.transmissionType === '16MT' ? '16-speed +/- auto-clutch shift' : 'Drag H-pattern stick · auto-clutch',
                           },
                           {
                             id: 'CLUTCH',
-                            title: 'H-Gate + Clutch',
+                            title: effectiveSpec.transmissionType === '16MT' ? '16-Spd + Clutch' : 'H-Gate + Clutch',
                             desc: 'Real clutch pedal · bite, launch & stall',
                           },
                           {
@@ -594,12 +610,12 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                           {
                             id: 'H_GATE',
                             title: 'Auto Shifter',
-                            desc: 'Classic P-R-N-D gate / linear selector',
+                            desc: isSemi ? 'P-R-N-D-M commercial selector' : 'Classic P-R-N-D gate / linear selector',
                           },
                           {
                             id: 'PADDLES',
                             title: '+ / − Paddle Shifters',
-                            desc: 'Manual M1–M6 gear lock with + and −',
+                            desc: isSemi ? 'Manual M1–M12/M16 hold with + and −' : 'Manual M1–M6 gear lock with + and −',
                           },
                         ] as { id: ManualControlMode; title: string; desc: string }[]
                       ).map((mode) => {
@@ -628,6 +644,41 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                     </div>
                   )}
                 </div>
+                )}
+
+                {isSemi && (
+                  <div className="pt-2.5 border-t border-white/[0.06] space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-slate-200">
+                        Semi-Trailer &amp; Container Load
+                      </span>
+                      <span className="text-xs font-mono-tabular text-sky-300">
+                        {Math.round((spec.vehicleMassKg + TRUCK_CARGO_PRESETS[settings.truckCargoLoad].addedMassKg) / 1000 * 10) / 10} t GCW
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {(Object.keys(TRUCK_CARGO_PRESETS) as TruckCargoLoad[]).map((loadKey) => {
+                        const preset = TRUCK_CARGO_PRESETS[loadKey];
+                        const active = settings.truckCargoLoad === loadKey;
+                        return (
+                          <button
+                            key={loadKey}
+                            type="button"
+                            {...scrollSafePointerButton(() => onUpdateSettings({ truckCargoLoad: loadKey }))}
+                            className={`touch-pan-y p-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-sky-500/20 border-sky-400/65 text-white'
+                                : 'tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white'
+                            }`}
+                          >
+                            <div className="text-xs font-semibold">{preset.label}</div>
+                            <div className="text-[10.5px] text-slate-400">{preset.badgeDesc}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between pt-2.5 border-t border-white/[0.06] gap-3">
                   <div>
@@ -938,7 +989,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                 </button>
               </div>
 
-              {/* Driver Power Window & Live Cabin Temp Effect */}
+              {/* Driver Power Window (Cars/Trucks only; Bikes are open-air) */}
+              {!isBike ? (
               <div className="rounded-xl tex-dash-vinyl border border-white/[0.08] p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <label
@@ -999,6 +1051,11 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   ))}
                 </div>
               </div>
+              ) : (
+                <div className="rounded-xl tex-dash-vinyl border border-white/[0.08] p-4 text-xs text-slate-400">
+                  Open-Air Motorcycle — no windows, doors, or cab A/C system. Ambient temperature ({settings.ambientTempC}°C) and wind exposure apply directly.
+                </div>
+              )}
 
               {/* Road Surface Grip */}
               <div className="rounded-xl tex-dash-vinyl border border-white/[0.08] p-4">
@@ -1681,28 +1738,32 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({
                   Cabin &amp; Maintenance Controls
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    {...scrollSafePointerButton(onToggleDoor)}
-                    className={`touch-pan-y min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
-                      state.doorOpen
-                        ? 'bg-red-500/20 border-red-400/50 text-red-200'
-                        : 'tex-abs-switch border-white/[0.08] text-slate-300'
-                    }`}
-                  >
-                    {state.doorOpen ? 'Door: Open' : 'Door: Closed'}
-                  </button>
-                  <button
-                    type="button"
-                    {...scrollSafePointerButton(onToggleSeatbelt)}
-                    className={`touch-pan-y min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
-                      state.seatbeltFastened
-                        ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
-                        : 'tex-abs-switch border-white/[0.08] text-slate-300'
-                    }`}
-                  >
-                    {state.seatbeltFastened ? 'Seatbelt: Buckled' : 'Seatbelt: Unbuckled'}
-                  </button>
+                  {!isBike && (
+                    <>
+                      <button
+                        type="button"
+                        {...scrollSafePointerButton(onToggleDoor)}
+                        className={`touch-pan-y min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                          state.doorOpen
+                            ? 'bg-red-500/20 border-red-400/50 text-red-200'
+                            : 'tex-abs-switch border-white/[0.08] text-slate-300'
+                        }`}
+                      >
+                        {state.doorOpen ? 'Door: Open' : 'Door: Closed'}
+                      </button>
+                      <button
+                        type="button"
+                        {...scrollSafePointerButton(onToggleSeatbelt)}
+                        className={`touch-pan-y min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                          state.seatbeltFastened
+                            ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                            : 'tex-abs-switch border-white/[0.08] text-slate-300'
+                        }`}
+                      >
+                        {state.seatbeltFastened ? 'Seatbelt: Buckled' : 'Seatbelt: Unbuckled'}
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     {...scrollSafePointerButton(onRefuel)}

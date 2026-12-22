@@ -118,6 +118,83 @@ export function getBrandMeta(variant: EngineVariant): BrandMeta {
         stripeColor: '#f5c400',
         accentColor: '#dc2626',
       };
+    case 'ACTROS-OM471':
+      return {
+        brandName: 'Mercedes-Benz',
+        shortLabel: 'ACTROS',
+        stripeColor: '#38bdf8',
+        accentColor: '#e2e8f0',
+      };
+    case 'VOLVO-D16':
+      return {
+        brandName: 'Volvo',
+        shortLabel: 'FH16 750',
+        stripeColor: '#22d3ee',
+        accentColor: '#60a5fa',
+      };
+    case 'SCANIA-V8':
+      return {
+        brandName: 'Scania',
+        shortLabel: 'S 770 V8',
+        stripeColor: '#ef4444',
+        accentColor: '#f59e0b',
+      };
+    case 'CUMMINS-ISX':
+      return {
+        brandName: 'Kenworth',
+        shortLabel: 'ISX15',
+        stripeColor: '#f59e0b',
+        accentColor: '#ef4444',
+      };
+    case 'MAN-TGX-D26':
+      return {
+        brandName: 'MAN',
+        shortLabel: 'TGX 520',
+        stripeColor: '#f43f5e',
+        accentColor: '#cbd5e1',
+      };
+    case 'CD70-SINGLE':
+      return {
+        brandName: 'Honda',
+        shortLabel: 'CD 70',
+        stripeColor: '#ef4444',
+        accentColor: '#f8fafc',
+      };
+    case 'HARLEY-VTWIN':
+      return {
+        brandName: 'Harley-Davidson',
+        shortLabel: 'FAT BOY',
+        stripeColor: '#f97316',
+        accentColor: '#d4d4d8',
+      };
+    case 'HAYABUSA-1340':
+      return {
+        brandName: 'Suzuki',
+        shortLabel: 'HAYABUSA',
+        stripeColor: '#f97316',
+        accentColor: '#f8fafc',
+      };
+    case 'R1-CROSSPLANE':
+      return {
+        brandName: 'Yamaha',
+        shortLabel: 'YZF-R1',
+        stripeColor: '#3b82f6',
+        accentColor: '#60a5fa',
+      };
+    case 'NINJA-ZX10R':
+      return {
+        brandName: 'Kawasaki',
+        shortLabel: 'ZX-10R',
+        stripeColor: '#84cc16',
+        accentColor: '#a3e635',
+      };
+    case 'DUCATI-V4':
+      return {
+        brandName: 'Ducati',
+        shortLabel: 'V4 S',
+        stripeColor: '#ef4444',
+        accentColor: '#f8fafc',
+      };
   }
 }
 
@@ -567,6 +644,113 @@ export const BrandEmblem: React.FC<BrandEmblemProps> = ({
           >
             V12
           </text>
+        </svg>
+      );
+
+    // MERCEDES-BENZ ACTROS: Classic Three-Pointed Star Ring
+    case 'ACTROS-OM471':
+      return (
+        <svg width={size} height={size} viewBox="0 0 40 40" className={className} aria-label="Mercedes-Benz Actros emblem">
+          <circle cx="20" cy="20" r="18" fill="#0f172a" stroke="#e2e8f0" strokeWidth="2.2" />
+          <path d="M20 4.5 L22.1 18.4 L33.6 27.6 L20 22.1 L6.4 27.6 L17.9 18.4 Z" fill="#e2e8f0" />
+        </svg>
+      );
+
+    // VOLVO FH16: Iron Mark Roundel
+    case 'VOLVO-D16':
+      return (
+        <svg width={size} height={size} viewBox="0 0 40 40" className={className} aria-label="Volvo emblem">
+          <line x1="29" y1="11" x2="36" y2="4" stroke="#e2e8f0" strokeWidth="2.8" strokeLinecap="round" />
+          <polyline points="30,4 36,4 36,10" fill="none" stroke="#e2e8f0" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="19" cy="21" r="14.5" fill="#1e3a8a" stroke="#e2e8f0" strokeWidth="2.4" />
+          <rect x="6" y="17.5" width="26" height="7" rx="1.2" fill="#0f172a" stroke="#e2e8f0" strokeWidth="1" />
+          <text x="19" y="23.2" textAnchor="middle" fill="#f8fafc" fontSize="6.6" fontWeight="900" letterSpacing="0.8">VOLVO</text>
+        </svg>
+      );
+
+    // SCANIA S 770 V8: Crimson Crowned Shield
+    case 'SCANIA-V8':
+      return (
+        <svg width={size} height={size} viewBox="0 0 40 40" className={className} aria-label="Scania V8 emblem">
+          <circle cx="20" cy="20" r="18" fill="#1e293b" stroke="#cbd5e1" strokeWidth="2" />
+          <circle cx="20" cy="20" r="12.5" fill="#991b1b" stroke="#f59e0b" strokeWidth="1.4" />
+          <text x="20" y="24" textAnchor="middle" fill="#fef3c7" fontSize="11" fontWeight="900" fontStyle="italic">V8</text>
+        </svg>
+      );
+
+    // KENWORTH W900L CUMMINS ISX15: Classic Crimson Shield
+    case 'CUMMINS-ISX':
+      return (
+        <svg width={size} height={size} viewBox="0 0 40 40" className={className} aria-label="Kenworth Cummins emblem">
+          <circle cx="20" cy="20" r="18" fill="#1c1917" stroke="#f59e0b" strokeWidth="2" />
+          <rect x="8" y="12" width="24" height="16" rx="4" fill="#b91c1c" />
+          <text x="20" y="23.5" textAnchor="middle" fill="#fef3c7" fontSize="9.5" fontWeight="900" letterSpacing="0.8">KW</text>
+        </svg>
+      );
+
+    // MAN TGX: Bold Chrome Lion Crest
+    case 'MAN-TGX-D26':
+      return (
+        <svg width={size} height={size} viewBox="0 0 40 40" className={className} aria-label="MAN TGX emblem">
+          <rect x="3" y="8" width="34" height="24" rx="5" fill="#0f172a" stroke="#e2e8f0" strokeWidth="1.8" />
+          <text x="20" y="24.5" textAnchor="middle" fill="#f8fafc" fontSize="11.5" fontWeight="900" letterSpacing="1.2">MAN</text>
+          <rect x="7" y="27" width="26" height="2.2" fill="#e11d48" />
+        </svg>
+      );
+
+    // HONDA CD 70: Iconic Red Wing Badge
+    case 'CD70-SINGLE':
+      return (
+        <svg width={size} height={size} viewBox="0 0 40 40" className={className} aria-label="Honda CD 70 emblem">
+          <circle cx="20" cy="20" r="18" fill="#b91c1c" stroke="#f8fafc" strokeWidth="2" />
+          <text x="20" y="19" textAnchor="middle" fill="#f8fafc" fontSize="7.5" fontWeight="900" letterSpacing="0.6">CD</text>
+          <text x="20" y="29" textAnchor="middle" fill="#fef08a" fontSize="11" fontWeight="900">70</text>
+        </svg>
+      );
+
+    // HARLEY-DAVIDSON: Bar & Shield
+    case 'HARLEY-VTWIN':
+      return (
+        <svg width={size} height={size} viewBox="0 0 40 40" className={className} aria-label="Harley-Davidson emblem">
+          <path d="M9 10 L31 10 L30 24 L20 33 L10 24 Z" fill="#18181b" stroke="#f97316" strokeWidth="2.2" />
+          <rect x="3" y="16" width="34" height="8" rx="1.5" fill="#f97316" stroke="#18181b" strokeWidth="1.2" />
+          <text x="20" y="22.3" textAnchor="middle" fill="#18181b" fontSize="6.4" fontWeight="900" letterSpacing="0.5">H-D</text>
+        </svg>
+      );
+
+    // SUZUKI HAYABUSA: Crimson 'S'
+    case 'HAYABUSA-1340':
+      return (
+        <svg width={size} height={size} viewBox="0 0 40 40" className={className} aria-label="Suzuki Hayabusa emblem">
+          <circle cx="20" cy="20" r="18" fill="#111827" stroke="#f97316" strokeWidth="2" />
+          <text x="20" y="27" textAnchor="middle" fill="#ef4444" fontSize="22" fontWeight="900" fontStyle="italic">S</text>
+        </svg>
+      );
+
+    // YAMAHA YZF-R1: Tuning Fork Roundel
+    case 'R1-CROSSPLANE':
+      return (
+        <svg width={size} height={size} viewBox="0 0 40 40" className={className} aria-label="Yamaha R1 emblem">
+          <circle cx="20" cy="20" r="18" fill="#1d4ed8" stroke="#f8fafc" strokeWidth="2" />
+          <text x="20" y="26" textAnchor="middle" fill="#f8fafc" fontSize="15" fontWeight="900" fontStyle="italic">R1</text>
+        </svg>
+      );
+
+    // KAWASAKI NINJA ZX-10R: Lime Green KRT Badge
+    case 'NINJA-ZX10R':
+      return (
+        <svg width={size} height={size} viewBox="0 0 40 40" className={className} aria-label="Kawasaki Ninja emblem">
+          <circle cx="20" cy="20" r="18" fill="#14532d" stroke="#84cc16" strokeWidth="2.2" />
+          <text x="20" y="25" textAnchor="middle" fill="#a3e635" fontSize="12.5" fontWeight="900" fontStyle="italic">ZX</text>
+        </svg>
+      );
+
+    // DUCATI PANIGALE V4 S: Corsa Rosso Shield
+    case 'DUCATI-V4':
+      return (
+        <svg width={size} height={size} viewBox="0 0 40 40" className={className} aria-label="Ducati V4 emblem">
+          <path d="M9 7 L31 7 L30 23 Q20 34 20 34 Q20 34 10 23 Z" fill="#dc2626" stroke="#f8fafc" strokeWidth="2" />
+          <text x="20" y="23" textAnchor="middle" fill="#f8fafc" fontSize="11.5" fontWeight="900" fontStyle="italic">V4</text>
         </svg>
       );
   }

@@ -42,6 +42,7 @@ import {
 } from './engine/engineCatalog';
 import {
   areGarageModsStock,
+  isSemiTruckVariant,
   loadModsForVehicle,
   saveModsForVehicle,
 } from './engine/garageMods';
@@ -52,10 +53,12 @@ import {
   getRequiredCrankTime,
   GLOW_READY_TEMP_C,
   LOW_BATTERY_START_CHARGE,
+  performKickStarterStroke,
   ServiceWearDeltas,
   stepSimulatorPhysics,
 } from './engine/premioPhysics';
 import {
+  AT12_GEAR_ORDER,
   AT6_GEAR_ORDER,
   BuzzerMode,
   CVT_GEAR_ORDER,
@@ -70,15 +73,20 @@ import {
   IgnitionState,
   ManualControlMode,
   MechanicalConditionSettings,
+  MT4_GEAR_ORDER,
   MT5_GEAR_ORDER,
   MT_GEAR_ORDER,
   OdoMode,
+  RetarderStage,
   RoadSurface,
   SimulatorInputs,
   SimulatorSettings,
   SimulatorState,
   SpeedUnit,
   TransferCaseMode,
+  TRUCK_CARGO_PRESETS,
+  TruckCargoLoad,
+  TruckDriveMode,
   TurnSignalMode,
 } from './types/simulator';
 import {
@@ -118,7 +126,10 @@ export default function App() {
       initSettings.mods
     );
     const isManualInit =
-      initEffSpec.transmissionType === '5MT' || initEffSpec.transmissionType === '6MT';
+      initEffSpec.transmissionType === '4MT' ||
+      initEffSpec.transmissionType === '5MT' ||
+      initEffSpec.transmissionType === '6MT' ||
+      initEffSpec.transmissionType === '16MT';
     const savedOdo = loadVehicleOdometer(initSettings.engineVariant);
     return {
       ...base,
@@ -486,6 +497,7 @@ export default function App() {
         deadBatteryClick,
         shiftAlertBeep,
         acCompressorEvent,
+        airBrakeEvent,
         misfirePopTriggered,
         exhaustPopTriggered,
         exhaustPopFlame,
@@ -637,6 +649,11 @@ export default function App() {
       if (gearGrindOccurred) {
         audioRef.current?.playGearGrind();
         triggerHaptic([35, 20, 40]);
+      }
+
+      if (airBrakeEvent) {
+        audioRef.current?.playAirBrakeRelease(airBrakeEvent);
+        triggerHaptic(airBrakeEvent === 'PARK_APPLY' ? [30, 20, 30] : 14);
       }
 
       if (serviceWearDeltas) {
@@ -959,6 +976,18 @@ export default function App() {
   const handleCrankStart = useCallback(() => {
     ensureAudio();
     const cur = stateRef.current;
+    const spec = getEngineSpec(settingsRef.current.engineVariant);
+    if (spec.hasKickStarter) {
+      applyStateUpdate((prev) => ({
+        ...prev,
+        lastEventMessage: !prev.keyInIgnition
+          ? 'Insert key and turn to ON first'
+          : prev.ignition !== 'ON'
+          ? 'Turn ignition key to ON, then pull Kick Starter ↓'
+          : 'No electric starter — pull Kick Starter lever ↓',
+      }));
+      return;
+    }
     if (!cur.keyInIgnition) {
       applyStateUpdate((prev) => ({
         ...prev,
@@ -967,7 +996,11 @@ export default function App() {
       return;
     }
     inputsRef.current.cranking = true;
-    const isManualCur = cur.transmissionType === '5MT' || cur.transmissionType === '6MT';
+    const isManualCur =
+      cur.transmissionType === '4MT' ||
+      cur.transmissionType === '5MT' ||
+      cur.transmissionType === '6MT' ||
+      cur.transmissionType === '16MT';
     const clutchCrankOk =
       isManualCur &&
       settingsRef.current.manualControlMode === 'CLUTCH' &&
@@ -1014,6 +1047,10 @@ export default function App() {
     (gear: GearSelector) => {
       ensureAudio();
       const prev = stateRef.current;
+      const spec = getEngineSpec(settingsRef.current.engineVariant);
+      if (spec.vehicleKind === 'BIKE' && (gear === 'R' || gear === 'P')) {
+        return;
+      }
       if (gear === prev.gearSelector) {
         if (prev.manualLockGear !== null && (gear === 'D' || gear === 'S')) {
           audioRef.current?.playStalkClick();
@@ -1039,9 +1076,22 @@ export default function App() {
         return;
       }
 
-      const isManualTrans = prev.transmissionType === '5MT' || prev.transmissionType === '6MT';
-      const isClutchMode = isManualTrans && settingsRef.current.manualControlMode === 'CLUTCH';
-      if (isClutchMode && prev.isRunning && gear !== 'N' && prev.clutch < 0.42 && inputsRef.current.clutch < 0.42) {
+      const isManualTrans =
+        prev.transmissionType === '4MT' ||
+        prev.transmissionType === '5MT' ||
+        prev.transmissionType === '6MT' ||
+        prev.transmissionType === '16MT';
+      const isClutchMode =
+        isManualTrans &&
+        (settingsRef.current.manualControlMode === 'CLUTCH' || spec.vehicleKind === 'BIKE');
+      if (
+        isClutchMode &&
+        spec.vehicleKind !== 'BIKE' &&
+        prev.isRunning &&
+        gear !== 'N' &&
+        prev.clutch < 0.42 &&
+        inputsRef.current.clutch < 0.42
+      ) {
         audioRef.current?.playShiftClunk(true, true);
         triggerHaptic([24, 30, 24]);
         applyStateUpdate((s) => ({
@@ -1066,7 +1116,8 @@ export default function App() {
           gear === '6' ||
           gear === 'L' ||
           gear === 'S' ||
-          gear === 'B');
+          gear === 'B' ||
+          gear === 'M');
       const parkWhileMoving = gear === 'P' && prev.speedKmh > 2;
 
       audioRef.current?.playShiftClunk(engagingDriveOrRev || parkWhileMoving, false);
@@ -1075,7 +1126,12 @@ export default function App() {
       applyStateUpdate((s) => ({
         ...s,
         gearSelector: gear,
-        manualLockGear: null,
+        manualLockGear:
+          prev.transmissionType === '16MT' && gear === 'D'
+            ? Math.max(1, s.manualLockGear ?? 1)
+            : gear === 'M'
+            ? Math.max(1, s.actualGear || 1)
+            : null,
         brakeToShiftFlash: false,
         shiftInhibitFlash: false,
         shiftShock: parkWhileMoving ? -0.9 : engagingDriveOrRev ? 0.55 : isManualTrans ? 0.06 : 0.25,
@@ -1089,17 +1145,97 @@ export default function App() {
     (dir: -1 | 1) => {
       ensureAudio();
       const prev = stateRef.current;
+      const spec = getEngineSpec(settingsRef.current.engineVariant);
       const effSpec = getEngineSpecs(
         settingsRef.current.engineVariant,
         settingsRef.current.transmissionOverride
       );
-      const isManualTrans = prev.transmissionType === '5MT' || prev.transmissionType === '6MT';
+      const isBike = spec.vehicleKind === 'BIKE';
+
+      if (prev.transmissionType === '16MT') {
+        if (prev.gearSelector === 'R' || prev.gearSelector === 'N' || prev.gearSelector === 'P') {
+          if (dir === 1) {
+            if (prev.gearSelector === 'R') {
+              handleSelectGear('N');
+            } else {
+              if (
+                settingsRef.current.manualControlMode === 'CLUTCH' &&
+                prev.isRunning &&
+                prev.clutch < 0.42 &&
+                inputsRef.current.clutch < 0.42
+              ) {
+                audioRef.current?.playShiftClunk(true, true);
+                applyStateUpdate((s) => ({
+                  ...s,
+                  shiftInhibitFlash: true,
+                  lastEventMessage: 'Press Clutch pedal to select 1st!',
+                }));
+                return;
+              }
+              audioRef.current?.playShiftClunk(true, false);
+              triggerHaptic(22);
+              applyStateUpdate((s) => ({
+                ...s,
+                gearSelector: 'D',
+                manualLockGear: 1,
+                shiftInhibitFlash: false,
+                lastEventMessage: 'Eaton 16MT · Gear 1',
+              }));
+            }
+          } else if (prev.gearSelector === 'N' && prev.speedKmh < 8) {
+            handleSelectGear('R');
+          }
+          return;
+        }
+        if (
+          settingsRef.current.manualControlMode === 'CLUTCH' &&
+          prev.isRunning &&
+          prev.clutch < 0.42 &&
+          inputsRef.current.clutch < 0.42
+        ) {
+          audioRef.current?.playShiftClunk(true, true);
+          triggerHaptic([20, 24, 20]);
+          applyStateUpdate((s) => ({
+            ...s,
+            shiftInhibitFlash: true,
+            lastEventMessage: 'Press Clutch to split/shift gear!',
+          }));
+          return;
+        }
+        const curG = Math.max(1, Math.min(16, prev.manualLockGear ?? (prev.actualGear > 0 ? prev.actualGear : 1)));
+        if (dir === -1 && curG === 1) {
+          if (prev.speedKmh < 8) {
+            handleSelectGear('N');
+          }
+          return;
+        }
+        const nextG = Math.max(1, Math.min(16, curG + dir));
+        if (nextG === curG) return;
+        audioRef.current?.playShiftClunk(false, false);
+        triggerHaptic(18);
+        applyStateUpdate((s) => ({
+          ...s,
+          gearSelector: 'D',
+          manualLockGear: nextG,
+          shiftInhibitFlash: false,
+          shiftShock: dir === 1 ? 0.16 : -0.14,
+          lastEventMessage: `Eaton 16MT · Gear ${nextG}/16`,
+        }));
+        return;
+      }
+
+      const isManualTrans =
+        prev.transmissionType === '4MT' ||
+        prev.transmissionType === '5MT' ||
+        prev.transmissionType === '6MT';
 
       if (isManualTrans) {
         const order: GearSelector[] =
-          prev.transmissionType === '5MT'
-            ? ['R', 'N', '1', '2', '3', '4', '5']
-            : ['R', 'N', '1', '2', '3', '4', '5', '6'];
+          prev.transmissionType === '4MT'
+            ? ['N', '1', '2', '3', '4']
+            : prev.transmissionType === '5MT'
+            ? (isBike ? ['N', '1', '2', '3', '4', '5'] : ['R', 'N', '1', '2', '3', '4', '5'])
+            : (isBike ? ['N', '1', '2', '3', '4', '5', '6'] : ['R', 'N', '1', '2', '3', '4', '5', '6']);
         const idx = order.indexOf(prev.gearSelector);
         if (idx < 0) {
           handleSelectGear('N');
@@ -1119,6 +1255,7 @@ export default function App() {
           return;
         }
         if (prev.gearSelector === 'N') {
+          if (isBike) return;
           if (prev.speedKmh < 8) {
             handleSelectGear('R');
           } else {
@@ -1130,7 +1267,7 @@ export default function App() {
           }
           return;
         }
-        if (idx > 2) {
+        if (idx > 0) {
           handleSelectGear(order[idx - 1]);
         }
         return;
@@ -1138,7 +1275,7 @@ export default function App() {
 
       if (prev.transmissionType === 'CVT') return;
 
-      // Stepped Auto / DCT paddle shifting (P / R / N -> D; D / S -> M1..M4 or M1..M6)
+      // Stepped Auto / DCT / Semi-AMT paddle shifting
       if (prev.gearSelector === 'P' || prev.gearSelector === 'N' || prev.gearSelector === 'R') {
         if (dir === 1) {
           handleSelectGear(prev.gearSelector === 'R' ? 'N' : 'D');
@@ -1148,7 +1285,14 @@ export default function App() {
         return;
       }
 
-      const maxFwd = prev.transmissionType === '4AT' ? 4 : 6;
+      const maxFwd =
+        prev.transmissionType === '4AT'
+          ? 4
+          : prev.transmissionType === '12AT'
+          ? 12
+          : prev.transmissionType === '16AT'
+          ? 16
+          : 6;
       const curLock =
         prev.manualLockGear ?? Math.max(1, Math.min(maxFwd, prev.actualGear || 1));
       const nextLock = Math.max(1, Math.min(maxFwd, curLock + dir));
@@ -1179,14 +1323,15 @@ export default function App() {
       }
       triggerHaptic(dir === 1 ? 12 : 16);
 
+      const isSemiAmt = prev.transmissionType === '12AT' || prev.transmissionType === '16AT';
       applyStateUpdate((s) => ({
         ...s,
-        gearSelector: prev.gearSelector === 'S' ? 'S' : 'D',
+        gearSelector: isSemiAmt ? 'M' : prev.gearSelector === 'S' ? 'S' : 'D',
         manualLockGear: nextLock,
         shiftInhibitFlash: false,
         shiftShock: dir === 1 ? 0.2 : -0.22,
         lastEventMessage:
-          prev.manualLockGear === null ? `Paddle Shift · M${nextLock}` : null,
+          prev.manualLockGear === null ? `Manual Hold · M${nextLock}` : null,
       }));
     },
     [applyStateUpdate, ensureAudio, handleSelectGear, triggerHaptic]
@@ -1286,6 +1431,8 @@ export default function App() {
   }, [applyStateUpdate, ensureAudio, triggerHaptic]);
 
   const handleToggleDoor = useCallback(() => {
+    const spec = getEngineSpec(settingsRef.current.engineVariant);
+    if (spec.vehicleKind === 'BIKE') return;
     ensureAudio();
     const opening = !stateRef.current.doorOpen;
     if (opening) {
@@ -1332,6 +1479,78 @@ export default function App() {
       fogLights: !prev.fogLights,
     }));
   }, [applyStateUpdate, ensureAudio, triggerHaptic]);
+
+  const handleKickLeverPos = useCallback(
+    (pos: number) => {
+      applyStateUpdate((prev) =>
+        Math.abs((prev.kickLeverPos || 0) - pos) > 0.015 ? { ...prev, kickLeverPos: pos } : prev
+      );
+    },
+    [applyStateUpdate]
+  );
+
+  const handleKickStroke = useCallback(
+    (strength: number) => {
+      ensureAudio();
+      const { next, caught } = performKickStarterStroke(
+        stateRef.current,
+        settingsRef.current,
+        strength
+      );
+      audioRef.current?.playKickStarterStroke(caught);
+      triggerHaptic(caught ? [30, 20, 40] : 22);
+      applyStateUpdate(() => next);
+    },
+    [applyStateUpdate, ensureAudio, triggerHaptic]
+  );
+
+  const handleSetChoke = useCallback(
+    (level: number) => {
+      ensureAudio();
+      audioRef.current?.playStalkClick();
+      triggerHaptic(12);
+      const clamped = Math.max(0, Math.min(1, level));
+      applyStateUpdate((prev) => ({
+        ...prev,
+        chokeLevel: clamped,
+        lastEventMessage:
+          clamped >= 0.9 ? 'Carb Choke: FULL' : clamped >= 0.3 ? 'Carb Choke: HALF' : 'Carb Choke: OFF',
+      }));
+    },
+    [applyStateUpdate, ensureAudio, triggerHaptic]
+  );
+
+  const handleSetTruckDriveMode = useCallback(
+    (mode: TruckDriveMode) => {
+      ensureAudio();
+      audioRef.current?.playStalkClick();
+      triggerHaptic(12);
+      applyStateUpdate((prev) => ({
+        ...prev,
+        truckDriveMode: mode,
+        lastEventMessage: `Fleet Mode: ${mode}`,
+      }));
+    },
+    [applyStateUpdate, ensureAudio, triggerHaptic]
+  );
+
+  const handleSetRetarderStage = useCallback(
+    (stage: RetarderStage) => {
+      ensureAudio();
+      audioRef.current?.playStalkClick();
+      triggerHaptic(14);
+      const spec = getEngineSpec(settingsRef.current.engineVariant);
+      applyStateUpdate((prev) => ({
+        ...prev,
+        retarderStage: stage,
+        lastEventMessage:
+          stage === 0
+            ? `${spec.hasJakeBrake ? 'Jake Brake' : 'Retarder'}: OFF`
+            : `${spec.hasJakeBrake ? 'Jake Brake' : 'Retarder'} Stage ${stage}`,
+      }));
+    },
+    [applyStateUpdate, ensureAudio, triggerHaptic]
+  );
 
   const handleToggleZeroToHundred = useCallback(() => {
     ensureAudio();
@@ -1438,7 +1657,10 @@ export default function App() {
         const fresh = createInitialSimulatorState(next.ambientTempC, next.engineVariant);
         const savedNextOdo = loadVehicleOdometer(next.engineVariant);
         const isManualTrans =
-          nextEffSpec.transmissionType === '5MT' || nextEffSpec.transmissionType === '6MT';
+          nextEffSpec.transmissionType === '4MT' ||
+          nextEffSpec.transmissionType === '5MT' ||
+          nextEffSpec.transmissionType === '6MT' ||
+          nextEffSpec.transmissionType === '16MT';
         const resetState: SimulatorState = {
           ...fresh,
           ...savedNextOdo,
@@ -1447,7 +1669,7 @@ export default function App() {
           requiredCrankTime: getRequiredCrankTime(next.ambientTempC, next.engineVariant),
           tcsEnabled: nextSpec.hasTcs,
           espEnabled: nextSpec.hasEsp,
-          windowPosition: next.windowCrack,
+          windowPosition: nextSpec.vehicleKind === 'BIKE' ? 1.0 : next.windowCrack,
           lastEventMessage: `${nextSpec.vehicleTitle} (${nextSpec.id}) · Engine reset`,
         };
 
@@ -1456,12 +1678,26 @@ export default function App() {
         return;
       }
 
+      if (patch.truckCargoLoad !== undefined) {
+        const cargo = TRUCK_CARGO_PRESETS[patch.truckCargoLoad];
+        applyStateUpdate((s) => ({
+          ...s,
+          lastEventMessage: `Trailer Cargo: ${cargo.label}`,
+        }));
+      }
+
       if (patch.transmissionOverride !== undefined) {
         inputsRef.current.clutch = 0;
         const isMan =
-          nextEffSpec.transmissionType === '5MT' || nextEffSpec.transmissionType === '6MT';
+          nextEffSpec.transmissionType === '4MT' ||
+          nextEffSpec.transmissionType === '5MT' ||
+          nextEffSpec.transmissionType === '6MT' ||
+          nextEffSpec.transmissionType === '16MT';
         const isSixAuto =
-          nextEffSpec.transmissionType === '6AT' || nextEffSpec.transmissionType === 'DSG6';
+          nextEffSpec.transmissionType === '6AT' ||
+          nextEffSpec.transmissionType === 'DSG6' ||
+          nextEffSpec.transmissionType === '12AT' ||
+          nextEffSpec.transmissionType === '16AT';
         const isCvtNext = nextEffSpec.transmissionType === 'CVT';
         applyStateUpdate((s) => {
           let nextGear = s.gearSelector;
@@ -1491,7 +1727,8 @@ export default function App() {
               s.gearSelector === 'R' ||
               s.gearSelector === 'N' ||
               s.gearSelector === 'D' ||
-              s.gearSelector === 'S'
+              s.gearSelector === 'S' ||
+              s.gearSelector === 'M'
                 ? s.gearSelector
                 : s.speedKmh < 2
                 ? 'P'
@@ -1534,7 +1771,10 @@ export default function App() {
       } else if (patch.manualControlMode !== undefined) {
         inputsRef.current.clutch = 0;
         const isMan =
-          nextEffSpec.transmissionType === '5MT' || nextEffSpec.transmissionType === '6MT';
+          nextEffSpec.transmissionType === '4MT' ||
+          nextEffSpec.transmissionType === '5MT' ||
+          nextEffSpec.transmissionType === '6MT' ||
+          nextEffSpec.transmissionType === '16MT';
         const modeLabel =
           patch.manualControlMode === 'CLUTCH'
             ? 'H-Gate + Clutch Pedal'
@@ -2476,7 +2716,7 @@ export default function App() {
         keyFlagsRef.current.brake = true;
       } else if (e.key === 'c' || e.key === 'C') {
         const t = stateRef.current.transmissionType;
-        if ((t === '5MT' || t === '6MT') && settingsRef.current.manualControlMode === 'CLUTCH') {
+        if ((t === '4MT' || t === '5MT' || t === '6MT' || t === '16MT') && settingsRef.current.manualControlMode === 'CLUTCH') {
           keyFlagsRef.current.clutch = true;
           handleClutchChange(1);
         }
@@ -2485,15 +2725,20 @@ export default function App() {
         handleCrankStart();
       } else if (e.key === ']' || e.key === '[') {
         const t = stateRef.current.transmissionType;
-        if (settingsRef.current.manualControlMode === 'PADDLES' && t !== 'CVT') {
+        const curSpec = getEngineSpec(settingsRef.current.engineVariant);
+        if ((settingsRef.current.manualControlMode === 'PADDLES' && t !== 'CVT') || curSpec.vehicleKind === 'BIKE' || t === '16MT') {
           handlePaddleShift(e.key === ']' ? 1 : -1);
           return;
         }
         const order =
-          t === '5MT'
+          t === '4MT'
+            ? MT4_GEAR_ORDER
+            : t === '5MT'
             ? MT5_GEAR_ORDER
             : t === '6MT'
             ? MT_GEAR_ORDER
+            : t === '12AT' || t === '16AT'
+            ? AT12_GEAR_ORDER
             : t === 'DSG6'
             ? DSG_GEAR_ORDER
             : t === '6AT'
@@ -2508,22 +2753,30 @@ export default function App() {
           handleSelectGear(order[idx - 1]);
         }
       } else if (
-        (stateRef.current.transmissionType === '6MT' || stateRef.current.transmissionType === '5MT') &&
+        (stateRef.current.transmissionType === '6MT' ||
+          stateRef.current.transmissionType === '5MT' ||
+          stateRef.current.transmissionType === '4MT') &&
         (e.key === '1' ||
           e.key === '2' ||
           e.key === '3' ||
           e.key === '4' ||
-          e.key === '5' ||
+          (e.key === '5' && stateRef.current.transmissionType !== '4MT') ||
           (e.key === '6' && stateRef.current.transmissionType === '6MT'))
       ) {
         handleSelectGear(e.key as GearSelector);
       } else if (
-        (stateRef.current.transmissionType === '6MT' || stateRef.current.transmissionType === '5MT') &&
+        (stateRef.current.transmissionType === '6MT' ||
+          stateRef.current.transmissionType === '5MT' ||
+          stateRef.current.transmissionType === '4MT' ||
+          stateRef.current.transmissionType === '16MT') &&
         (e.key === 'n' || e.key === 'N')
       ) {
         handleSelectGear('N');
       } else if (
-        (stateRef.current.transmissionType === '6MT' || stateRef.current.transmissionType === '5MT') &&
+        (stateRef.current.transmissionType === '6MT' ||
+          stateRef.current.transmissionType === '5MT' ||
+          stateRef.current.transmissionType === '16MT') &&
+        getEngineSpec(settingsRef.current.engineVariant).vehicleKind !== 'BIKE' &&
         (e.key === 'r' || e.key === 'R')
       ) {
         handleSelectGear('R');
@@ -2864,8 +3117,14 @@ export default function App() {
         profile.settings.mods
       );
       const isMan =
-        nextEffSpec.transmissionType === '5MT' || nextEffSpec.transmissionType === '6MT';
-      const fresh = createInitialSimulatorState(profile.settings.ambientTempC);
+        nextEffSpec.transmissionType === '4MT' ||
+        nextEffSpec.transmissionType === '5MT' ||
+        nextEffSpec.transmissionType === '6MT' ||
+        nextEffSpec.transmissionType === '16MT';
+      const fresh = createInitialSimulatorState(
+        profile.settings.ambientTempC,
+        profile.settings.engineVariant
+      );
       const savedOdo = loadVehicleOdometer(profile.settings.engineVariant);
       const nextSim: SimulatorState = {
         ...fresh,
@@ -2878,7 +3137,7 @@ export default function App() {
         ),
         tcsEnabled: nextSpec.hasTcs,
         espEnabled: nextSpec.hasEsp,
-        windowPosition: profile.settings.windowCrack,
+        windowPosition: nextSpec.vehicleKind === 'BIKE' ? 1.0 : profile.settings.windowCrack,
       };
       applyStateUpdate(() => nextSim);
 
@@ -2943,7 +3202,13 @@ export default function App() {
     settings.engineVariant === '1ZZ-FE-4WD' ||
     settings.engineVariant === '1NZ-FE' ||
     settings.engineVariant === '1AZ-FSE';
-  const isManual = simState.transmissionType === '6MT' || simState.transmissionType === '5MT';
+  const isBike = fullSpec.vehicleKind === 'BIKE';
+  const isSemiTruck = isSemiTruckVariant(settings.engineVariant);
+  const isManual =
+    simState.transmissionType === '4MT' ||
+    simState.transmissionType === '5MT' ||
+    simState.transmissionType === '6MT' ||
+    simState.transmissionType === '16MT';
   const isDsgOrDct = simState.transmissionType === 'DSG6';
   const hasGlowPlugs = fullSpec.hasGlowPlugs;
   const hasTurbo = specs.hasTurbo;
@@ -2978,6 +3243,10 @@ export default function App() {
         : hasGlowPlugs
         ? 'Safe to Start'
         : 'Ignition Ready'
+      : isSemiTruck && simState.springBrakeApplied
+      ? 'Spring Brake Lock'
+      : isSemiTruck && (simState.retarderStage ?? 0) > 0 && simState.speedKmh > 6
+      ? `${fullSpec.hasJakeBrake ? 'Jake Brake' : 'Retarder'} Stg ${simState.retarderStage}`
       : simState.absActive
       ? 'ABS Pulsing'
       : simState.espActive
@@ -3013,7 +3282,9 @@ export default function App() {
       : simState.actualGear !== 0 && simState.torqueConverterSlip > 0.15
       ? 'TC Multiplying'
       : simState.coolantTempC < 50
-      ? 'Cold Fast Idle'
+      ? isBike
+        ? 'Cold Rough Idle'
+        : 'Cold Fast Idle'
       : 'Warm Idle';
 
   const isLockedViewport = appMode === 'DRIVE_3D' || isPhoneLandscape;
@@ -3275,12 +3546,20 @@ export default function App() {
           onToggleHighBeam={handleToggleHighBeam}
           onToggleFogLights={handleToggleFogLights}
           onJumpStart={handleJumpStart}
+          onKickStroke={handleKickStroke}
+          onKickLeverPos={handleKickLeverPos}
+          onSetChoke={handleSetChoke}
+          truckCargoLoad={settings.truckCargoLoad}
+          onSetTruckCargo={(load: TruckCargoLoad) => handleUpdateSettings({ truckCargoLoad: load })}
+          onSetTruckDriveMode={handleSetTruckDriveMode}
+          onSetRetarderStage={handleSetRetarderStage}
           onRebuildEngine={handleRebuildEngine}
           onRefuel={handleRefuel}
           onColdSoak={handleColdSoak}
           onStepWindow={handleStepWindow}
           onOpenTripComputer={() => setTripSheetOpen(true)}
           onOpenAc={() => {
+            if (isBike) return;
             ensureAudio();
             setAcSidebarOpen(true);
           }}
@@ -3348,6 +3627,7 @@ export default function App() {
             onToggleDoor={handleToggleDoor}
             onToggleTurn={handleToggleTurn}
             onResetFuelAvg={handleResetFuelAvg}
+            flashActive={flashActiveUi}
           />
         </div>
 
@@ -3552,6 +3832,7 @@ export default function App() {
                 )}
               </div>
 
+              {!isBike && (
               <button
                 type="button"
                 {...instantPointerButton(() =>
@@ -3567,6 +3848,7 @@ export default function App() {
               >
                 {simState.seatbeltFastened ? 'Belt On' : 'Belt Off'}
               </button>
+              )}
 
               <button
                 type="button"
@@ -3628,7 +3910,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* Dedicated Right-Side A/C Sidebar Button on Mobile / Phone Landscape: zero overlap */}
+          {/* Dedicated Right-Side A/C Sidebar Button on Mobile / Phone Landscape (Hidden on Open-Air Bikes) */}
+          {!isBike && (
           <button
             type="button"
             {...instantPointerButton(() => {
@@ -3658,6 +3941,7 @@ export default function App() {
                 : 'OFF'}
             </span>
           </button>
+          )}
         </div>
 
         {/* CHASSIS, 4x4, DIFF LOCK, TERRAIN (DRY/WET/SNOW) & FEATURE CONSOLE */}
@@ -3710,7 +3994,7 @@ export default function App() {
               })}
             </div>
 
-            {simState.transmissionType !== 'CVT' && (
+            {simState.transmissionType !== 'CVT' && !isBike && (
               <div
                 className="flex items-center rounded-md sm:rounded-lg bg-black/45 border border-white/[0.08] p-0.5 gap-0.5 shrink-0"
                 role="group"
@@ -3914,11 +4198,15 @@ export default function App() {
           state={simState}
           engineVariant={settings.engineVariant}
           manualControlMode={settings.manualControlMode}
+          truckCargoLoad={settings.truckCargoLoad}
           onInsertKey={handleInsertKey}
           onRemoveKey={handleRemoveKey}
           onSetIgnition={handleSetIgnition}
           onCrankStart={handleCrankStart}
           onCrankEnd={handleCrankEnd}
+          onKickStroke={handleKickStroke}
+          onKickLeverPos={handleKickLeverPos}
+          onSetChoke={handleSetChoke}
           onSelectGear={handleSelectGear}
           onPaddleShift={handlePaddleShift}
           onThrottleChange={handleThrottleChange}
@@ -3933,12 +4221,15 @@ export default function App() {
           onToggleTurn={handleToggleTurn}
           onToggleHazard={handleToggleHazard}
           onJumpStart={handleJumpStart}
+          onSetTruckCargo={(load) => handleUpdateSettings({ truckCargoLoad: load })}
+          onSetTruckDriveMode={handleSetTruckDriveMode}
+          onSetRetarderStage={handleSetRetarderStage}
         />
         </div>
 
         {/* COMPACT TIRE + EXHAUST + WINDOW PREVIEW STRIPS (Hidden in compact phone landscape so driving deck fits cleanly without scroll) */}
         {!isPhoneLandscape && (
-          <div className="w-full max-w-[1040px] mx-auto grid grid-cols-3 gap-1 sm:gap-2.5 shrink-0">
+          <div className={`w-full max-w-[1040px] mx-auto grid ${isBike ? 'grid-cols-2' : 'grid-cols-3'} gap-1 sm:gap-2.5 shrink-0`}>
             <TirePreviewWidget
               state={simState}
               engineVariant={settings.engineVariant}
@@ -3951,21 +4242,24 @@ export default function App() {
               mods={settings.mods}
               crackleFlamePulse={exhaustFlamePulse}
             />
-            <WindowPreviewWidget
-              state={simState}
-              engineVariant={settings.engineVariant}
-              ambientTempC={settings.ambientTempC}
-              roadSurface={settings.roadSurface}
-              windowTarget={settings.windowCrack}
-              onSetWindowTarget={handleSetWindowTarget}
-              onStepWindow={handleStepWindow}
-            />
+            {!isBike && (
+              <WindowPreviewWidget
+                state={simState}
+                engineVariant={settings.engineVariant}
+                ambientTempC={settings.ambientTempC}
+                roadSurface={settings.roadSurface}
+                windowTarget={settings.windowCrack}
+                onSetWindowTarget={handleSetWindowTarget}
+                onStepWindow={handleStepWindow}
+              />
+            )}
           </div>
         )}
       </main>
       )}
 
-      {/* SWIPEABLE RIGHT-EDGE A/C & CLIMATE CONTROL SIDEBAR */}
+      {/* SWIPEABLE RIGHT-EDGE A/C & CLIMATE CONTROL SIDEBAR (Hidden on Open-Air Bikes) */}
+      {!isBike && (
       <ClimateSidebar
         isOpen={acSidebarOpen}
         onOpen={() => {
@@ -3992,6 +4286,7 @@ export default function App() {
         onTurnOff={handleTurnAcOff}
         onMaxAc={handleMaxAc}
       />
+      )}
 
       {/* SETTINGS DRAWER / MODAL */}
       <SettingsSheet

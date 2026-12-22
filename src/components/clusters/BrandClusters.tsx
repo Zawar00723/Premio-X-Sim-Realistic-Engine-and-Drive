@@ -4,6 +4,8 @@ import { CorollaXliCluster } from './CorollaXliCluster';
 import { EuroMuscleClusters } from './EuroMuscleClusters';
 import { ExoticClusters } from './ExoticClusters';
 import { JdmClusters } from './JdmClusters';
+import { TruckClusters } from './TruckClusters';
+import { BikeClusters } from './BikeClusters';
 
 export type { BrandClusterProps };
 
@@ -14,6 +16,27 @@ export const BrandClusters: React.FC<BrandClusterProps> = (props) => {
 
   if (props.variant === '1LR-V10' || props.variant === 'F140-V12') {
     return <ExoticClusters {...props} />;
+  }
+
+  if (
+    props.variant === 'ACTROS-OM471' ||
+    props.variant === 'VOLVO-D16' ||
+    props.variant === 'SCANIA-V8' ||
+    props.variant === 'CUMMINS-ISX' ||
+    props.variant === 'MAN-TGX-D26'
+  ) {
+    return <TruckClusters {...props} />;
+  }
+
+  if (
+    props.variant === 'CD70-SINGLE' ||
+    props.variant === 'HARLEY-VTWIN' ||
+    props.variant === 'HAYABUSA-1340' ||
+    props.variant === 'R1-CROSSPLANE' ||
+    props.variant === 'NINJA-ZX10R' ||
+    props.variant === 'DUCATI-V4'
+  ) {
+    return <BikeClusters {...props} />;
   }
 
   if (

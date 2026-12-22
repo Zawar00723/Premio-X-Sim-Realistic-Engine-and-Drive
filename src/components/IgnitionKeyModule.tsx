@@ -5,11 +5,16 @@ import { instantPointerButton } from '../utils/pointerControls';
 interface IgnitionKeyModuleProps {
   state: SimulatorState;
   compact?: boolean;
+  hasKickStarter?: boolean;
+  hasCarbChoke?: boolean;
   onInsertKey: () => void;
   onRemoveKey: () => void;
   onSetIgnition: (mode: IgnitionState) => void;
   onCrankStart: () => void;
   onCrankEnd: () => void;
+  onKickStroke?: (strength: number) => void;
+  onKickLeverPos?: (pos: number) => void;
+  onSetChoke?: (level: number) => void;
 }
 
 const DETENT_ANGLES: Record<IgnitionState, number> = {
@@ -19,21 +24,26 @@ const DETENT_ANGLES: Record<IgnitionState, number> = {
   START: 56,
 };
 
-function angleToIgnition(deg: number): IgnitionState {
+function angleToIgnition(deg: number, maxAngle = 58): IgnitionState {
   if (deg < -36) return 'OFF';
   if (deg < 0) return 'ACC';
-  if (deg < 38) return 'ON';
+  if (maxAngle < 38 || deg < 38) return 'ON';
   return 'START';
 }
 
 export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
   state,
   compact = false,
+  hasKickStarter = false,
+  hasCarbChoke = false,
   onInsertKey,
   onRemoveKey,
   onSetIgnition,
   onCrankStart,
   onCrankEnd,
+  onKickStroke,
+  onKickLeverPos,
+  onSetChoke,
 }) => {
   const keyBoxRef = useRef<HTMLDivElement | null>(null);
   const cylinderRef = useRef<HTMLDivElement | null>(null);
@@ -49,6 +59,17 @@ export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
 
   // Rotating inserted key inside cylinder
   const [rotDragDeg, setRotDragDeg] = useState<number | null>(null);
+
+  // Pull-down kick starter lever drag state
+  const [kickDragPos, setKickDragPos] = useState<number | null>(null);
+  const kickDragMeta = useRef({
+    pointerId: -1,
+    startY: 0,
+    peakPos: 0,
+    lastTime: 0,
+    peakVel: 0,
+    fired: false,
+  });
 
   const keyDragMeta = useRef({
     pointerId: -1,
@@ -136,19 +157,19 @@ export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
   // --- CYLINDER ROTARY DRAG HANDLERS (Turn OFF -> ACC -> ON -> START, or pull out in OFF) ---
   const handleCylinderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!state.keyInIgnition) {
-      // Tapping empty keyhole flashes/inserts conveniently? No, prompt wants key box insertion,
-      // but if user taps cylinder gently while empty we keep visual prompt active!
       return;
     }
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const startAngle = DETENT_ANGLES[state.ignition];
+    const startAngle = hasKickStarter && state.ignition === 'START'
+      ? DETENT_ANGLES.ON
+      : DETENT_ANGLES[state.ignition];
     rotDragMeta.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
       startAngle,
-      lastDetent: state.ignition,
+      lastDetent: hasKickStarter && state.ignition === 'START' ? 'ON' : state.ignition,
       moved: false,
       pulledOut: false,
     };
@@ -175,14 +196,15 @@ export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
     }
 
     // Horizontal + subtle downward-clockwise drag turns key smoothly through detents
-    const nextAngle = Math.max(-58, Math.min(58, rotDragMeta.current.startAngle + dx * 1.15));
+    const maxAngle = hasKickStarter ? 22 : 58;
+    const nextAngle = Math.max(-58, Math.min(maxAngle, rotDragMeta.current.startAngle + dx * 1.15));
     setRotDragDeg(nextAngle);
 
-    const nextDetent = angleToIgnition(nextAngle);
+    const nextDetent = angleToIgnition(nextAngle, maxAngle);
     if (nextDetent !== rotDragMeta.current.lastDetent) {
       const prevDetent = rotDragMeta.current.lastDetent;
       rotDragMeta.current.lastDetent = nextDetent;
-      if (nextDetent === 'START') {
+      if (nextDetent === 'START' && !hasKickStarter) {
         onCrankStart();
       } else {
         if (prevDetent === 'START') {
@@ -205,11 +227,72 @@ export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
     setRotDragDeg(null);
   };
 
-  const displayAngle = rotDragDeg !== null ? rotDragDeg : DETENT_ANGLES[state.ignition];
+  // --- TOUCHSCREEN PULL-DOWN KICK STARTER HANDLERS ---
+  const handleKickPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!hasKickStarter) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    kickDragMeta.current = {
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      peakPos: 0,
+      lastTime: performance.now(),
+      peakVel: 0,
+      fired: false,
+    };
+    setKickDragPos(0);
+    onKickLeverPos?.(0);
+  };
+
+  const handleKickPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (kickDragMeta.current.pointerId !== e.pointerId) return;
+    const now = performance.now();
+    const dtMs = Math.max(8, now - kickDragMeta.current.lastTime);
+    const travelPx = compact ? 54 : 68;
+    const dy = Math.max(0, e.clientY - kickDragMeta.current.startY);
+    const pos = Math.max(0, Math.min(1, dy / travelPx));
+    const vel = (pos - kickDragMeta.current.peakPos) / (dtMs / 1000);
+    if (vel > kickDragMeta.current.peakVel) {
+      kickDragMeta.current.peakVel = vel;
+    }
+    if (pos > kickDragMeta.current.peakPos) {
+      kickDragMeta.current.peakPos = pos;
+    }
+    kickDragMeta.current.lastTime = now;
+    setKickDragPos(pos);
+    onKickLeverPos?.(pos);
+
+    if (!kickDragMeta.current.fired && pos >= 0.78) {
+      kickDragMeta.current.fired = true;
+      const strength = Math.max(0.65, Math.min(1.0, 0.58 + kickDragMeta.current.peakVel * 0.12 + pos * 0.25));
+      onKickStroke?.(strength);
+    }
+  };
+
+  const handleKickPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (kickDragMeta.current.pointerId !== e.pointerId) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (!kickDragMeta.current.fired && kickDragMeta.current.peakPos >= 0.45) {
+      const strength = Math.max(0.45, Math.min(0.95, kickDragMeta.current.peakPos * 0.85 + kickDragMeta.current.peakVel * 0.08));
+      onKickStroke?.(strength);
+    }
+    kickDragMeta.current.pointerId = -1;
+    setKickDragPos(null);
+    onKickLeverPos?.(0);
+  };
+
+  const displayAngle = rotDragDeg !== null
+    ? rotDragDeg
+    : DETENT_ANGLES[hasKickStarter && state.ignition === 'START' ? 'ON' : state.ignition];
   const isPowered = state.ignition === 'ON' || state.ignition === 'START';
+  const activeKickPos = kickDragPos !== null ? kickDragPos : (state.kickLeverPos || 0);
+  const kickDeg = activeKickPos * 96; // swings down from 0° horizontal-ish to 96° vertical down stroke
 
   return (
-    <div className="w-full relative select-none">
+    <div className="w-full relative select-none space-y-1.5">
       <div className={`grid grid-cols-12 ${compact ? 'gap-1.5' : 'gap-2.5'} items-stretch`}>
         {/* KEY STORAGE BOX */}
         <div
@@ -358,6 +441,10 @@ export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
                 <span className="text-emerald-300 font-semibold block truncate">
                   13.8V Boost ({Math.ceil(state.jumpStartTimer)}s) →
                 </span>
+              ) : hasKickStarter && !state.isRunning && state.crankProgress > 0.02 ? (
+                <span className="text-amber-300 font-semibold block truncate">
+                  Kick Catching {Math.round(Math.min(1, state.crankProgress) * 100)}%
+                </span>
               ) : state.isCranking ? (
                 <span className={`block truncate font-semibold ${state.glowPlugWarnFlash ? 'text-red-300' : 'text-amber-300'}`}>
                   {state.glowPlugWarnFlash
@@ -366,6 +453,12 @@ export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
                 </span>
               ) : state.isRunning ? (
                 <span className="text-emerald-300 font-semibold block truncate">Engine Running</span>
+              ) : hasKickStarter && state.ignition === 'ON' ? (
+                <span className="text-amber-300 font-semibold block truncate">
+                  {state.coolantTempC < 32 && (state.chokeLevel || 0) < 0.25
+                    ? 'Pull Choke + Kick ↓'
+                    : 'Pull Kick Lever ↓'}
+                </span>
               ) : state.transmissionType === 'DSG6' && state.glowPlugActive ? (
                 <div className="space-y-0.5">
                   <span className="text-amber-300 font-semibold block truncate">
@@ -388,7 +481,9 @@ export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
                   Safe to Start — Turn →
                 </span>
               ) : (
-                <span className="text-sky-200/90 block truncate">Drag key right →</span>
+                <span className="text-sky-200/90 block truncate">
+                  {hasKickStarter ? 'Turn key to ON →' : 'Drag key right →'}
+                </span>
               )}
             </div>
           </div>
@@ -418,8 +513,10 @@ export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
               {[
                 { label: 'L', deg: -54, active: state.keyInIgnition && state.ignition === 'OFF' },
                 { label: 'A', deg: -18, active: state.keyInIgnition && state.ignition === 'ACC' },
-                { label: 'O', deg: 18, active: state.keyInIgnition && state.ignition === 'ON' },
-                { label: 'S', deg: 56, active: state.keyInIgnition && state.ignition === 'START', start: true },
+                { label: 'O', deg: 18, active: state.keyInIgnition && (state.ignition === 'ON' || (hasKickStarter && state.ignition === 'START')) },
+                ...(!hasKickStarter
+                  ? [{ label: 'S', deg: 56, active: state.keyInIgnition && state.ignition === 'START', start: true }]
+                  : []),
               ].map((tick) => {
                 const rad = ((tick.deg - 90) * Math.PI) / 180;
                 const tx = 44 + Math.cos(rad) * 35.5;
@@ -464,7 +561,7 @@ export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
                       height="38"
                       rx="5"
                       fill="#14171f"
-                      stroke={state.ignition === 'START' ? '#fbbf24' : '#94a3b8'}
+                      stroke={state.ignition === 'START' && !hasKickStarter ? '#fbbf24' : '#94a3b8'}
                       strokeWidth="1.6"
                     />
                     <line x1="44" y1="29" x2="44" y2="61" stroke="#334155" strokeWidth="2.5" strokeLinecap="round" />
@@ -476,6 +573,173 @@ export const IgnitionKeyModule: React.FC<IgnitionKeyModuleProps> = ({
           </div>
         </div>
       </div>
+
+      {/* KICK STARTER PULL-DOWN LEVER + MANUAL CARB CHOKE */}
+      {(hasKickStarter || hasCarbChoke) && (
+        <div className="grid grid-cols-12 gap-1.5 items-stretch">
+          {hasCarbChoke && (
+            <div
+              className={`${
+                hasKickStarter ? 'col-span-5' : 'col-span-12'
+              } rounded-xl tex-console-panel border ${
+                (state.chokeLevel || 0) > 0
+                  ? 'border-amber-400/55'
+                  : state.coolantTempC < 32 && !state.isRunning
+                  ? 'border-amber-400/35'
+                  : 'border-white/[0.1]'
+              } px-2 py-1.5 flex flex-col justify-between`}
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[8.5px] sm:text-[9.5px] font-semibold uppercase tracking-wider text-slate-300">
+                  Carb Choke
+                </span>
+                <span
+                  className={`text-[8.5px] font-mono-tabular font-bold ${
+                    (state.chokeLevel || 0) >= 0.9
+                      ? 'text-amber-300'
+                      : (state.chokeLevel || 0) >= 0.3
+                      ? 'text-amber-200'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  {(state.chokeLevel || 0) >= 0.9
+                    ? 'FULL'
+                    : (state.chokeLevel || 0) >= 0.3
+                    ? 'HALF'
+                    : 'OFF'}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-0.5 mt-1">
+                {[
+                  { label: 'OFF', val: 0 },
+                  { label: '½', val: 0.5 },
+                  { label: 'FULL', val: 1.0 },
+                ].map((opt) => {
+                  const active = Math.abs((state.chokeLevel || 0) - opt.val) < 0.2;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      {...instantPointerButton(() => onSetChoke?.(opt.val))}
+                      className={`min-h-[24px] sm:min-h-[28px] rounded text-[9.5px] font-mono-tabular font-bold border transition-colors cursor-pointer touch-none ${
+                        active
+                          ? opt.val > 0
+                            ? 'bg-amber-500/25 border-amber-400/70 text-amber-200'
+                            : 'bg-slate-600/45 border-white/25 text-white'
+                          : 'tex-abs-switch border-white/[0.08] text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="text-[8px] text-slate-400 leading-tight mt-0.5 truncate">
+                {state.coolantTempC >= 70 && (state.chokeLevel || 0) > 0.2
+                  ? 'Engine warm — close choke'
+                  : state.coolantTempC < 25 && (state.chokeLevel || 0) < 0.25 && !state.isRunning
+                  ? 'Cold! Enrich choke'
+                  : 'Cold-start mixture'}
+              </span>
+            </div>
+          )}
+
+          {hasKickStarter && (
+            <div
+              onPointerDown={handleKickPointerDown}
+              onPointerMove={handleKickPointerMove}
+              onPointerUp={handleKickPointerUp}
+              onPointerCancel={handleKickPointerUp}
+              onLostPointerCapture={handleKickPointerUp}
+              onContextMenu={(e) => e.preventDefault()}
+              role="slider"
+              aria-label="Pull-down kick starter lever"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(activeKickPos * 100)}
+              tabIndex={0}
+              className={`${
+                hasCarbChoke ? 'col-span-7' : 'col-span-12'
+              } relative rounded-xl tex-console-panel border transition-colors touch-none select-none overflow-hidden cursor-ns-resize flex items-center justify-between ${
+                compact ? 'px-2 py-1.5 min-h-[56px]' : 'px-3 py-2 min-h-[68px]'
+              } ${
+                activeKickPos > 0.1
+                  ? 'border-amber-400/80 bg-amber-500/10'
+                  : state.isRunning
+                  ? 'border-emerald-400/35'
+                  : 'border-amber-400/45 hover:border-amber-300/70'
+              }`}
+            >
+              {/* Downward stroke progress tint */}
+              <div
+                className="absolute inset-x-0 top-0 bg-gradient-to-b from-amber-500/25 to-orange-500/30 pointer-events-none transition-none"
+                style={{ height: `${Math.round(activeKickPos * 100)}%` }}
+              />
+
+              <div className="relative z-10 flex flex-col justify-between min-w-0 pr-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-wider text-amber-200">
+                    Kick Starter
+                  </span>
+                  {state.kickAttempts > 0 && !state.isRunning && (
+                    <span className="px-1.5 py-0.2 rounded bg-black/50 border border-white/10 text-[8.5px] font-mono-tabular text-amber-300">
+                      #{state.kickAttempts}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[9px] sm:text-[10px] text-slate-300 leading-tight mt-0.5">
+                  {state.isRunning
+                    ? 'Running · Fold lever stowed'
+                    : !state.keyInIgnition || (state.ignition !== 'ON' && state.ignition !== 'START')
+                    ? 'Turn key ON, then pull down ↓'
+                    : activeKickPos > 0.15
+                    ? `Compression stroke ${Math.round(activeKickPos * 100)}% ↓`
+                    : 'Drag lever straight DOWN ↓'}
+                </span>
+              </div>
+
+              {/* Forged Chrome Kick Pedal Lever Graphic */}
+              <div className="relative z-10 shrink-0 w-16 h-12 flex items-center justify-center pointer-events-none">
+                <svg viewBox="0 0 76 58" className="w-full h-full overflow-visible">
+                  {/* Track guide arc */}
+                  <path
+                    d="M 18 14 A 34 34 0 0 1 48 48"
+                    fill="none"
+                    stroke="#334155"
+                    strokeWidth="2.2"
+                    strokeDasharray="3 3"
+                  />
+                  {/* Splined Engine Case Pivot */}
+                  <circle cx="18" cy="14" r="7.5" fill="#1e293b" stroke="#94a3b8" strokeWidth="1.6" />
+                  <circle cx="18" cy="14" r="3" fill="#0f172a" />
+                  {/* Rotating Kick Arm + Knurled Rubber Pedal */}
+                  <g transform={`rotate(${kickDeg.toFixed(1)} 18 14)`}>
+                    <path
+                      d="M 18 10.5 L 54 11.5 L 54 16.5 L 18 17.5 Z"
+                      fill="#cbd5e1"
+                      stroke="#475569"
+                      strokeWidth="1"
+                    />
+                    <rect
+                      x="50"
+                      y="7"
+                      width="18"
+                      height="14"
+                      rx="3"
+                      fill={activeKickPos > 0.2 ? '#f59e0b' : '#18181b'}
+                      stroke="#94a3b8"
+                      strokeWidth="1.2"
+                    />
+                    <line x1="54" y1="9" x2="54" y2="19" stroke="#52525b" strokeWidth="1.3" />
+                    <line x1="59" y1="9" x2="59" y2="19" stroke="#52525b" strokeWidth="1.3" />
+                    <line x1="64" y1="9" x2="64" y2="19" stroke="#52525b" strokeWidth="1.3" />
+                  </g>
+                </svg>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* FLOATING DRAGGED KEY OVERLAY */}
       {draggingKey && (

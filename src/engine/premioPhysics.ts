@@ -19,6 +19,7 @@ import {
 } from './engineCatalog';
 import {
   computeTunedTorqueNm,
+  getTruckCargoSpec,
   getTunedEngineSpec,
   TunedEngineSpec,
 } from './garageMods';
@@ -127,26 +128,124 @@ export function getGlowPlugCycleInfo(tempC: number): {
 export function getRequiredCrankTime(tempC: number, variant: EngineVariant = '1ZZ-FE'): number {
   const spec = ENGINE_CATALOG[variant] || ENGINE_CATALOG['1ZZ-FE'];
   if (spec.isDiesel) {
-    // High-compression diesel turns ~2-3 compression strokes (~0.85-1.2s) once glowplugs have warmed the chamber,
-    // or takes longer if warm-soaked without full glow
     if (tempC >= 25) return 0.85;
     if (tempC >= 10) return 1.45 + ((25 - tempC) / 15) * 1.1;
     return 3.6;
   }
   if (spec.isRotary) {
-    // 13B-REW twin-rotor typically turns ~6-8 compression faces (~1.1-1.5s warm, ~2.8s freezing) before firing up
     if (tempC >= 30) return 1.05;
     if (tempC >= 15) return 1.05 + ((30 - tempC) / 15) * 0.42;
     if (tempC >= 0) return 1.47 + ((15 - tempC) / 15) * 1.35;
     if (tempC >= -20) return 2.82 + (-tempC / 20) * 2.8;
     return 5.62 + (Math.min(30, -tempC - 20) / 30) * 3.4;
   }
-  // Smooth Arctic curve: +30C -> 0.78s, +15C -> 1.15s, 0C -> 2.4s, -20C -> 5.1s, -50C -> 8.5s
   if (tempC >= 30) return 0.78;
   if (tempC >= 15) return 0.78 + ((30 - tempC) / 15) * 0.37;
   if (tempC >= 0) return 1.15 + ((15 - tempC) / 15) * 1.25;
   if (tempC >= -20) return 2.4 + (-tempC / 20) * 2.7;
   return 5.1 + (Math.min(30, -tempC - 20) / 30) * 3.4;
+}
+
+export function performKickStarterStroke(
+  prev: SimulatorState,
+  settings: SimulatorSettings,
+  strength = 1.0
+): { next: SimulatorState; caught: boolean } {
+  const specs = getTunedEngineSpec(settings.engineVariant, settings.transmissionOverride, settings.mods);
+  const s: SimulatorState = { ...prev };
+  if (!specs.hasKickStarter || s.isRunning || s.engineHealth === 'SEIZED') {
+    return { next: s, caught: false };
+  }
+  if (!s.keyInIgnition || (s.ignition !== 'ON' && s.ignition !== 'START')) {
+    s.lastEventMessage = 'Turn ignition key ON before kicking';
+    return { next: s, caught: false };
+  }
+  if (s.fuelLevel <= 0.005) {
+    s.lastEventMessage = 'Out of fuel';
+    return { next: s, caught: false };
+  }
+  const canKickGear =
+    s.gearSelector === 'N' ||
+    (settings.manualControlMode === 'CLUTCH' && s.clutch >= 0.55);
+  if (!canKickGear) {
+    s.lastEventMessage = 'Shift to Neutral before kick-starting';
+    return { next: s, caught: false };
+  }
+
+  const svc = settings.service ?? DEFAULT_MECHANICAL_CONDITION;
+  const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+  const ignHealth = clamp01(svc.ignitionHealth);
+  const fuelSys = clamp01(svc.fuelSystemHealth);
+  const tempC = s.coolantTempC;
+  const choke = s.chokeLevel ?? 0;
+
+  const neededChoke = tempC <= 2 ? 1.0 : tempC <= 18 ? 0.5 : 0;
+  let chokeEfficiency = 1.0;
+  if (neededChoke > 0) {
+    if (choke < 0.25) {
+      chokeEfficiency = tempC < 4 ? 0.34 : 0.48;
+    } else if (choke >= neededChoke) {
+      chokeEfficiency = 1.08;
+    } else {
+      chokeEfficiency = 0.78;
+    }
+  } else if (tempC > 26 && choke > 0.75) {
+    chokeEfficiency = 0.45;
+  }
+
+  const tempKickGain = tempC >= 24 ? 0.54 : tempC >= 10 ? 0.41 : tempC >= 0 ? 0.34 : 0.26;
+  const throttleAssist = s.throttle > 0.1 && s.throttle < 0.55 ? 1.12 : 1.0;
+  const kickGain =
+    tempKickGain *
+    chokeEfficiency *
+    throttleAssist *
+    (0.55 + Math.max(0.2, Math.min(1, strength)) * 0.55) *
+    (0.55 + ignHealth * 0.25 + fuelSys * 0.20);
+
+  const nextAttempts = (prev.kickAttempts || 0) + 1;
+  let nextProg = (prev.crankProgress || 0) + kickGain;
+  // Realistic kickstart rule: cold carburetors require at least 2-3 solid kicks
+  const minKicksRequired = tempC < 2 ? 3 : tempC < 22 ? 2 : 1;
+  if (nextAttempts < minKicksRequired && nextProg >= 0.96) {
+    nextProg = 0.88;
+  }
+
+  s.kickAttempts = nextAttempts;
+  s.kickCrankPulse = 0.44;
+  s.kickLeverPos = 0;
+
+  if (nextProg >= 1.0) {
+    const catchQual = Math.max(0.18, Math.min(1.0, chokeEfficiency * (0.7 + ignHealth * 0.3)));
+    s.isRunning = true;
+    s.isCranking = false;
+    s.crankProgress = 0;
+    s.kickAttempts = 0;
+    s.startupCatchQuality = catchQual;
+    s.rpm = Math.max(460, Math.round(specs.warmIdleRpm * (0.68 + catchQual * 0.22)));
+    // NO raised cold idle on kick/carb bikes: peak stays at warmIdleRpm!
+    s.startupFlarePeakRpm = specs.warmIdleRpm;
+    s.startupFlareTimer = 0.55;
+    s.startupRoughTimer = tempC < 20 ? 1.9 + (1 - catchQual) * 1.4 : 0.45;
+    s.coldStallTimer = tempC < 22 ? 7.5 + Math.max(0, 22 - tempC) * 0.42 : 0;
+    s.coldIdleBlend = 0;
+    s.vibrationIntensity = Math.min(1, 0.35 + (tempC < 15 ? 0.32 : 0.1));
+    s.lastEventMessage =
+      tempC < 16 && choke < 0.3
+        ? 'Caught cold — pull Choke to prevent stall!'
+        : `Started on kick #${nextAttempts}`;
+    return { next: s, caught: true };
+  }
+
+  s.crankProgress = Math.max(0, Math.min(0.95, nextProg));
+  s.rpm = Math.max(s.rpm, 285);
+  if (neededChoke > 0 && choke < 0.25) {
+    s.lastEventMessage = `Kick #${nextAttempts} · Pull Choke ON (${Math.round(tempC)}°C)`;
+  } else if (tempC > 26 && choke > 0.75) {
+    s.lastEventMessage = `Kick #${nextAttempts} · Turn Choke OFF (warm)`;
+  } else {
+    s.lastEventMessage = `Kick #${nextAttempts} · ${Math.round(s.crankProgress * 100)}%`;
+  }
+  return { next: s, caught: false };
 }
 
 export function createInitialSimulatorState(
@@ -155,15 +254,21 @@ export function createInitialSimulatorState(
 ): SimulatorState {
   const isLfa = engineVariant === '1LR-V10';
   const isFerrari = engineVariant === 'F140-V12';
+  const initSpec = engineVariant ? ENGINE_CATALOG[engineVariant] : undefined;
+  const isInitBike = initSpec?.vehicleKind === 'BIKE';
   const initFuelAvgKmL = isLfa ? 5.4 : isFerrari ? 5.5 : 12.8;
   const initFuelAvgLitres = 0.15;
   const initFuelAvgDistKm = initFuelAvgKmL * initFuelAvgLitres;
 
+  const initTx = initSpec?.transmissionType ?? '4AT';
+  const initIsManual =
+    initTx === '4MT' || initTx === '5MT' || initTx === '6MT' || initTx === '16MT';
+
   return {
     ignition: 'OFF',
     keyInIgnition: false,
-    transmissionType: '4AT',
-    gearSelector: 'P',
+    transmissionType: initTx,
+    gearSelector: isInitBike || initIsManual ? 'N' : 'P',
     actualGear: 0,
     manualLockGear: null,
     clutch: 0,
@@ -194,7 +299,7 @@ export function createInitialSimulatorState(
     isCranking: false,
     crankProgress: 0,
     crankPhase: 0,
-    requiredCrankTime: getRequiredCrankTime(ambientTempC),
+    requiredCrankTime: getRequiredCrankTime(ambientTempC, engineVariant),
     startupFlareTimer: 0,
     startupFlarePeakRpm: 0,
     startupCatchQuality: 1,
@@ -259,7 +364,7 @@ export function createInitialSimulatorState(
     headlightMode: 'OFF',
     highBeam: false,
     fogLights: false,
-    seatbeltFastened: false,
+    seatbeltFastened: isInitBike ? true : false,
     seatbeltAlarmActive: false,
     seatbeltBlinkOn: true,
     seatbeltBuzzerOn: false,
@@ -270,7 +375,7 @@ export function createInitialSimulatorState(
     turnSignal: 'OFF',
     hazardOn: false,
     flasherPhaseOn: false,
-    parkingBrake: true,
+    parkingBrake: isInitBike ? false : true,
     bulbCheckTimer: 0,
     optitronBrightness: 0,
     zeroToHundredMode: 'IDLE',
@@ -309,8 +414,8 @@ export function createInitialSimulatorState(
     cabinTempC: ambientTempC,
     ventAirTempC: ambientTempC,
     heaterStatus: 'OFF',
-    windowPosition: 0.22,
-    windshieldFogLevel: ambientTempC <= 8 ? 0.42 : 0,
+    windowPosition: isInitBike ? 1.0 : 0.22,
+    windshieldFogLevel: isInitBike ? 0 : ambientTempC <= 8 ? 0.42 : 0,
     driverComfort:
       ambientTempC >= 29
         ? 'HOT_STRESS'
@@ -322,13 +427,25 @@ export function createInitialSimulatorState(
         ? 'COOL'
         : 'COMFORTABLE',
     driverComfortScore: ambientTempC >= 18 && ambientTempC <= 24 ? 95 : 55,
-    driverNeedMsg:
-      ambientTempC >= 27
-        ? `Cabin warm (${Math.round(ambientTempC)}°C) — Turn on A/C`
-        : ambientTempC <= 13
-        ? `Cabin cold (${Math.round(ambientTempC)}°C) — Set Heater`
-        : `Cabin comfortable (${Math.round(ambientTempC)}°C)`,
+    driverNeedMsg: isInitBike
+      ? `Open air (${Math.round(ambientTempC)}°C)`
+      : ambientTempC >= 27
+      ? `Cabin warm (${Math.round(ambientTempC)}°C) — Turn on A/C`
+      : ambientTempC <= 13
+      ? `Cabin cold (${Math.round(ambientTempC)}°C) — Set Heater`
+      : `Cabin comfortable (${Math.round(ambientTempC)}°C)`,
     headingDeg: 18,
+    kickLeverPos: 0,
+    kickCrankPulse: 0,
+    kickAttempts: 0,
+    chokeLevel: 0,
+    coldStallTimer: 0,
+    retarderStage: 0,
+    truckDriveMode: 'STANDARD',
+    airPressurePsi: 116,
+    airCompressorActive: false,
+    lowAirWarning: false,
+    springBrakeApplied: false,
     lastEventMessage: null,
   };
 }
@@ -485,6 +602,12 @@ function computeTarget6SpeedAutoGear(
     spanUp = isSport ? 2150 : 2630;
     downRpmFloor = isSport ? 1450 : 960;
     kickdownCap = isSport ? 3950 : 3550;
+  } else if (spec.isDiesel && spec.redlineRpm <= 2600) {
+    // Heavy commercial semi-trucks (Actros, Volvo FH16, Scania V8, MAN TGX, Cummins ISX)
+    minUp = isSport || isTow ? 1320 : 1080;
+    spanUp = isSport || isTow ? 720 : 760;
+    downRpmFloor = isSport || isTow ? 920 : 760;
+    kickdownCap = Math.max(1600, spec.redlineRpm - 180);
   } else if (spec.isDiesel) {
     // Big 6.7L Power Stroke V8 Diesel: Tow/Haul holds gears higher under load
     minUp = isSport || isTow ? 2050 : 1460;
@@ -516,7 +639,11 @@ function computeTarget6SpeedAutoGear(
   const gearKickUpRpmFor = (g: number) =>
     isSport ? baseKickUpRpm : baseKickUpRpm - (g >= 4 ? (spec.isDiesel ? 150 : 260) : 0);
   const upshiftLandFloor6 = spec.isDiesel
-    ? isSport || isTow
+    ? spec.redlineRpm <= 2600
+      ? isSport || isTow
+        ? 980
+        : 860
+      : isSport || isTow
       ? 1420
       : 1080
     : isSport
@@ -566,6 +693,94 @@ function computeTarget6SpeedAutoGear(
   return desired;
 }
 
+function computeTargetSemiMultiGear(
+  selector: GearSelector,
+  currentGear: number,
+  speedKmh: number,
+  throttle: number,
+  spec: EngineSpec,
+  maxForwardGear: number,
+  driveMode: 'ECO' | 'STANDARD' | 'POWER',
+  addedMassKg: number,
+  retarderStage: number,
+  rawPedal = throttle
+): number {
+  if (selector === 'P' || selector === 'N') return 0;
+  if (selector === 'R') return -1;
+
+  const wheelRpm = (speedKmh * 1000) / (60 * spec.tireCircumferenceM);
+  const ratios = spec.gearRatios;
+  const gearRpm = (g: number) => wheelRpm * (ratios[g] || 0) * spec.finalDrive;
+
+  const tps = Math.min(1, Math.max(throttle, rawPedal >= 0.7 ? rawPedal : throttle) / 0.92);
+  const isHeavyLoad = addedMassKg >= 15000;
+  const isBobtail = addedMassKg < 4000;
+
+  const minUp = driveMode === 'POWER' ? 1380 : driveMode === 'ECO' ? 1080 : 1180;
+  const maxUp =
+    driveMode === 'POWER'
+      ? Math.min(spec.redlineRpm - 140, 2040)
+      : driveMode === 'ECO'
+      ? 1480
+      : Math.min(spec.redlineRpm - 260, 1740);
+  const upRpm = minUp + Math.pow(tps, 1.1) * (maxUp - minUp);
+
+  const downFloor =
+    retarderStage >= 2 && tps < 0.06
+      ? 1350
+      : driveMode === 'POWER'
+      ? 1120
+      : driveMode === 'ECO'
+      ? 800
+      : 920;
+
+  // Smart starting gear: Bobtail / empty starts in higher crawler/3rd gear; 44t heavy haul starts in 1st!
+  const startGear =
+    maxForwardGear >= 16
+      ? isBobtail && driveMode !== 'POWER'
+        ? 5
+        : isHeavyLoad
+        ? 1
+        : 3
+      : isBobtail && driveMode !== 'POWER'
+      ? 3
+      : isHeavyLoad
+      ? 1
+      : 2;
+
+  let desired =
+    currentGear <= 0
+      ? startGear
+      : Math.max(1, Math.min(maxForwardGear, currentGear));
+
+  const allowSkip = !isHeavyLoad && (isBobtail || (driveMode === 'ECO' && tps < 0.55));
+  const stepCap = allowSkip ? 2 : 1;
+
+  if (desired < maxForwardGear && gearRpm(desired) > upRpm) {
+    let steps = 0;
+    while (desired < maxForwardGear && gearRpm(desired) > upRpm && steps < stepCap) {
+      const nextUp = desired + 1;
+      const landFloor = driveMode === 'POWER' ? 1050 : 880;
+      if (gearRpm(nextUp) < landFloor) break;
+      desired = nextUp;
+      steps++;
+    }
+  } else if (desired > 1) {
+    if (tps < 0.06 && retarderStage >= 2 && speedKmh > 25 && gearRpm(desired) < 1520 && gearRpm(desired - 1) < spec.redlineRpm - 220) {
+      desired = desired - 1;
+    } else if (gearRpm(desired) < downFloor && gearRpm(desired - 1) < spec.redlineRpm - 250) {
+      desired = desired - 1;
+      if (allowSkip && desired > 2 && gearRpm(desired) < downFloor * 0.9 && gearRpm(desired - 1) < spec.redlineRpm - 320) {
+        desired = desired - 1;
+      }
+    } else if (tps >= 0.85 && gearRpm(desired) < 1260 && gearRpm(desired - 1) < spec.redlineRpm - 260) {
+      desired = desired - 1;
+    }
+  }
+
+  return Math.max(1, Math.min(maxForwardGear, desired));
+}
+
 export type ServiceWearDeltas = Partial<
   Record<keyof Omit<MechanicalConditionSettings, 'gradualWearEnabled'>, number>
 >;
@@ -582,6 +797,7 @@ export function stepSimulatorPhysics(
   deadBatteryClick: boolean;
   shiftAlertBeep: boolean;
   acCompressorEvent: 'ENGAGE' | 'DISENGAGE' | null;
+  airBrakeEvent: 'SERVICE' | 'PARK_APPLY' | 'PARK_RELEASE' | 'GOV_SNEEZE' | null;
   misfirePopTriggered: boolean;
   exhaustPopTriggered: boolean;
   exhaustPopFlame: boolean;
@@ -596,6 +812,7 @@ export function stepSimulatorPhysics(
   let deadBatteryClick = false;
   let shiftAlertBeep = false;
   let acCompressorEvent: 'ENGAGE' | 'DISENGAGE' | null = null;
+  let airBrakeEvent: 'SERVICE' | 'PARK_APPLY' | 'PARK_RELEASE' | 'GOV_SNEEZE' | null = null;
   let misfirePopTriggered = false;
   let exhaustPopTriggered = false;
   let exhaustPopFlame = false;
@@ -635,9 +852,15 @@ export function stepSimulatorPhysics(
   s.gearGrindTriggered = false;
   s.jumpStartTimer = Math.max(0, (prev.jumpStartTimer || 0) - clampedDt);
   const isCvt = specs.transmissionType === 'CVT';
+  const is4Mt = specs.transmissionType === '4MT';
   const is5Mt = specs.transmissionType === '5MT';
   const is6Mt = specs.transmissionType === '6MT';
-  const isManual = is5Mt || is6Mt;
+  const is12At = specs.transmissionType === '12AT';
+  const is16At = specs.transmissionType === '16AT';
+  const is16Mt = specs.transmissionType === '16MT';
+  const isSemiMultiAt = is12At || is16At;
+  const isBike = specs.vehicleKind === 'BIKE';
+  const isManual = is4Mt || is5Mt || is6Mt || is16Mt;
   const isClutchManual = isManual && settings.manualControlMode === 'CLUTCH';
   const isManualClutchActive = isClutchManual;
   const isPaddlesMode = settings.manualControlMode === 'PADDLES';
@@ -648,9 +871,21 @@ export function stepSimulatorPhysics(
   const hasGlowPlugs = specs.hasGlowPlugs;
   const isTwinTurbo = specs.isTwinTurbo;
   const hasTurbo = specs.hasTurbo;
-  const maxForwardGear = is5Mt ? 5 : isManual || is6SpeedAuto ? 6 : 4;
+  const maxForwardGear = is4Mt
+    ? 4
+    : is5Mt
+    ? 5
+    : is6Mt || is6SpeedAuto
+    ? 6
+    : is12At
+    ? 12
+    : is16At || is16Mt
+    ? 16
+    : 4;
   const activeRatios = specs.gearRatios;
   s.transmissionType = specs.transmissionType;
+  if (!specs.hasRetarder) s.retarderStage = 0;
+  if (!specs.hasCarbChoke) s.chokeLevel = 0;
   const targetClutch = isClutchManual
     ? Math.max(0, Math.min(1, inputs.clutch ?? 0))
     : 0;
@@ -666,9 +901,11 @@ export function stepSimulatorPhysics(
   } else {
     s.clutch = 0;
   }
-  // Clear manual paddle gear lock if not in D/S auto or if paddles disabled
-  if (isManual || isCvt || !isPaddlesMode || (s.gearSelector !== 'D' && s.gearSelector !== 'S')) {
-    s.manualLockGear = null;
+  // Clear manual paddle gear lock if not in D/S/M auto or if paddles disabled (12AT/16AT M-mode locks manualLockGear directly)
+  if (isManual || isCvt || (!isPaddlesMode && !isSemiMultiAt) || (s.gearSelector !== 'D' && s.gearSelector !== 'S' && s.gearSelector !== 'M')) {
+    if (!isSemiMultiAt || s.gearSelector !== 'M') {
+      s.manualLockGear = null;
+    }
   } else if (s.manualLockGear !== null && s.speedKmh < 5 && s.manualLockGear > 1 && s.throttle < 0.15) {
     // Auto-downshift to 1st at a stop so M-mode doesn't lug from 0 km/h
     s.manualLockGear = 1;
@@ -718,22 +955,38 @@ export function stepSimulatorPhysics(
       : 1.0;
   const effectiveMu = specs.tireCompoundMu * surfaceMu * tireWarmthFactor * diffLockGripMult;
 
-  // Normalize gearSelector safely when swapping between 4AT <-> CVT <-> 5MT <-> 6MT <-> 6AT <-> DSG6
-  if (isManual) {
-    if (s.gearSelector === 'P' || s.gearSelector === 'D' || s.gearSelector === 'S' || s.gearSelector === 'B' || s.gearSelector === 'L') {
+  // Normalize gearSelector safely when swapping between transmissions
+  if (is16Mt) {
+    if (s.gearSelector === 'P' || s.gearSelector === 'S' || s.gearSelector === 'B' || s.gearSelector === 'L') {
+      s.gearSelector = s.speedKmh < 2 ? 'N' : 'D';
+      s.actualGear = s.gearSelector === 'N' ? 0 : Math.max(1, Math.min(16, prev.actualGear || 4));
+    }
+  } else if (isManual) {
+    if (isBike && s.gearSelector === 'R') {
+      s.gearSelector = 'N';
+      s.actualGear = 0;
+    } else if (s.gearSelector === 'P' || s.gearSelector === 'D' || s.gearSelector === 'S' || s.gearSelector === 'B' || s.gearSelector === 'L' || s.gearSelector === 'M') {
       s.gearSelector = s.speedKmh < 2 ? 'N' : '3';
       s.actualGear = s.gearSelector === 'N' ? 0 : 3;
+    } else if (is4Mt && (s.gearSelector === '5' || s.gearSelector === '6')) {
+      s.gearSelector = '4';
+      s.actualGear = 4;
     } else if (is5Mt && s.gearSelector === '6') {
       s.gearSelector = '5';
       s.actualGear = 5;
     }
+  } else if (isSemiMultiAt) {
+    if (s.gearSelector === 'S' || s.gearSelector === 'B' || s.gearSelector === 'L' || s.gearSelector === '1' || s.gearSelector === '2' || s.gearSelector === '3' || s.gearSelector === '4' || s.gearSelector === '5' || s.gearSelector === '6') {
+      s.gearSelector = s.speedKmh < 2 ? 'P' : 'D';
+      s.actualGear = s.gearSelector === 'P' ? 0 : Math.min(maxForwardGear, Math.max(1, prev.actualGear || 4));
+    }
   } else if (is6SpeedAuto) {
-    if (s.gearSelector === 'B' || s.gearSelector === 'L' || s.gearSelector === '1' || s.gearSelector === '2' || s.gearSelector === '3' || s.gearSelector === '4' || s.gearSelector === '5' || s.gearSelector === '6') {
+    if (s.gearSelector === 'M' || s.gearSelector === 'B' || s.gearSelector === 'L' || s.gearSelector === '1' || s.gearSelector === '2' || s.gearSelector === '3' || s.gearSelector === '4' || s.gearSelector === '5' || s.gearSelector === '6') {
       s.gearSelector = s.speedKmh < 2 ? 'P' : 'D';
       s.actualGear = s.gearSelector === 'P' ? 0 : Math.min(6, Math.max(1, prev.actualGear || 3));
     }
   } else if (isCvt) {
-    if (s.gearSelector === '3' || s.gearSelector === '2' || s.gearSelector === 'L' || s.gearSelector === '1' || s.gearSelector === '4' || s.gearSelector === '5' || s.gearSelector === '6') {
+    if (s.gearSelector === 'M' || s.gearSelector === '3' || s.gearSelector === '2' || s.gearSelector === 'L' || s.gearSelector === '1' || s.gearSelector === '4' || s.gearSelector === '5' || s.gearSelector === '6') {
       s.gearSelector =
         s.gearSelector === '3'
           ? 'S'
@@ -742,7 +995,7 @@ export function stepSimulatorPhysics(
           : 'B';
     }
   } else {
-    if (s.gearSelector === 'S' || s.gearSelector === 'B' || s.gearSelector === '1' || s.gearSelector === '4' || s.gearSelector === '5' || s.gearSelector === '6') {
+    if (s.gearSelector === 'M' || s.gearSelector === 'S' || s.gearSelector === 'B' || s.gearSelector === '1' || s.gearSelector === '4' || s.gearSelector === '5' || s.gearSelector === '6') {
       if (s.gearSelector === 'S') {
         s.gearSelector = '3';
         s.actualGear = 3;
@@ -785,7 +1038,11 @@ export function stepSimulatorPhysics(
     settings.engineVariant === '2JZ-GTE' ||
     settings.engineVariant === '13B-ROTARY' ||
     settings.engineVariant === '2.0-TDI' ||
-    settings.engineVariant === 'S54-I6';
+    settings.engineVariant === 'S54-I6' ||
+    settings.engineVariant === 'CUMMINS-ISX' ||
+    settings.engineVariant === 'CD70-SINGLE' ||
+    settings.engineVariant === 'HARLEY-VTWIN' ||
+    settings.engineVariant === 'HAYABUSA-1340';
   const isIgnOn = s.ignition === 'ON' || s.ignition === 'START';
   const extLightsActive =
     s.headlightMode === 'PARK' ||
@@ -1034,11 +1291,27 @@ export function stepSimulatorPhysics(
   // Neutral/Clutch safety switch: crank in P/N, or in gear if Clutch pedal is pressed in Clutch Manual mode
   const clutchPressedForCrank = isClutchManual && s.clutch >= 0.55;
   const canCrankGear = s.gearSelector === 'P' || s.gearSelector === 'N' || clutchPressedForCrank;
-  const batteryBlocked = prev.batteryCharge < LOW_BATTERY_START_CHARGE && s.jumpStartTimer <= 0;
+  const batteryBlocked = !specs.hasKickStarter && prev.batteryCharge < LOW_BATTERY_START_CHARGE && s.jumpStartTimer <= 0;
   let deadCrankAttempt = false;
 
-  // Cranking & Cold Start logic
-  if (
+  s.kickCrankPulse = Math.max(0, (prev.kickCrankPulse || 0) - clampedDt);
+  s.coldStallTimer = s.isRunning ? Math.max(0, (prev.coldStallTimer || 0) - clampedDt) : 0;
+
+  // Cranking & Cold Start logic (electric starter OR mechanical kick-starter)
+  if (specs.hasKickStarter) {
+    s.isCranking = s.kickCrankPulse > 0.02 && !s.isRunning;
+    if (!s.isRunning) {
+      if (s.kickCrankPulse > 0.02) {
+        s.crankPhase = (s.crankPhase + 28 * clampedDt) % (Math.PI * 200);
+        s.rpm = Math.max(115, 290 * (s.kickCrankPulse / 0.44) + Math.sin(s.crankPhase * 2) * 55);
+      } else {
+        s.crankProgress = Math.max(0, (prev.crankProgress || 0) - clampedDt * 0.045);
+      }
+      if (inputs.cranking && s.ignition === 'ON') {
+        s.lastEventMessage = 'Pull Kick Starter lever down to start!';
+      }
+    }
+  } else if (
     inputs.cranking &&
     s.keyInIgnition &&
     s.ignition === 'START' &&
@@ -1181,11 +1454,10 @@ export function stepSimulatorPhysics(
   }
 
   // Temperature-dependent fast idle RPM + gear/brake load drop + P/N unload flare:
-  // - In P/N (or clutch pressed in Clutch Manual mode): full cold fast-idle boost above warm idle.
-  // - Shifting from active gear -> N/P unloads torque converter, flaring RPM ~+200 RPM briefly before settling back to base idle.
-  // - In active gear (D/R/S/B/1..6): converter/driveline drag drops RPM noticeably (more with brake applied),
-  //   while retaining a realistic portion of the cold fast-idle boost until the coolant warms up.
-  const rawColdIdleBoost = isDiesel
+  // NOTE: Carbureted kick-start bikes (hasCarbChoke: CD 70, Harley) do NOT raise cold idle — they run rough/low when cold!
+  const rawColdIdleBoost = specs.hasCarbChoke
+    ? 0
+    : isDiesel
     ? Math.min(360, Math.max(0, (55 - s.coolantTempC) / 75) * 260)
     : Math.min(1450, Math.max(0, (75 - s.coolantTempC) / 95) * 1180);
   const brakeLoadFactor = Math.min(1, s.brake + (s.parkingBrake ? 0.55 : 0));
@@ -1227,16 +1499,19 @@ export function stepSimulatorPhysics(
     s.neutralUnloadFlare = 0;
   }
 
-  // Smooth power-window regulator travel (~1.6s full travel) toward settings.windowCrack
-  const targetWindow = Math.max(0, Math.min(1, settings.windowCrack));
+  // Smooth power-window regulator travel (~1.6s full travel) — open-air bikes stay permanently 100% open
+  const targetWindow = isBike ? 1.0 : Math.max(0, Math.min(1, settings.windowCrack));
   const prevWin = prev.windowPosition ?? targetWindow;
   const winDiff = targetWindow - prevWin;
   const winStep = 0.65 * clampedDt;
-  s.windowPosition =
-    Math.abs(winDiff) <= winStep ? targetWindow : prevWin + Math.sign(winDiff) * winStep;
+  s.windowPosition = isBike
+    ? 1.0
+    : Math.abs(winDiff) <= winStep
+    ? targetWindow
+    : prevWin + Math.sign(winDiff) * winStep;
 
   // HVAC Climate Control, AUTO Mode, Compressor Clutch Cycling & Mechanical Load
-  const hvacPowered = isIgnOn && !s.isCranking;
+  const hvacPowered = !isBike && isIgnOn && !s.isCranking;
   const maxFan = specs.climate.maxFanSteps;
   if (!specs.climate.hasAuto && s.acAutoMode) {
     s.acAutoMode = false;
@@ -1387,14 +1662,31 @@ export function stepSimulatorPhysics(
       (1 - oilCond) * 0.14 +
       (s.coolantTempC > 108 ? 0.32 : 0)
   );
+  const coldDeficitCarb = specs.hasCarbChoke
+    ? Math.max(0, Math.min(1, (26 - s.coolantTempC) / 36))
+    : 0;
+  const idealCarbChoke = !specs.hasCarbChoke ? 0 : s.coolantTempC <= 4 ? 1.0 : s.coolantTempC <= 18 ? 0.5 : 0;
+  const carbChokeShortfall = Math.max(0, idealCarbChoke - (s.chokeLevel ?? 0));
+  const carbHotOverChoke =
+    specs.hasCarbChoke && s.coolantTempC >= 52 && (s.chokeLevel ?? 0) > 0.25
+      ? (s.chokeLevel ?? 0) * Math.min(1, (s.coolantTempC - 48) / 25)
+      : 0;
+  const carbColdRoughness = specs.hasCarbChoke
+    ? coldDeficitCarb * (0.28 + carbChokeShortfall * 0.72) + carbHotOverChoke * 0.65
+    : 0;
+
   s.idleInstability =
     s.isRunning && s.engineHealth !== 'SEIZED'
-      ? Math.min(1, rawFaultInstability * coldInstabilityMult + startupRoughPhase * 0.56)
+      ? Math.min(
+          1,
+          rawFaultInstability * coldInstabilityMult + startupRoughPhase * 0.56 + carbColdRoughness * 0.62
+        )
       : 0;
 
   const overheatMisfireBoost =
     s.coolantTempC > 112 ? Math.min(0.45, ((s.coolantTempC - 112) / 14) * 0.45) : 0;
   const startupMisfireBoost = startupRoughPhase * (0.28 + (1 - catchQualityLive) * 0.22);
+  const carbMisfireBoost = carbColdRoughness * 0.36;
   const misfireProb = Math.max(
     0,
     Math.min(
@@ -1404,7 +1696,8 @@ export function stepSimulatorPhysics(
         airFault * 0.22 +
         (1 - oilCond) * 0.14 +
         overheatMisfireBoost +
-        startupMisfireBoost -
+        startupMisfireBoost +
+        carbMisfireBoost -
         (specs.tuning.ignitionStabilityBonus || 0) * 0.45
     )
   );
@@ -1444,10 +1737,16 @@ export function stepSimulatorPhysics(
     startupRoughPhase > 0.25 && s.throttle < 0.16
       ? -startupRoughPhase * (85 + Math.max(0, Math.sin(nowSec * 11.4)) * 95) * (1 - Math.min(0.8, s.throttle * 4))
       : 0;
+  const carbColdSputterDip =
+    specs.hasCarbChoke && carbColdRoughness > 0.08 && s.throttle < 0.14
+      ? -carbColdRoughness *
+          (95 + Math.max(0, Math.sin(nowSec * 8.9 + Math.sin(nowSec * 3.1) * 2.1)) * 220) -
+        coldDeficitCarb * carbChokeShortfall * 135
+      : 0;
   const idleHuntRpm =
     (s.idleInstability > 0.04 && s.throttle < 0.12
-      ? s.idleInstability * lopeWave * 285 - iacvFault * 95 + misfireIdleDrop + startupStumbleDip
-      : misfireIdleDrop * 0.45 + startupStumbleDip * 0.5) + camChopRpm;
+      ? s.idleInstability * lopeWave * 285 - iacvFault * 95 + misfireIdleDrop + startupStumbleDip + carbColdSputterDip
+      : misfireIdleDrop * 0.45 + startupStumbleDip * 0.5 + carbColdSputterDip * 0.4) + camChopRpm;
 
   const healthPenalty =
     s.engineHealth === 'MONEY_SHIFTED'
@@ -1458,7 +1757,14 @@ export function stepSimulatorPhysics(
   const breathingPowerMult = (0.64 + airHealth * 0.36) * (0.58 + fuelSys * 0.42);
   const misfireTorqueMult = s.misfireActive ? Math.max(0.32, 1 - s.misfireIntensity * 0.62) : 1.0;
 
-  const idleFloorRpm = s.idleInstability > 0.36 ? 240 : s.acCompressorEngaged ? 470 : 520;
+  const idleFloorRpm =
+    specs.hasCarbChoke && carbColdRoughness > 0.25
+      ? 160
+      : s.idleInstability > 0.36
+      ? 240
+      : s.acCompressorEngaged
+      ? 470
+      : 520;
   const camIdleLift = specs.tuning.camChop > 0 ? Math.round(specs.tuning.camChop * 95) : 0;
   const targetIdleRpm = Math.max(
     idleFloorRpm,
@@ -1533,21 +1839,156 @@ export function stepSimulatorPhysics(
 
   let ratio = 0;
 
-  if (isManual) {
+  if (is16Mt) {
     // =========================================================================
-    // MANUAL 5MT / 6MT H-PATTERN TRANSMISSION (Supra, EK9 Type R, S2000, Mustang GT, E46 M3, STI, RX-7)
+    // 16-SPEED HEAVY TRUCK MANUAL (KENWORTH EATON FULLER)
+    // =========================================================================
+    const prevTargetRatio = activeRatios[prev.actualGear] || 0;
+    const prevBlendT = prev.shiftBlendProgress;
+    const prevSmoothT = prevBlendT * prevBlendT * (3 - 2 * prevBlendT);
+    const currentBlendedRatio =
+      prev.actualGear === 0
+        ? 0
+        : prev.shiftStartRatio + (prevTargetRatio - prev.shiftStartRatio) * prevSmoothT;
+
+    const requestedGear =
+      s.gearSelector === 'N' || s.gearSelector === 'P'
+        ? 0
+        : s.gearSelector === 'R'
+        ? -1
+        : Math.max(1, Math.min(16, prev.actualGear > 0 ? prev.actualGear : 1));
+    // Note: actual discrete +/- stepping for 16MT updates s.manualLockGear or s.actualGear directly
+    const resolvedGear =
+      s.gearSelector === 'N' || s.gearSelector === 'P'
+        ? 0
+        : s.gearSelector === 'R'
+        ? -1
+        : s.manualLockGear !== null
+        ? Math.max(1, Math.min(16, s.manualLockGear))
+        : requestedGear;
+
+    if (resolvedGear !== prev.actualGear) {
+      const missingClutch = isClutchManual && s.isRunning && resolvedGear !== 0 && s.clutch < 0.42;
+      if (missingClutch) {
+        s.manualLockGear = prev.actualGear > 0 ? prev.actualGear : 1;
+        s.shiftInhibitFlash = true;
+        s.lastEventMessage = 'Press Clutch to split/shift gear!';
+      } else {
+        s.shiftInhibitFlash = false;
+        shiftOccurred = {
+          from: prev.actualGear,
+          to: resolvedGear,
+          moneyShift: false,
+        };
+        s.actualGear = resolvedGear;
+        s.shiftBlendProgress = 0;
+        s.shiftStartRatio = currentBlendedRatio;
+        s.shiftDuration = resolvedGear === 0 ? 0.1 : 0.24;
+        s.shiftShock = resolvedGear > prev.actualGear ? 0.16 : -0.14;
+      }
+    }
+    if (s.shiftBlendProgress < 1 && s.shiftDuration > 0) {
+      s.shiftBlendProgress = Math.min(1, s.shiftBlendProgress + clampedDt / s.shiftDuration);
+    }
+    const mt16Blend = s.shiftBlendProgress;
+    const mt16Smooth = mt16Blend * mt16Blend * (3 - 2 * mt16Blend);
+    const mt16Target = activeRatios[s.actualGear] || 0;
+    ratio = s.actualGear === 0 ? 0 : s.shiftStartRatio + (mt16Target - s.shiftStartRatio) * mt16Smooth;
+  } else if (isSemiMultiAt) {
+    // =========================================================================
+    // 12-SPEED & 16-SPEED SEMI-TRUCK AMT (PowerShift 3 / I-Shift / Opticruise / TipMatic)
+    // =========================================================================
+    const prevTargetRatio = activeRatios[prev.actualGear] || 0;
+    const prevBlendT = prev.shiftBlendProgress;
+    const prevSmoothT = prevBlendT * prevBlendT * (3 - 2 * prevBlendT);
+    const currentBlendedRatio =
+      prev.actualGear === 0
+        ? 0
+        : prev.shiftStartRatio + (prevTargetRatio - prev.shiftStartRatio) * prevSmoothT;
+
+    const cargoSpec = getTruckCargoSpec(specs, settings.truckCargoLoad);
+    const autoTargetGear = computeTargetSemiMultiGear(
+      s.gearSelector,
+      s.actualGear,
+      s.speedKmh,
+      s.throttle,
+      specs,
+      maxForwardGear,
+      s.truckDriveMode || 'STANDARD',
+      cargoSpec.addedMassKg,
+      s.retarderStage || 0,
+      rawPedal
+    );
+    const targetGear =
+      s.gearSelector === 'M' && s.manualLockGear !== null
+        ? Math.max(1, Math.min(maxForwardGear, s.manualLockGear))
+        : autoTargetGear;
+
+    const selectorChanged = s.gearSelector !== prev.gearSelector || s.manualLockGear !== prev.manualLockGear;
+    const allowShiftNow =
+      s.gearSelector !== 'P' &&
+      s.gearSelector !== 'N' &&
+      targetGear !== s.actualGear &&
+      (selectorChanged || prev.actualGear <= 0 || s.shiftCooldown <= 0);
+
+    if (allowShiftNow) {
+      const reverseAtSpeed = targetGear === -1 && s.speedKmh > 10;
+      const isEngagementFromNeutral = prev.actualGear === 0;
+      const isUpshift = targetGear > prev.actualGear && prev.actualGear > 0;
+      shiftOccurred = {
+        from: prev.actualGear,
+        to: targetGear,
+        moneyShift: reverseAtSpeed,
+      };
+      s.actualGear = targetGear;
+      s.shiftBlendProgress = 0;
+      s.shiftStartRatio = isEngagementFromNeutral
+        ? (activeRatios[targetGear] || 1) * 0.65
+        : currentBlendedRatio;
+      s.shiftDuration = isEngagementFromNeutral ? 0.28 : 0.26;
+      s.shiftCooldown = selectorChanged ? 0.16 : 0.42;
+      s.shiftShock = reverseAtSpeed ? -1.0 : isUpshift ? 0.14 : -0.12;
+      if (reverseAtSpeed) {
+        s.lastEventMessage = 'Reverse lockout · slow down!';
+      }
+    } else if (s.gearSelector === 'P' || s.gearSelector === 'N') {
+      s.actualGear = 0;
+      s.shiftBlendProgress = 1;
+      s.shiftStartRatio = 0;
+    }
+
+    if (s.shiftBlendProgress < 1 && s.shiftDuration > 0) {
+      s.shiftBlendProgress = Math.min(1, s.shiftBlendProgress + clampedDt / s.shiftDuration);
+    }
+    const semiBlend = s.shiftBlendProgress;
+    const semiSmooth = semiBlend * semiBlend * (3 - 2 * semiBlend);
+    const semiTargetRatio = activeRatios[s.actualGear] || 0;
+    ratio = s.actualGear === 0 ? 0 : s.shiftStartRatio + (semiTargetRatio - s.shiftStartRatio) * semiSmooth;
+  } else if (isManual) {
+    // =========================================================================
+    // MANUAL 4MT / 5MT / 6MT TRANSMISSION
     // =========================================================================
     const mtGearMap: Record<string, number> = {
-      R: -1,
+      ...(isBike ? {} : { R: -1 }),
       N: 0,
       '1': 1,
       '2': 2,
       '3': 3,
       '4': 4,
-      '5': 5,
+      ...(is4Mt ? {} : { '5': 5 }),
       ...(is6Mt ? { '6': 6 } : {}),
     };
     const requestedGear = Math.min(maxForwardGear, mtGearMap[s.gearSelector] ?? 0);
+    const revMap: Record<number, GearSelector> = {
+      [-1]: isBike ? 'N' : 'R',
+      0: 'N',
+      1: '1',
+      2: '2',
+      3: '3',
+      4: '4',
+      5: '5',
+      6: '6',
+    };
 
     if (requestedGear !== prev.actualGear) {
       const predictedTurbineRpm = wheelRpm * (activeRatios[requestedGear] || 0) * specs.finalDrive * transferRangeMult;
@@ -1560,13 +2001,11 @@ export function stepSimulatorPhysics(
         s.clutch < 0.42;
 
       if (missingClutch) {
-        const revMap: Record<number, GearSelector> = { [-1]: 'R', 0: 'N', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6' };
         s.gearSelector = revMap[Math.min(maxForwardGear, prev.actualGear)] || 'N';
         s.shiftInhibitFlash = true;
         s.shiftShock = -0.32;
-        s.lastEventMessage = 'Press Clutch pedal to shift!';
+        s.lastEventMessage = 'Press Clutch to shift!';
       } else if (!settings.allowMoneyShift && isDownshiftOverRev) {
-        const revMap: Record<number, GearSelector> = { [-1]: 'R', 0: 'N', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6' };
         s.gearSelector = revMap[Math.min(maxForwardGear, prev.actualGear)] || 'N';
         s.shiftInhibitFlash = true;
         s.lastEventMessage = 'Synchro lockout · speed too high';
@@ -1588,7 +2027,6 @@ export function stepSimulatorPhysics(
           poorSynchroGrind && synchroHealth < 0.14 && synchroMismatch > 0.55 && Math.sin(nowSec * 31) > 0.25;
 
         if (severeGrindLock) {
-          const revMap: Record<number, GearSelector> = { [-1]: 'R', 0: 'N', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6' };
           s.gearSelector = revMap[Math.min(maxForwardGear, prev.actualGear)] || 'N';
           s.shiftInhibitFlash = true;
           s.gearGrindTriggered = true;
@@ -2629,6 +3067,24 @@ export function stepSimulatorPhysics(
       s.rpm += cappedStep;
 
       if (
+        specs.hasCarbChoke &&
+        s.throttle < 0.08 &&
+        ((s.coldStallTimer > 0 && carbChokeShortfall > 0.35 && Math.sin(nowSec * 5.7) > 0.88 && s.rpm < specs.warmIdleRpm * 0.78) ||
+          (carbHotOverChoke > 0.82 && Math.sin(nowSec * 4.3) > 0.90) ||
+          s.rpm < 340)
+      ) {
+        s.isRunning = false;
+        s.rpm = 0;
+        s.coldStallTimer = 0;
+        s.startupRoughTimer = 0;
+        s.shiftShock = -0.35;
+        s.lastEventMessage =
+          carbChokeShortfall > 0.3
+            ? 'Cold stall — Engage Choke & kick!'
+            : carbHotOverChoke > 0.5
+            ? 'Too rich — Turn Choke OFF'
+            : 'Cold idle stalled — Blip throttle slightly';
+      } else if (
         !isStartFlaring &&
         s.startupFlareTimer <= 0 &&
         s.idleInstability > 0.46 &&
@@ -2732,8 +3188,9 @@ export function stepSimulatorPhysics(
         : 1.0 - (1 - s.torqueConverterLockupBlend) * (0.025 + Math.min(0.045, slipRatio * 0.07));
       const effectiveTcMult = tcMultiplication * tcFluidEff;
 
-      // Automatic/CVT/DSG creep below ~7-8.4 km/h; manual 5MT/6MT does NOT creep on its own unless throttled
-      const creepCapKmh = isManual
+      const isAmtOrManual = isManual || isSemiMultiAt;
+      // Automatic/CVT/DSG creep below ~7-8.4 km/h; manuals and 12/16-speed dry-clutch AMTs do NOT creep unless throttled
+      const creepCapKmh = isAmtOrManual
         ? 0
         : isReverse
         ? 6.6 + (coldIdleBoost / 1200) * 2.2
@@ -2741,7 +3198,7 @@ export function stepSimulatorPhysics(
 
       const baseCreepTorque = specs.isV8 ? 78 : isDsg ? 48 : 42;
       const idleCreepTorque =
-        !isManual && !isThrottlePressed && s.speedKmh < creepCapKmh && s.brake < 0.08 && !s.parkingBrake
+        !isAmtOrManual && !isThrottlePressed && s.speedKmh < creepCapKmh && s.brake < 0.08 && !s.parkingBrake
           ? (1 + (coldIdleBoost / 1200) * 0.45) * baseCreepTorque * Math.max(0, 1 - s.speedKmh / (creepCapKmh + 0.5))
           : 0;
 
@@ -2787,7 +3244,7 @@ export function stepSimulatorPhysics(
 
       const icSprayTorqueMult = specs.id === 'EJ257-BOXER' && s.brandModeActive ? 1.06 : 1.0;
       const wotTorqueNm = Math.max(
-        40,
+        isBike ? 2 : 40,
         getWotTorqueNm(s.rpm, specs, s.turboBoostPsi, mods) * icSprayTorqueMult - s.acLoadNm
       );
       const vtecLowCamMult =
@@ -3279,8 +3736,9 @@ export function stepSimulatorPhysics(
         transferRangeMult *
         drivetrainEff;
       const wheelRadiusM = specs.tireCircumferenceM / (Math.PI * 2);
-      // Real vehicle mass = curb weight (which already includes fluids) + 75 kg driver
-      const vehicleMassKg = specs.vehicleMassKg + 75;
+      const cargoSpec = getTruckCargoSpec(specs, settings.truckCargoLoad);
+      // Real vehicle mass = curb weight + trailer/cargo payload + 75 kg driver
+      const vehicleMassKg = specs.vehicleMassKg + cargoSpec.addedMassKg + 75;
       // Rotational inertia equivalent mass (Gillespie): wheels/rotors (~3.0%) + engine/flywheel/gearset scaled by G^2
       // During CVT ratio sweep (variator lengthening at near-constant engine RPM), engine flywheel angular acceleration is minimal
       const totalDriveRatio = Math.abs(effectiveLaunchRatio) * specs.finalDrive * transferRangeMult;
@@ -3294,19 +3752,42 @@ export function stepSimulatorPhysics(
 
       // Aerodynamic + true speed-dependent tire rolling resistance (SAE J2452)
       const speedMs = s.speedKmh / 3.6;
-      const aeroDragN = 0.5 * 1.225 * specs.aeroCdA * speedMs * speedMs;
+      const aeroDragN = 0.5 * 1.225 * (specs.aeroCdA + cargoSpec.addedAeroCdA) * speedMs * speedMs;
       const rollingC = 0.012 + Math.abs(s.speedKmh) * 0.000045;
       const rollingDragN = vehicleMassKg * 9.81 * rollingC;
 
-      // Engine braking drag (decoupled smoothly when clutch pedal is depressed)
+      // Engine braking & semi-truck Retarder drag (decoupled smoothly when clutch pedal is depressed)
       const cvtBrakeMult =
         isCvt && s.gearSelector === 'B' ? 2.15 : isCvt && s.gearSelector === 'S' ? 1.35 : 1.0;
       const dieselExhBrakeMult =
         specs.id === 'POWERSTROKE-V8' && s.brandModeActive && s.speedKmh > (s.transferCaseMode === '4L' ? 8 : 20) ? 2.65 : 1.0;
-      const engineBrakeN =
-        !isThrottlePressed && s.speedKmh > creepCapKmh
-          ? clutchCoupling * (85 + Math.max(0, chassisWheelRpm * ratio * specs.finalDrive * transferRangeMult - targetIdleRpm) * (isManual ? 0.22 : 0.16)) * (ratio / 1.5) * transferRangeMult * cvtBrakeMult * dieselExhBrakeMult
+      const semiJakeActive =
+        specs.vehicleKind === 'TRUCK' &&
+        specs.id !== 'POWERSTROKE-V8' &&
+        (s.brandModeActive || (s.retarderStage || 0) >= 2) &&
+        s.speedKmh > 12;
+      const semiJakeBrakeMult = semiJakeActive ? 2.35 : 1.0;
+      const engineBrakeMassScale = isBike
+        ? Math.max(0.14, vehicleMassKg / 1400)
+        : specs.vehicleKind === 'TRUCK'
+        ? Math.min(2.6, Math.max(1.0, specs.vehicleMassKg / 3200))
+        : 1.0;
+      const retarderTapering =
+        specs.hasRetarder && (s.retarderStage || 0) > 0 && !isThrottlePressed && s.speedKmh > 6
+          ? Math.min(1, (s.speedKmh - 5) / 18) * (0.55 + 0.45 * Math.min(1, s.rpm / Math.max(1200, specs.redlineRpm)))
           : 0;
+      const retarderForceN = (s.retarderStage || 0) * 6800 * retarderTapering;
+      const engineBrakeN =
+        (!isThrottlePressed && s.speedKmh > creepCapKmh
+          ? clutchCoupling *
+            (85 + Math.max(0, chassisWheelRpm * ratio * specs.finalDrive * transferRangeMult - targetIdleRpm) * (isManual || isSemiMultiAt ? 0.22 : 0.16)) *
+            (ratio / 1.5) *
+            transferRangeMult *
+            cvtBrakeMult *
+            dieselExhBrakeMult *
+            semiJakeBrakeMult *
+            engineBrakeMassScale
+          : 0) + retarderForceN;
 
       // Dynamic weight transfer onto driven axle(s)
       const prevAccelGuess = Math.max(0, Math.min(1, rawDriveForceN / (vehicleMassKg * 9.81)));
@@ -3341,11 +3822,19 @@ export function stepSimulatorPhysics(
 
       // Brake & ABS modulation
       const maxBrakeTractionN = vehicleMassKg * 9.81 * effectiveMu * 1.04;
+      const effectiveMaxBrakeN = specs.maxBrakeN * cargoSpec.brakeScale;
       const serviceBrakeReqN =
         (isLineLockBurnout ? Math.max(s.brake, 0.92) : s.brake) *
-        specs.maxBrakeN *
+        effectiveMaxBrakeN *
         (s.speedKmh > 0.1 ? 1 : 0);
-      const handbrakeReqN = (s.parkingBrake ? 5800 : 0) * (s.speedKmh > 0.1 ? 1 : 0);
+      const handbrakeReqN =
+        (s.parkingBrake
+          ? isBike
+            ? Math.max(950, effectiveMaxBrakeN * 0.65)
+            : specs.vehicleKind === 'TRUCK'
+            ? Math.max(18000, effectiveMaxBrakeN * 0.35)
+            : 5800
+          : 0) * (s.speedKmh > 0.1 ? 1 : 0);
       let brakeForceN = serviceBrakeReqN;
 
       if (specs.hasAbs && !isLineLockBurnout && serviceBrakeReqN > maxBrakeTractionN * 0.86 && s.speedKmh > 9) {
@@ -3692,6 +4181,12 @@ export function stepSimulatorPhysics(
     } else if (settings.engineVariant === '2.0-TDI') {
       // High thermal efficiency direct-injection TDI diesel (~19-25 km/L cruise)
       dispScale = 0.56;
+    } else if (specs.id === 'CD70-SINGLE') {
+      dispScale = 0.16;
+    } else if (isBike) {
+      dispScale = Math.max(0.32, Math.min(0.68, specs.displacementL * 0.52));
+    } else if (specs.vehicleKind === 'TRUCK' && specs.id !== 'POWERSTROKE-V8') {
+      dispScale = 2.45 + Math.min(0.95, getTruckCargoSpec(specs, settings.truckCargoLoad).addedMassKg / 36000);
     } else if (specs.id === 'POWERSTROKE-V8') {
       dispScale = 1.68;
     } else if (specs.isV8) {
@@ -3742,7 +4237,13 @@ export function stepSimulatorPhysics(
     }
 
     const maxFuelAvgKmL =
-      settings.engineVariant === '1LR-V10'
+      specs.id === 'CD70-SINGLE'
+        ? 65.0
+        : isBike
+        ? 36.0
+        : specs.vehicleKind === 'TRUCK' && specs.id !== 'POWERSTROKE-V8'
+        ? 7.5
+        : settings.engineVariant === '1LR-V10'
         ? 6.1
         : settings.engineVariant === 'F140-V12'
         ? 6.2
@@ -4237,9 +4738,90 @@ export function stepSimulatorPhysics(
   }
   s.vibrationIntensity = vib;
 
+  // ===========================================================================
+  // SEMI-TRUCK DUAL-CIRCUIT AIR BRAKE SIMULATION (Compressor, Exhaust & Spring Lock)
+  // ===========================================================================
+  if (specs.hasAirBrakes) {
+    let nextPsi = prev.airPressurePsi ?? 116;
+    let compOn = prev.airCompressorActive ?? false;
+    if (s.isRunning) {
+      if (!compOn && nextPsi < 104) compOn = true;
+      if (compOn) {
+        const pumpRate = 1.05 + (s.rpm / Math.max(1400, specs.redlineRpm)) * 2.45;
+        nextPsi += pumpRate * clampedDt;
+        if (nextPsi >= 125) {
+          nextPsi = 123.5;
+          compOn = false;
+          airBrakeEvent = 'GOV_SNEEZE';
+          s.lastEventMessage = 'Air governor purge · 125 PSI';
+        }
+      }
+    } else {
+      compOn = false;
+    }
+
+    if (s.brake > 0.12 && prev.brake <= 0.12) {
+      nextPsi -= 0.9;
+    }
+    if (s.brake > 0.08) {
+      nextPsi -= s.brake * 0.75 * clampedDt;
+    }
+    if (prev.brake > 0.15 && s.brake <= 0.08) {
+      nextPsi -= 1.1;
+      if (!airBrakeEvent) airBrakeEvent = 'SERVICE';
+    }
+    if (s.parkingBrake !== prev.parkingBrake) {
+      nextPsi -= 1.6;
+      airBrakeEvent = s.parkingBrake ? 'PARK_APPLY' : 'PARK_RELEASE';
+      if (!s.parkingBrake && nextPsi < 42) {
+        s.parkingBrake = true;
+        s.lastEventMessage = 'LOW AIR (<42 PSI) · Spring brakes locked!';
+      }
+    }
+
+    s.airPressurePsi = Math.max(0, Math.min(128, nextPsi));
+    s.airCompressorActive = compOn;
+    s.lowAirWarning = s.airPressurePsi < 65;
+    s.springBrakeApplied = s.airPressurePsi < 35;
+    if (s.springBrakeApplied) {
+      s.parkingBrake = true;
+      if (!prev.springBrakeApplied) {
+        s.lastEventMessage = 'CRITICAL LOW AIR (<35 PSI) · Maxi brakes engaged!';
+      }
+    }
+  } else {
+    s.airPressurePsi = 116;
+    s.airCompressorActive = false;
+    s.lowAirWarning = false;
+    s.springBrakeApplied = false;
+  }
+
+  // Motorcycles have no doors, seatbelt chimes, windows, fog, or cabin A/C
+  if (isBike) {
+    s.doorOpen = false;
+    s.seatbeltFastened = true;
+    s.seatbeltAlarmActive = false;
+    s.seatbeltBlinkOn = true;
+    s.seatbeltBuzzerOn = false;
+    s.seatbeltChimeElapsed = 0;
+    s.acEnabled = false;
+    s.acAutoMode = false;
+    s.acFanSpeed = 0;
+    s.acCompressorEngaged = false;
+    s.acLoadNm = 0;
+    s.windowPosition = 1.0;
+    s.windshieldFogLevel = 0;
+    s.cabinTempC = settings.ambientTempC;
+    s.ventAirTempC = settings.ambientTempC;
+    s.heaterStatus = 'OFF';
+    s.driverComfort = 'COMFORTABLE';
+    s.driverComfortScore = 95;
+    s.driverNeedMsg = `Open air (${Math.round(settings.ambientTempC)}°C)`;
+  }
+
   // Seatbelt & Door/Lights/Key Toyota Cluster Warning Buzzer State Machine
   const isPowered = s.ignition === 'ON' || s.ignition === 'START';
-  if (!isPowered || s.seatbeltFastened) {
+  if (!isPowered || s.seatbeltFastened || isBike) {
     s.seatbeltAlarmActive = false;
     s.seatbeltBlinkOn = true;
     s.seatbeltBuzzerOn = false;
@@ -4279,28 +4861,32 @@ export function stepSimulatorPhysics(
   }
 
   // Priority buzzer arbitrator:
-  // 1. Lights Left On (ACC/OFF + PARK/LOW + Door Open): continuous infinite steady tone until closed/turned off
-  // 2. Key Left In Ignition (ACC/OFF + keyInIgnition + Door Open): double-beep pairs
-  // 3. Money Shift / Over-Rev (ON/START + RPM > fuelCut+150 or valvetrain damage): solid continuous alarm tone
-  // 4. Reverse Gear (ON/START + Shifter in R): JDM continuous beep / delay
-  // 5. Seatbelt Reminder (> 30 km/h when ON & unbuckled)
+  // Honda CD 70 has NO warning chime or buzzer hardware at all.
+  const isSilentBike = specs.id === 'CD70-SINGLE';
   const lightsLeftOn =
+    !isBike &&
     (s.ignition === 'OFF' || s.ignition === 'ACC') &&
     (s.headlightMode === 'PARK' || s.headlightMode === 'LOW') &&
     s.doorOpen;
   const keyLeftInDoorOpen =
+    !isBike &&
     (s.ignition === 'OFF' || s.ignition === 'ACC') &&
     s.keyInIgnition &&
     s.doorOpen;
   const moneyShiftActive =
+    !isSilentBike &&
     isPowered &&
     settings.buzzers.moneyShift.enabled &&
     (s.rpm > specs.fuelCutRpm + 150 ||
       s.engineHealth === 'MONEY_SHIFTED' ||
       s.engineHealth === 'SEIZED');
-  const reverseActive = isPowered && s.gearSelector === 'R';
+  const reverseActive = !isBike && isPowered && s.gearSelector === 'R';
 
-  if (lightsLeftOn) {
+  if (isSilentBike) {
+    s.buzzerMode = 'NONE';
+    s.buzzerOn = false;
+    s.warningBuzzerElapsed = 0;
+  } else if (lightsLeftOn) {
     s.buzzerMode = 'LIGHTS_ON';
     s.buzzerOn = true;
     s.warningBuzzerElapsed = 0;
@@ -4420,6 +5006,7 @@ export function stepSimulatorPhysics(
     deadBatteryClick,
     shiftAlertBeep,
     acCompressorEvent,
+    airBrakeEvent,
     misfirePopTriggered,
     exhaustPopTriggered,
     exhaustPopFlame,

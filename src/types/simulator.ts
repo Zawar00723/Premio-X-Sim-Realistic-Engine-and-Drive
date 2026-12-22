@@ -1,6 +1,20 @@
 export type IgnitionState = 'OFF' | 'ACC' | 'ON' | 'START';
 
-export type GearSelector = 'P' | 'R' | 'N' | 'D' | '3' | '2' | 'L' | 'S' | 'B' | '1' | '4' | '5' | '6';
+export type GearSelector =
+  | 'P'
+  | 'R'
+  | 'N'
+  | 'D'
+  | '3'
+  | '2'
+  | 'L'
+  | 'S'
+  | 'B'
+  | 'M'
+  | '1'
+  | '4'
+  | '5'
+  | '6';
 
 export type EngineHealth = 'HEALTHY' | 'OVERHEATED' | 'MONEY_SHIFTED' | 'SEIZED';
 
@@ -22,11 +36,118 @@ export type EngineVariant =
   | 'EJ257-BOXER'
   | '13B-ROTARY'
   | '1LR-V10'
-  | 'F140-V12';
+  | 'F140-V12'
+  | 'ACTROS-OM471'
+  | 'VOLVO-D16'
+  | 'SCANIA-V8'
+  | 'CUMMINS-ISX'
+  | 'MAN-TGX-D26'
+  | 'CD70-SINGLE'
+  | 'HARLEY-VTWIN'
+  | 'HAYABUSA-1340'
+  | 'R1-CROSSPLANE'
+  | 'NINJA-ZX10R'
+  | 'DUCATI-V4';
 
-export type TransmissionType = '4AT' | 'CVT' | '5MT' | '6MT' | '6AT' | 'DSG6';
+export type TransmissionType =
+  | '4AT'
+  | 'CVT'
+  | '4MT'
+  | '5MT'
+  | '6MT'
+  | '6AT'
+  | 'DSG6'
+  | '12AT'
+  | '16AT'
+  | '16MT';
 
 export type TransmissionOverride = 'STOCK' | '5MT' | '6MT' | 'DSG6' | '6AT';
+
+export type TruckDriveMode = 'ECO' | 'STANDARD' | 'POWER';
+export type RetarderStage = 0 | 1 | 2 | 3;
+
+export type TruckCargoLoad =
+  | 'BOBTAIL'
+  | 'EMPTY_TRAILER'
+  | 'CONTAINER_20FT'
+  | 'CONTAINER_40FT'
+  | 'HEAVY_44T';
+
+export interface TruckCargoPreset {
+  id: TruckCargoLoad;
+  label: string;
+  shortLabel: string;
+  addedMassKg: number;
+  addedAeroCdA: number;
+  brakeScale: number;
+  hasTrailer: boolean;
+  containerLengthFt: 0 | 20 | 40;
+  containerHex: number;
+  badgeDesc: string;
+}
+
+export const TRUCK_CARGO_PRESETS: Record<TruckCargoLoad, TruckCargoPreset> = {
+  BOBTAIL: {
+    id: 'BOBTAIL',
+    label: 'Bobtail (No Trailer)',
+    shortLabel: 'Bobtail',
+    addedMassKg: 0,
+    addedAeroCdA: 0,
+    brakeScale: 1.0,
+    hasTrailer: false,
+    containerLengthFt: 0,
+    containerHex: 0x1e293b,
+    badgeDesc: 'Tractor only · +0 t',
+  },
+  EMPTY_TRAILER: {
+    id: 'EMPTY_TRAILER',
+    label: 'Empty Chassis (+7.5 t)',
+    shortLabel: 'Empty 7.5t',
+    addedMassKg: 7500,
+    addedAeroCdA: 1.4,
+    brakeScale: 1.55,
+    hasTrailer: true,
+    containerLengthFt: 0,
+    containerHex: 0x334155,
+    badgeDesc: 'Skeleton trailer · +7.5 t',
+  },
+  CONTAINER_20FT: {
+    id: 'CONTAINER_20FT',
+    label: '20ft Container (+16 t)',
+    shortLabel: '20ft · 16t',
+    addedMassKg: 16000,
+    addedAeroCdA: 2.4,
+    brakeScale: 1.95,
+    hasTrailer: true,
+    containerLengthFt: 20,
+    containerHex: 0x0284c7,
+    badgeDesc: '20ft ISO box · +16 t',
+  },
+  CONTAINER_40FT: {
+    id: 'CONTAINER_40FT',
+    label: '40ft Container (+28 t)',
+    shortLabel: '40ft · 28t',
+    addedMassKg: 28000,
+    addedAeroCdA: 2.9,
+    brakeScale: 2.35,
+    hasTrailer: true,
+    containerLengthFt: 40,
+    containerHex: 0xc2410c,
+    badgeDesc: '40ft High-Cube · +28 t',
+  },
+  HEAVY_44T: {
+    id: 'HEAVY_44T',
+    label: 'Full 44t Max Haul (+36 t)',
+    shortLabel: 'Max 44t',
+    addedMassKg: 36000,
+    addedAeroCdA: 3.1,
+    brakeScale: 2.65,
+    hasTrailer: true,
+    containerLengthFt: 40,
+    containerHex: 0x991b1b,
+    badgeDesc: '44t GCW heavy haul · +36 t',
+  },
+};
 
 export type ManualControlMode = 'H_GATE' | 'CLUTCH' | 'PADDLES';
 
@@ -305,6 +426,7 @@ export interface SimulatorSettings {
   engineVariant: EngineVariant;
   transmissionOverride: TransmissionOverride;
   manualControlMode: ManualControlMode;
+  truckCargoLoad: TruckCargoLoad;
   removeSpeedLimiter: boolean;
   speedUnit: SpeedUnit;
   roadSurface: RoadSurface;
@@ -327,8 +449,8 @@ export interface SimulatorState {
   keyInIgnition: boolean;
   transmissionType: TransmissionType;
   gearSelector: GearSelector;
-  actualGear: number; // -1 = R, 0 = P/N, 1..4 = 4AT gears or 1..3 = CVT D/S/B or 1..6 = 6MT gears
-  manualLockGear: number | null; // discrete paddle-shift lock gear on 4AT/6AT/DSG6, null = auto
+  actualGear: number; // -1 = R, 0 = P/N, 1..4/1..6/1..12/1..16 forward gears
+  manualLockGear: number | null; // discrete paddle/manual lock gear, null = auto
   clutch: number; // 0..1 live clutch pedal travel
   cvtRatio: number; // Current live Super CVT-i belt-pulley ratio (2.396 low -> 0.426 overdrive)
   rpm: number;
@@ -478,12 +600,27 @@ export interface SimulatorState {
   driverComfortScore: number; // 0..100 driver comfort score
   driverNeedMsg: string; // concise driver HVAC need feedback
   headingDeg: number; // 0..360 compass direction for Premio upper center green display
+  kickLeverPos: number; // 0..1 touchscreen pull-down kick-starter travel
+  kickCrankPulse: number; // remaining seconds of kick compression spin
+  kickAttempts: number; // cumulative kicks since last engine start/cold cycle
+  chokeLevel: number; // 0 = OFF, 0.5 = HALF, 1 = FULL carburetor cold choke
+  coldStallTimer: number; // remaining cold post-start stall vulnerability window (sec)
+  retarderStage: RetarderStage; // 0 = OFF, 1..3 = hydraulic retarder / engine compression stage
+  truckDriveMode: TruckDriveMode; // ECO | STANDARD | POWER shift map for 12/16-speed trucks
+  airPressurePsi: number; // 0..128 PSI dual-circuit semi-truck air brake reservoir pressure
+  airCompressorActive: boolean; // belt-driven air compressor pumping up to 125 PSI
+  lowAirWarning: boolean; // true when airPressurePsi < 65 PSI
+  springBrakeApplied: boolean; // true when airPressurePsi < 35 PSI (maxi spring brakes lock)
   lastEventMessage: string | null;
 }
 
 export const GEAR_ORDER: GearSelector[] = ['P', 'R', 'N', 'D', '3', '2', 'L'];
 export const CVT_GEAR_ORDER: GearSelector[] = ['P', 'R', 'N', 'D', 'S', 'B'];
+export const MT4_GEAR_ORDER: GearSelector[] = ['N', '1', '2', '3', '4'];
 export const MT5_GEAR_ORDER: GearSelector[] = ['R', 'N', '1', '2', '3', '4', '5'];
 export const MT_GEAR_ORDER: GearSelector[] = ['R', 'N', '1', '2', '3', '4', '5', '6'];
+export const MOTO6_GEAR_ORDER: GearSelector[] = ['1', 'N', '2', '3', '4', '5', '6'];
 export const AT6_GEAR_ORDER: GearSelector[] = ['P', 'R', 'N', 'D', 'S'];
 export const DSG_GEAR_ORDER: GearSelector[] = ['P', 'R', 'N', 'D', 'S'];
+export const AT12_GEAR_ORDER: GearSelector[] = ['P', 'R', 'N', 'D', 'M'];
+export const MT16_GEAR_ORDER: GearSelector[] = ['R', 'N', 'D'];

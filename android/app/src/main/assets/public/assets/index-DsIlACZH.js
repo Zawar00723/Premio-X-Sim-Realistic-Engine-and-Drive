@@ -12668,6 +12668,68 @@ var ZoomOut = createLucideIcon("zoom-out", [
 ]);
 // src/types/simulator.ts
 var import_client = require_client();
+var TRUCK_CARGO_PRESETS = {
+	BOBTAIL: {
+		id: "BOBTAIL",
+		label: "Bobtail (No Trailer)",
+		shortLabel: "Bobtail",
+		addedMassKg: 0,
+		addedAeroCdA: 0,
+		brakeScale: 1,
+		hasTrailer: false,
+		containerLengthFt: 0,
+		containerHex: 1976635,
+		badgeDesc: "Tractor only · +0 t"
+	},
+	EMPTY_TRAILER: {
+		id: "EMPTY_TRAILER",
+		label: "Empty Chassis (+7.5 t)",
+		shortLabel: "Empty 7.5t",
+		addedMassKg: 7500,
+		addedAeroCdA: 1.4,
+		brakeScale: 1.55,
+		hasTrailer: true,
+		containerLengthFt: 0,
+		containerHex: 3359061,
+		badgeDesc: "Skeleton trailer · +7.5 t"
+	},
+	CONTAINER_20FT: {
+		id: "CONTAINER_20FT",
+		label: "20ft Container (+16 t)",
+		shortLabel: "20ft · 16t",
+		addedMassKg: 16e3,
+		addedAeroCdA: 2.4,
+		brakeScale: 1.95,
+		hasTrailer: true,
+		containerLengthFt: 20,
+		containerHex: 165063,
+		badgeDesc: "20ft ISO box · +16 t"
+	},
+	CONTAINER_40FT: {
+		id: "CONTAINER_40FT",
+		label: "40ft Container (+28 t)",
+		shortLabel: "40ft · 28t",
+		addedMassKg: 28e3,
+		addedAeroCdA: 2.9,
+		brakeScale: 2.35,
+		hasTrailer: true,
+		containerLengthFt: 40,
+		containerHex: 12730636,
+		badgeDesc: "40ft High-Cube · +28 t"
+	},
+	HEAVY_44T: {
+		id: "HEAVY_44T",
+		label: "Full 44t Max Haul (+36 t)",
+		shortLabel: "Max 44t",
+		addedMassKg: 36e3,
+		addedAeroCdA: 3.1,
+		brakeScale: 2.65,
+		hasTrailer: true,
+		containerLengthFt: 40,
+		containerHex: 10033947,
+		badgeDesc: "44t GCW heavy haul · +36 t"
+	}
+};
 var DEFAULT_BUZZER_SETTINGS = {
 	volume: .45,
 	keyReminder: {
@@ -12756,6 +12818,13 @@ var CVT_GEAR_ORDER = [
 	"S",
 	"B"
 ];
+var MT4_GEAR_ORDER = [
+	"N",
+	"1",
+	"2",
+	"3",
+	"4"
+];
 var MT5_GEAR_ORDER = [
 	"R",
 	"N",
@@ -12789,6 +12858,18 @@ var DSG_GEAR_ORDER = [
 	"D",
 	"S"
 ];
+var AT12_GEAR_ORDER = [
+	"P",
+	"R",
+	"N",
+	"D",
+	"M"
+];
+var MT16_GEAR_ORDER = [
+	"R",
+	"N",
+	"D"
+];
 // src/engine/engineCatalog.ts
 var TIRE_CIRCUMFERENCE_PREMIO = 1.93;
 var SUPRA_TIRE_CIRCUMFERENCE_M = 1.997;
@@ -12820,6 +12901,62 @@ var GEAR_RATIOS_DSG_DQ250 = {
 	4: .902,
 	5: .705,
 	6: .582
+};
+var GEAR_RATIOS_12AT = {
+	[-1]: 10.66,
+	0: 0,
+	1: 11.73,
+	2: 9.21,
+	3: 7.09,
+	4: 5.57,
+	5: 4.35,
+	6: 3.41,
+	7: 2.7,
+	8: 2.12,
+	9: 1.63,
+	10: 1.28,
+	11: 1,
+	12: .78
+};
+var GEAR_RATIOS_16AT = {
+	[-1]: 12.1,
+	0: 0,
+	1: 13.8,
+	2: 11.54,
+	3: 9.49,
+	4: 7.93,
+	5: 6.53,
+	6: 5.46,
+	7: 4.57,
+	8: 3.82,
+	9: 3.02,
+	10: 2.53,
+	11: 2.08,
+	12: 1.74,
+	13: 1.43,
+	14: 1.2,
+	15: 1,
+	16: .8
+};
+var GEAR_RATIOS_16MT = {
+	[-1]: 13,
+	0: 0,
+	1: 14.4,
+	2: 12.1,
+	3: 10.1,
+	4: 8.51,
+	5: 7.12,
+	6: 5.95,
+	7: 4.98,
+	8: 4.16,
+	9: 3.42,
+	10: 2.86,
+	11: 2.38,
+	12: 1.99,
+	13: 1.65,
+	14: 1.38,
+	15: 1,
+	16: .75
 };
 var ENGINE_CATALOG = {
 	"1ZZ-FE": {
@@ -14325,6 +14462,933 @@ var ENGINE_CATALOG = {
 			idleRpmBump: 85,
 			coolingCapacityKw: 6.4
 		}
+	},
+	"ACTROS-OM471": {
+		id: "ACTROS-OM471",
+		category: "Trucks",
+		vehicleKind: "TRUCK",
+		vehicleTitle: "Mercedes-Benz Actros 1851",
+		modelLabel: "1851",
+		subtitle: "510 HP · 2,500 Nm · OM471 12.8L I6",
+		layoutBadge: "12-Spd AMT",
+		driveLayout: "RWD",
+		tireSizeLabel: "315/70R22.5",
+		tireCompoundMu: .78,
+		hasAbs: true,
+		hasTcs: true,
+		hasEsp: true,
+		tcsName: "ASR",
+		espName: "ESP",
+		diffTypeLabel: "Air-Lock Diff",
+		hasLsd: false,
+		hasDiffLock: true,
+		diffLockLabel: "DIFF LOCK",
+		diffLockDesc: "Rear Axle Diff Lock",
+		brandFeatureName: "JAKE BRAKE",
+		brandFeatureDesc: "High-Performance Engine Brake",
+		displacementL: 12.8,
+		transmissionLabel: "PowerShift 3 · 12AT",
+		transmissionType: "12AT",
+		peakTorqueNm: 2500,
+		peakHp: 510,
+		redlineRpm: 2100,
+		fuelCutRpm: 2200,
+		warmIdleRpm: 550,
+		finalDrive: 2.533,
+		stallRpm: 1100,
+		vehicleMassKg: 7800,
+		topSpeedKmh: 125,
+		tireCircumferenceM: 3.2,
+		gearRatios: GEAR_RATIOS_12AT,
+		hasAirBrakes: true,
+		hasRetarder: true,
+		hasJakeBrake: true,
+		isDiesel: true,
+		hasGlowPlugs: true,
+		hasTurbo: true,
+		isTwinTurbo: false,
+		maxBoostPsi: 34,
+		offThrottleFlutter: false,
+		isVtec: false,
+		vtecCrossoverRpm: 0,
+		isRotary: false,
+		isBoxer: false,
+		isV8: false,
+		isV6: false,
+		isItb: false,
+		workletEngineType: 13,
+		workletPitchScale: 1,
+		cylinders: 6,
+		aeroCdA: 6.2,
+		maxBrakeN: 58e3,
+		shiftBuzzerRpm: 1950,
+		torqueCurveBase: [
+			[500, 1120],
+			[800, 1750],
+			[1100, 2100],
+			[1400, 2080],
+			[1650, 1850],
+			[1900, 1600],
+			[2150, 980]
+		],
+		boostTorqueGainAtMax: .19,
+		accentColor: "blue",
+		climate: {
+			theme: "amg-thermatic",
+			unitLabel: "ACTROS CAB HVAC",
+			hasAuto: true,
+			isDualZone: false,
+			hasClockCompass: false,
+			hasOutsideTempButton: true,
+			hasEcoButton: true,
+			maxFanSteps: 6,
+			compressorDragNm: 14,
+			idleRpmBump: 65,
+			coolingCapacityKw: 7.5
+		}
+	},
+	"VOLVO-D16": {
+		id: "VOLVO-D16",
+		category: "Trucks",
+		vehicleKind: "TRUCK",
+		vehicleTitle: "Volvo FH16 750",
+		modelLabel: "FH16 750",
+		subtitle: "750 HP · 3,550 Nm · D16K 16.1L I6",
+		layoutBadge: "12-Spd I-Shift",
+		driveLayout: "RWD",
+		tireSizeLabel: "315/80R22.5",
+		tireCompoundMu: .79,
+		hasAbs: true,
+		hasTcs: true,
+		hasEsp: true,
+		tcsName: "TCS",
+		espName: "ESP",
+		diffTypeLabel: "Hub-Red Lock",
+		hasLsd: false,
+		hasDiffLock: true,
+		diffLockLabel: "DIFF LOCK",
+		diffLockDesc: "Dual-Axle Diff Lock",
+		brandFeatureName: "VEB+ BRAKE",
+		brandFeatureDesc: "Volvo Engine Brake Plus",
+		displacementL: 16.1,
+		transmissionLabel: "I-Shift 12-Spd",
+		transmissionType: "12AT",
+		peakTorqueNm: 3550,
+		peakHp: 750,
+		redlineRpm: 2300,
+		fuelCutRpm: 2400,
+		warmIdleRpm: 540,
+		finalDrive: 2.64,
+		stallRpm: 1120,
+		vehicleMassKg: 8200,
+		topSpeedKmh: 132,
+		tireCircumferenceM: 3.22,
+		gearRatios: GEAR_RATIOS_12AT,
+		hasAirBrakes: true,
+		hasRetarder: true,
+		hasJakeBrake: true,
+		isDiesel: true,
+		hasGlowPlugs: true,
+		hasTurbo: true,
+		isTwinTurbo: false,
+		maxBoostPsi: 38,
+		offThrottleFlutter: false,
+		isVtec: false,
+		vtecCrossoverRpm: 0,
+		isRotary: false,
+		isBoxer: false,
+		isV8: false,
+		isV6: false,
+		isItb: false,
+		workletEngineType: 13,
+		workletPitchScale: .94,
+		cylinders: 6,
+		aeroCdA: 6.4,
+		maxBrakeN: 64e3,
+		shiftBuzzerRpm: 2150,
+		torqueCurveBase: [
+			[500, 1450],
+			[850, 2380],
+			[1150, 2980],
+			[1450, 2860],
+			[1750, 2560],
+			[2050, 2120],
+			[2350, 1280]
+		],
+		boostTorqueGainAtMax: .19,
+		accentColor: "emerald",
+		climate: {
+			theme: "ford-sync",
+			unitLabel: "VOLVO FH16 ECC",
+			hasAuto: true,
+			isDualZone: false,
+			hasClockCompass: false,
+			hasOutsideTempButton: true,
+			hasEcoButton: true,
+			maxFanSteps: 6,
+			compressorDragNm: 15,
+			idleRpmBump: 65,
+			coolingCapacityKw: 8.2
+		}
+	},
+	"SCANIA-V8": {
+		id: "SCANIA-V8",
+		category: "Trucks",
+		vehicleKind: "TRUCK",
+		vehicleTitle: "Scania S 770 V8",
+		modelLabel: "S 770 V8",
+		subtitle: "770 HP · 3,700 Nm · DC16 16.4L V8",
+		layoutBadge: "12-Spd Opticruise",
+		driveLayout: "RWD",
+		tireSizeLabel: "315/70R22.5",
+		tireCompoundMu: .8,
+		hasAbs: true,
+		hasTcs: true,
+		hasEsp: true,
+		tcsName: "TC",
+		espName: "ESP",
+		diffTypeLabel: "Air-Lock Diff",
+		hasLsd: false,
+		hasDiffLock: true,
+		diffLockLabel: "DIFF LOCK",
+		diffLockDesc: "Scania Differential Lock",
+		brandFeatureName: "RETARDER",
+		brandFeatureDesc: "Scania Hydraulic Retarder",
+		displacementL: 16.4,
+		transmissionLabel: "Opticruise 12AT",
+		transmissionType: "12AT",
+		peakTorqueNm: 3700,
+		peakHp: 770,
+		redlineRpm: 2400,
+		fuelCutRpm: 2500,
+		warmIdleRpm: 560,
+		finalDrive: 2.59,
+		stallRpm: 1140,
+		vehicleMassKg: 8100,
+		topSpeedKmh: 138,
+		tireCircumferenceM: 3.22,
+		gearRatios: GEAR_RATIOS_12AT,
+		hasAirBrakes: true,
+		hasRetarder: true,
+		hasJakeBrake: true,
+		isDiesel: true,
+		hasGlowPlugs: true,
+		hasTurbo: true,
+		isTwinTurbo: false,
+		maxBoostPsi: 39,
+		offThrottleFlutter: false,
+		isVtec: false,
+		vtecCrossoverRpm: 0,
+		isRotary: false,
+		isBoxer: false,
+		isV8: true,
+		isV6: false,
+		isItb: false,
+		workletEngineType: 13,
+		workletPitchScale: .9,
+		cylinders: 8,
+		aeroCdA: 6.1,
+		maxBrakeN: 66e3,
+		shiftBuzzerRpm: 2200,
+		torqueCurveBase: [
+			[500, 1520],
+			[900, 2560],
+			[1200, 3135],
+			[1500, 2980],
+			[1850, 2520],
+			[2150, 2080],
+			[2450, 1320]
+		],
+		boostTorqueGainAtMax: .18,
+		accentColor: "red",
+		climate: {
+			theme: "sti-crimson",
+			unitLabel: "SCANIA S-CAB ACC",
+			hasAuto: true,
+			isDualZone: false,
+			hasClockCompass: false,
+			hasOutsideTempButton: true,
+			hasEcoButton: true,
+			maxFanSteps: 6,
+			compressorDragNm: 15,
+			idleRpmBump: 60,
+			coolingCapacityKw: 8.5
+		}
+	},
+	"CUMMINS-ISX": {
+		id: "CUMMINS-ISX",
+		category: "Trucks",
+		vehicleKind: "TRUCK",
+		vehicleTitle: "Kenworth W900L ISX15",
+		modelLabel: "ISX15 605",
+		subtitle: "605 HP · 2,780 Nm · Cummins 15.0L I6",
+		layoutBadge: "16-Spd Manual",
+		driveLayout: "RWD",
+		tireSizeLabel: "11R24.5",
+		tireCompoundMu: .77,
+		hasAbs: true,
+		hasTcs: false,
+		hasEsp: false,
+		diffTypeLabel: "Power Divider",
+		hasLsd: false,
+		hasDiffLock: true,
+		diffLockLabel: "DIFF LOCK",
+		diffLockDesc: "Inter-Axle Lock",
+		brandFeatureName: "JAKE HI",
+		brandFeatureDesc: "Cummins Intebrake High",
+		displacementL: 15,
+		transmissionLabel: "Eaton 16-Spd MT",
+		transmissionType: "16MT",
+		peakTorqueNm: 2780,
+		peakHp: 605,
+		redlineRpm: 2100,
+		fuelCutRpm: 2200,
+		warmIdleRpm: 600,
+		finalDrive: 2.64,
+		stallRpm: 1050,
+		vehicleMassKg: 8400,
+		topSpeedKmh: 136,
+		tireCircumferenceM: 3.32,
+		gearRatios: GEAR_RATIOS_16MT,
+		hasAirBrakes: true,
+		hasRetarder: true,
+		hasJakeBrake: true,
+		isDiesel: true,
+		hasGlowPlugs: true,
+		hasTurbo: true,
+		isTwinTurbo: false,
+		maxBoostPsi: 36,
+		offThrottleFlutter: false,
+		isVtec: false,
+		vtecCrossoverRpm: 0,
+		isRotary: false,
+		isBoxer: false,
+		isV8: false,
+		isV6: false,
+		isItb: false,
+		workletEngineType: 13,
+		workletPitchScale: .86,
+		cylinders: 6,
+		aeroCdA: 7.4,
+		maxBrakeN: 62e3,
+		shiftBuzzerRpm: 1980,
+		torqueCurveBase: [
+			[550, 1220],
+			[900, 1980],
+			[1200, 2315],
+			[1500, 2250],
+			[1750, 2050],
+			[1980, 1680],
+			[2180, 1020]
+		],
+		boostTorqueGainAtMax: .2,
+		accentColor: "amber",
+		climate: {
+			theme: "ford-sync",
+			unitLabel: "KENWORTH SLEEPER AC",
+			hasAuto: false,
+			isDualZone: false,
+			hasClockCompass: false,
+			hasOutsideTempButton: true,
+			maxFanSteps: 5,
+			compressorDragNm: 14.5,
+			idleRpmBump: 70,
+			coolingCapacityKw: 7.8
+		}
+	},
+	"MAN-TGX-D26": {
+		id: "MAN-TGX-D26",
+		category: "Trucks",
+		vehicleKind: "TRUCK",
+		vehicleTitle: "MAN TGX 18.520",
+		modelLabel: "TGX 520",
+		subtitle: "520 HP · 2,650 Nm · D2676 12.4L I6",
+		layoutBadge: "16-Spd AMT",
+		driveLayout: "RWD",
+		tireSizeLabel: "315/70R22.5",
+		tireCompoundMu: .78,
+		hasAbs: true,
+		hasTcs: true,
+		hasEsp: true,
+		tcsName: "ASR",
+		espName: "ESP",
+		diffTypeLabel: "Air-Lock Diff",
+		hasLsd: false,
+		hasDiffLock: true,
+		diffLockLabel: "DIFF LOCK",
+		diffLockDesc: "Rear Axle Lock",
+		brandFeatureName: "EVBec",
+		brandFeatureDesc: "MAN Valve Brake",
+		displacementL: 12.4,
+		transmissionLabel: "TipMatic 16-Spd",
+		transmissionType: "16AT",
+		peakTorqueNm: 2650,
+		peakHp: 520,
+		redlineRpm: 2200,
+		fuelCutRpm: 2300,
+		warmIdleRpm: 560,
+		finalDrive: 2.53,
+		stallRpm: 1100,
+		vehicleMassKg: 7700,
+		topSpeedKmh: 126,
+		tireCircumferenceM: 3.18,
+		gearRatios: GEAR_RATIOS_16AT,
+		hasAirBrakes: true,
+		hasRetarder: true,
+		hasJakeBrake: true,
+		isDiesel: true,
+		hasGlowPlugs: true,
+		hasTurbo: true,
+		isTwinTurbo: false,
+		maxBoostPsi: 35,
+		offThrottleFlutter: false,
+		isVtec: false,
+		vtecCrossoverRpm: 0,
+		isRotary: false,
+		isBoxer: false,
+		isV8: false,
+		isV6: false,
+		isItb: false,
+		workletEngineType: 13,
+		workletPitchScale: 1.04,
+		cylinders: 6,
+		aeroCdA: 6.15,
+		maxBrakeN: 59e3,
+		shiftBuzzerRpm: 2050,
+		torqueCurveBase: [
+			[500, 1140],
+			[850, 1820],
+			[1150, 2208],
+			[1450, 2060],
+			[1750, 1765],
+			[2050, 1420],
+			[2250, 960]
+		],
+		boostTorqueGainAtMax: .2,
+		accentColor: "orange",
+		climate: {
+			theme: "vw-climatronic",
+			unitLabel: "MAN TGX CLIMATRONIC",
+			hasAuto: true,
+			isDualZone: false,
+			hasClockCompass: false,
+			hasOutsideTempButton: true,
+			hasEcoButton: true,
+			maxFanSteps: 6,
+			compressorDragNm: 14,
+			idleRpmBump: 65,
+			coolingCapacityKw: 7.4
+		}
+	},
+	"CD70-SINGLE": {
+		id: "CD70-SINGLE",
+		category: "Motorbikes",
+		vehicleKind: "BIKE",
+		vehicleTitle: "Honda CD 70",
+		modelLabel: "CD 70",
+		subtitle: "6 HP · 72cc Air-Cooled Single · Speedo Only",
+		layoutBadge: "No Tach",
+		driveLayout: "RWD",
+		tireSizeLabel: "2.50-17",
+		tireCompoundMu: .88,
+		hasAbs: false,
+		hasTcs: false,
+		hasEsp: false,
+		diffTypeLabel: "Chain Drive",
+		hasLsd: false,
+		brandFeatureName: "CHOKE",
+		brandFeatureDesc: "Carburetor Cold Choke",
+		displacementL: .072,
+		transmissionLabel: "4-Spd Rotary MT",
+		transmissionType: "4MT",
+		peakTorqueNm: 6.2,
+		peakHp: 6,
+		redlineRpm: 9e3,
+		fuelCutRpm: 9500,
+		warmIdleRpm: 1400,
+		finalDrive: 9.8,
+		stallRpm: 1300,
+		vehicleMassKg: 170,
+		topSpeedKmh: 94,
+		tireCircumferenceM: 1.78,
+		gearRatios: {
+			[-1]: 0,
+			0: 0,
+			1: 2.833,
+			2: 1.706,
+			3: 1.238,
+			4: .958
+		},
+		isDiesel: false,
+		hasGlowPlugs: false,
+		hasTurbo: false,
+		isTwinTurbo: false,
+		maxBoostPsi: 0,
+		offThrottleFlutter: false,
+		isVtec: false,
+		vtecCrossoverRpm: 0,
+		isRotary: false,
+		isBoxer: false,
+		isV8: false,
+		isV6: false,
+		isItb: false,
+		hasKickStarter: true,
+		hasCarbChoke: true,
+		workletEngineType: 14,
+		workletPitchScale: 1,
+		cylinders: 4,
+		aeroCdA: .44,
+		maxBrakeN: 1450,
+		shiftBuzzerRpm: null,
+		torqueCurveBase: [
+			[1200, 3.8],
+			[2500, 4.9],
+			[4e3, 5.7],
+			[5500, 6.2],
+			[7e3, 5.8],
+			[8e3, 4.9],
+			[9e3, 3.4]
+		],
+		boostTorqueGainAtMax: 0,
+		accentColor: "red",
+		climate: {
+			theme: "ek9-lever",
+			unitLabel: "OPEN AIR",
+			hasAuto: false,
+			isDualZone: false,
+			hasClockCompass: false,
+			hasOutsideTempButton: false,
+			maxFanSteps: 1,
+			compressorDragNm: 0,
+			idleRpmBump: 0,
+			coolingCapacityKw: .1
+		}
+	},
+	"HARLEY-VTWIN": {
+		id: "HARLEY-VTWIN",
+		category: "Motorbikes",
+		vehicleKind: "BIKE",
+		vehicleTitle: "Harley-Davidson Fat Boy 114",
+		modelLabel: "114 V-Twin",
+		subtitle: "94 HP · 155 Nm · 45° V-Twin Cruiser",
+		layoutBadge: "Tank Dial",
+		driveLayout: "RWD",
+		tireSizeLabel: "240/40R18",
+		tireCompoundMu: .94,
+		hasAbs: true,
+		hasTcs: false,
+		hasEsp: false,
+		diffTypeLabel: "Belt Drive",
+		hasLsd: false,
+		brandFeatureName: "CRUISE",
+		brandFeatureDesc: "Highway Cruise Mode",
+		displacementL: 1.868,
+		transmissionLabel: "Cruise Drive 6MT",
+		transmissionType: "6MT",
+		peakTorqueNm: 155,
+		peakHp: 94,
+		redlineRpm: 5500,
+		fuelCutRpm: 5800,
+		warmIdleRpm: 950,
+		finalDrive: 4.1,
+		stallRpm: 900,
+		vehicleMassKg: 398,
+		topSpeedKmh: 185,
+		tireCircumferenceM: 2.04,
+		gearRatios: {
+			[-1]: 0,
+			0: 0,
+			1: 3.34,
+			2: 2.31,
+			3: 1.72,
+			4: 1.39,
+			5: 1.19,
+			6: .85
+		},
+		isDiesel: false,
+		hasGlowPlugs: false,
+		hasTurbo: false,
+		isTwinTurbo: false,
+		maxBoostPsi: 0,
+		offThrottleFlutter: false,
+		isVtec: false,
+		vtecCrossoverRpm: 0,
+		isRotary: false,
+		isBoxer: false,
+		isV8: false,
+		isV6: false,
+		isItb: false,
+		hasKickStarter: true,
+		hasCarbChoke: true,
+		workletEngineType: 15,
+		workletPitchScale: 1,
+		cylinders: 4,
+		aeroCdA: .56,
+		maxBrakeN: 3600,
+		shiftBuzzerRpm: null,
+		torqueCurveBase: [
+			[850, 95],
+			[1500, 128],
+			[2500, 148],
+			[3e3, 155],
+			[4e3, 146],
+			[4800, 130],
+			[5500, 98]
+		],
+		boostTorqueGainAtMax: 0,
+		accentColor: "orange",
+		climate: {
+			theme: "supra-amber",
+			unitLabel: "OPEN CRUISER",
+			hasAuto: false,
+			isDualZone: false,
+			hasClockCompass: false,
+			hasOutsideTempButton: false,
+			maxFanSteps: 1,
+			compressorDragNm: 0,
+			idleRpmBump: 0,
+			coolingCapacityKw: .1
+		}
+	},
+	"HAYABUSA-1340": {
+		id: "HAYABUSA-1340",
+		category: "Motorbikes",
+		vehicleKind: "BIKE",
+		vehicleTitle: "Suzuki Hayabusa GSX1300R",
+		modelLabel: "GSX1300R",
+		subtitle: "190 HP · 150 Nm · 1,340cc Inline-4",
+		layoutBadge: "4-Pod Analog",
+		driveLayout: "RWD",
+		tireSizeLabel: "190/50ZR17",
+		tireCompoundMu: 1.15,
+		hasAbs: true,
+		hasTcs: true,
+		hasEsp: false,
+		tcsName: "SDMS",
+		diffTypeLabel: "Chain Drive",
+		hasLsd: false,
+		brandFeatureName: "S-DMS A",
+		brandFeatureDesc: "Full Power Map A",
+		displacementL: 1.34,
+		transmissionLabel: "6MT QuickShift",
+		transmissionType: "6MT",
+		peakTorqueNm: 150,
+		peakHp: 190,
+		redlineRpm: 11e3,
+		fuelCutRpm: 11300,
+		warmIdleRpm: 1150,
+		finalDrive: 4,
+		stallRpm: 1200,
+		vehicleMassKg: 344,
+		topSpeedKmh: 312,
+		tireCircumferenceM: 1.98,
+		gearRatios: {
+			[-1]: 0,
+			0: 0,
+			1: 2.615,
+			2: 1.937,
+			3: 1.526,
+			4: 1.285,
+			5: 1.136,
+			6: .9
+		},
+		isDiesel: false,
+		hasGlowPlugs: false,
+		hasTurbo: false,
+		isTwinTurbo: false,
+		maxBoostPsi: 0,
+		offThrottleFlutter: false,
+		isVtec: false,
+		vtecCrossoverRpm: 0,
+		isRotary: false,
+		isBoxer: false,
+		isV8: false,
+		isV6: false,
+		isItb: true,
+		workletEngineType: 16,
+		workletPitchScale: .92,
+		cylinders: 4,
+		aeroCdA: .31,
+		maxBrakeN: 3900,
+		shiftBuzzerRpm: 10600,
+		torqueCurveBase: [
+			[1100, 62],
+			[3e3, 102],
+			[5e3, 130],
+			[7e3, 150],
+			[9e3, 146],
+			[10200, 132],
+			[11100, 105]
+		],
+		boostTorqueGainAtMax: 0,
+		accentColor: "amber",
+		climate: {
+			theme: "supra-amber",
+			unitLabel: "AERO COCKPIT",
+			hasAuto: false,
+			isDualZone: false,
+			hasClockCompass: false,
+			hasOutsideTempButton: false,
+			maxFanSteps: 1,
+			compressorDragNm: 0,
+			idleRpmBump: 0,
+			coolingCapacityKw: .1
+		}
+	},
+	"R1-CROSSPLANE": {
+		id: "R1-CROSSPLANE",
+		category: "Motorbikes",
+		vehicleKind: "BIKE",
+		vehicleTitle: "Yamaha YZF-R1",
+		modelLabel: "YZF-R1",
+		subtitle: "200 HP · 113 Nm · 998cc Crossplane I4",
+		layoutBadge: "Race TFT",
+		driveLayout: "RWD",
+		tireSizeLabel: "190/55ZR17",
+		tireCompoundMu: 1.24,
+		hasAbs: true,
+		hasTcs: true,
+		hasEsp: false,
+		tcsName: "TCS",
+		diffTypeLabel: "Chain Drive",
+		hasLsd: false,
+		brandFeatureName: "PWR 1",
+		brandFeatureDesc: "Track Mode PWR-1",
+		displacementL: .998,
+		transmissionLabel: "6MT QuickShift",
+		transmissionType: "6MT",
+		peakTorqueNm: 113,
+		peakHp: 200,
+		redlineRpm: 14500,
+		fuelCutRpm: 14800,
+		warmIdleRpm: 1350,
+		finalDrive: 4.42,
+		stallRpm: 1400,
+		vehicleMassKg: 281,
+		topSpeedKmh: 299,
+		tireCircumferenceM: 1.99,
+		gearRatios: {
+			[-1]: 0,
+			0: 0,
+			1: 2.583,
+			2: 2,
+			3: 1.667,
+			4: 1.444,
+			5: 1.286,
+			6: 1.12
+		},
+		isDiesel: false,
+		hasGlowPlugs: false,
+		hasTurbo: false,
+		isTwinTurbo: false,
+		maxBoostPsi: 0,
+		offThrottleFlutter: false,
+		isVtec: false,
+		vtecCrossoverRpm: 0,
+		isRotary: false,
+		isBoxer: false,
+		isV8: true,
+		isV6: false,
+		isItb: true,
+		workletEngineType: 16,
+		workletPitchScale: 1,
+		cylinders: 4,
+		aeroCdA: .3,
+		maxBrakeN: 3400,
+		shiftBuzzerRpm: 13600,
+		torqueCurveBase: [
+			[1300, 42],
+			[4e3, 68],
+			[7e3, 88],
+			[1e4, 108],
+			[11500, 113],
+			[13500, 105],
+			[14600, 82]
+		],
+		boostTorqueGainAtMax: 0,
+		accentColor: "blue",
+		climate: {
+			theme: "gtr-mfd",
+			unitLabel: "RACE COCKPIT",
+			hasAuto: false,
+			isDualZone: false,
+			hasClockCompass: false,
+			hasOutsideTempButton: false,
+			maxFanSteps: 1,
+			compressorDragNm: 0,
+			idleRpmBump: 0,
+			coolingCapacityKw: .1
+		}
+	},
+	"NINJA-ZX10R": {
+		id: "NINJA-ZX10R",
+		category: "Motorbikes",
+		vehicleKind: "BIKE",
+		vehicleTitle: "Kawasaki Ninja ZX-10R",
+		modelLabel: "ZX-10R",
+		subtitle: "203 HP · 115 Nm · 998cc Screamer I4",
+		layoutBadge: "KRT TFT",
+		driveLayout: "RWD",
+		tireSizeLabel: "190/55ZR17",
+		tireCompoundMu: 1.24,
+		hasAbs: true,
+		hasTcs: true,
+		hasEsp: false,
+		tcsName: "S-KTRC",
+		diffTypeLabel: "Chain Drive",
+		hasLsd: false,
+		brandFeatureName: "SPORT",
+		brandFeatureDesc: "Full Power KRT Mode",
+		displacementL: .998,
+		transmissionLabel: "6MT KQS",
+		transmissionType: "6MT",
+		peakTorqueNm: 115,
+		peakHp: 203,
+		redlineRpm: 14e3,
+		fuelCutRpm: 14300,
+		warmIdleRpm: 1250,
+		finalDrive: 4.35,
+		stallRpm: 1350,
+		vehicleMassKg: 287,
+		topSpeedKmh: 299,
+		tireCircumferenceM: 1.99,
+		gearRatios: {
+			[-1]: 0,
+			0: 0,
+			1: 2.6,
+			2: 2.05,
+			3: 1.7,
+			4: 1.48,
+			5: 1.29,
+			6: 1.08
+		},
+		isDiesel: false,
+		hasGlowPlugs: false,
+		hasTurbo: false,
+		isTwinTurbo: false,
+		maxBoostPsi: 0,
+		offThrottleFlutter: false,
+		isVtec: false,
+		vtecCrossoverRpm: 0,
+		isRotary: false,
+		isBoxer: false,
+		isV8: false,
+		isV6: false,
+		isItb: true,
+		workletEngineType: 16,
+		workletPitchScale: 1.06,
+		cylinders: 4,
+		aeroCdA: .3,
+		maxBrakeN: 3450,
+		shiftBuzzerRpm: 13400,
+		torqueCurveBase: [
+			[1200, 44],
+			[4e3, 70],
+			[7500, 92],
+			[10500, 112],
+			[11400, 115],
+			[13200, 108],
+			[14100, 84]
+		],
+		boostTorqueGainAtMax: 0,
+		accentColor: "emerald",
+		climate: {
+			theme: "premio-green",
+			unitLabel: "KRT COCKPIT",
+			hasAuto: false,
+			isDualZone: false,
+			hasClockCompass: false,
+			hasOutsideTempButton: false,
+			maxFanSteps: 1,
+			compressorDragNm: 0,
+			idleRpmBump: 0,
+			coolingCapacityKw: .1
+		}
+	},
+	"DUCATI-V4": {
+		id: "DUCATI-V4",
+		category: "Motorbikes",
+		vehicleKind: "BIKE",
+		vehicleTitle: "Ducati Panigale V4 S",
+		modelLabel: "V4 S",
+		subtitle: "215 HP · 124 Nm · 1,103cc Desmosedici V4",
+		layoutBadge: "Corsa TFT",
+		driveLayout: "RWD",
+		tireSizeLabel: "200/60ZR17",
+		tireCompoundMu: 1.28,
+		hasAbs: true,
+		hasTcs: true,
+		hasEsp: false,
+		tcsName: "DTC",
+		diffTypeLabel: "Chain Drive",
+		hasLsd: false,
+		brandFeatureName: "RACE A",
+		brandFeatureDesc: "Ducati Corsa Race A",
+		displacementL: 1.103,
+		transmissionLabel: "6MT DQS EVO",
+		transmissionType: "6MT",
+		peakTorqueNm: 124,
+		peakHp: 215,
+		redlineRpm: 16e3,
+		fuelCutRpm: 16300,
+		warmIdleRpm: 1450,
+		finalDrive: 4.68,
+		stallRpm: 1450,
+		vehicleMassKg: 275,
+		topSpeedKmh: 308,
+		tireCircumferenceM: 2.02,
+		gearRatios: {
+			[-1]: 0,
+			0: 0,
+			1: 2.58,
+			2: 2,
+			3: 1.65,
+			4: 1.43,
+			5: 1.26,
+			6: 1.09
+		},
+		isDiesel: false,
+		hasGlowPlugs: false,
+		hasTurbo: false,
+		isTwinTurbo: false,
+		maxBoostPsi: 0,
+		offThrottleFlutter: false,
+		isVtec: false,
+		vtecCrossoverRpm: 0,
+		isRotary: false,
+		isBoxer: true,
+		isV8: false,
+		isV6: false,
+		isItb: true,
+		workletEngineType: 16,
+		workletPitchScale: 1.1,
+		cylinders: 4,
+		aeroCdA: .29,
+		maxBrakeN: 3600,
+		shiftBuzzerRpm: 15200,
+		torqueCurveBase: [
+			[1400, 48],
+			[4500, 76],
+			[8e3, 102],
+			[11500, 124],
+			[13e3, 118],
+			[14800, 106],
+			[16100, 80]
+		],
+		boostTorqueGainAtMax: 0,
+		accentColor: "red",
+		climate: {
+			theme: "ferrari-scuderia",
+			unitLabel: "CORSA COCKPIT",
+			hasAuto: false,
+			isDualZone: false,
+			hasClockCompass: false,
+			hasOutsideTempButton: false,
+			maxFanSteps: 1,
+			compressorDragNm: 0,
+			idleRpmBump: 0,
+			coolingCapacityKw: .1
+		}
 	}
 };
 var ENGINE_LIST = [
@@ -14345,7 +15409,18 @@ var ENGINE_LIST = [
 	ENGINE_CATALOG["13B-ROTARY"],
 	ENGINE_CATALOG["1LR-V10"],
 	ENGINE_CATALOG["F140-V12"],
-	ENGINE_CATALOG["2.0-TDI"]
+	ENGINE_CATALOG["2.0-TDI"],
+	ENGINE_CATALOG["ACTROS-OM471"],
+	ENGINE_CATALOG["VOLVO-D16"],
+	ENGINE_CATALOG["SCANIA-V8"],
+	ENGINE_CATALOG["CUMMINS-ISX"],
+	ENGINE_CATALOG["MAN-TGX-D26"],
+	ENGINE_CATALOG["CD70-SINGLE"],
+	ENGINE_CATALOG["HARLEY-VTWIN"],
+	ENGINE_CATALOG["HAYABUSA-1340"],
+	ENGINE_CATALOG["R1-CROSSPLANE"],
+	ENGINE_CATALOG["NINJA-ZX10R"],
+	ENGINE_CATALOG["DUCATI-V4"]
 ];
 function getEngineSpec(variant) {
 	return ENGINE_CATALOG[variant] || ENGINE_CATALOG["1ZZ-FE"];
@@ -14369,7 +15444,18 @@ function getDefaultOdometerKm(variant) {
 		"EJ257-BOXER": 78530,
 		"13B-ROTARY": 53920,
 		"1LR-V10": 4180,
-		"F140-V12": 6840
+		"F140-V12": 6840,
+		"ACTROS-OM471": 412850,
+		"VOLVO-D16": 368420,
+		"SCANIA-V8": 518900,
+		"CUMMINS-ISX": 842160,
+		"MAN-TGX-D26": 294510,
+		"CD70-SINGLE": 48312,
+		"HARLEY-VTWIN": 16420,
+		"HAYABUSA-1340": 22780,
+		"R1-CROSSPLANE": 9840,
+		"NINJA-ZX10R": 11250,
+		"DUCATI-V4": 6430
 	}[variant] ?? 92111;
 }
 var ODO_STORAGE_KEY = "premio_vehicle_odometers_v1";
@@ -15144,9 +16230,16 @@ function sanitizeGarageMods(raw) {
 		], DEFAULT_GARAGE_MODS.weightReduction)
 	};
 }
+function isSemiTruckVariant(variant) {
+	return variant === "ACTROS-OM471" || variant === "VOLVO-D16" || variant === "SCANIA-V8" || variant === "CUMMINS-ISX" || variant === "MAN-TGX-D26";
+}
+function getTruckCargoSpec(spec, cargoLoad) {
+	if (spec.vehicleKind !== "TRUCK" || !isSemiTruckVariant(spec.id)) return TRUCK_CARGO_PRESETS.BOBTAIL;
+	return cargoLoad && cargoLoad in TRUCK_CARGO_PRESETS ? TRUCK_CARGO_PRESETS[cargoLoad] : TRUCK_CARGO_PRESETS.BOBTAIL;
+}
 function getBaseWithTx(variant, transmissionOverride) {
 	const base = getEngineSpec(variant);
-	if (!transmissionOverride || transmissionOverride === "STOCK" || transmissionOverride === base.transmissionType) return base;
+	if (!transmissionOverride || transmissionOverride === "STOCK" || transmissionOverride === base.transmissionType || base.vehicleKind === "BIKE" || isSemiTruckVariant(base.id)) return base;
 	if (transmissionOverride === "5MT") return {
 		...base,
 		transmissionType: "5MT",
@@ -15321,7 +16414,8 @@ function getTunedEngineSpec(variant, transmissionOverride = "STOCK", mods) {
 	const brakeMult = m.brakes === "CARBON_CERAMIC" ? 1.34 : m.brakes === "SLOTTED_SPORT" ? 1.18 : 1;
 	const maxBrakeN = Math.round(base.maxBrakeN * brakeMult);
 	const weightDrop = m.weightReduction === "STAGE2_CARBON" ? 175 : m.weightReduction === "STAGE1_INTERIOR" ? 85 : 0;
-	const vehicleMassKg = Math.max(820, base.vehicleMassKg - weightDrop);
+	const minWeightKg = base.vehicleKind === "BIKE" ? 95 : 820;
+	const vehicleMassKg = Math.max(minWeightKg, base.vehicleMassKg - weightDrop);
 	const intakeRoar = m.intake === "ITB_STACKS" ? 1 : m.intake === "CARBON_CAI" ? .62 : m.intake === "SHORT_RAM" ? .4 : 0;
 	const headerBarkBoost = m.headers === "TUBULAR_TITANIUM" ? .22 : m.headers === "EQUAL_LENGTH_SS" ? .12 : 0;
 	const exhaustBark = Math.min(1.15, (m.exhaust === "TITANIUM_STRAIGHT" ? 1 : m.exhaust === "CATBACK_DOWNPIPE" ? .68 : m.exhaust === "SPORT_AXLEBACK" ? .35 : 0) + headerBarkBoost);
@@ -15370,11 +16464,13 @@ function getTunedEngineSpec(variant, transmissionOverride = "STOCK", mods) {
 		if (tq > peakTorqueNm) peakTorqueNm = tq;
 		if (hp > peakHp) peakHp = hp;
 	}
+	const stockMods = areGarageModsStock(m) && transmissionOverride === "STOCK";
+	const moddedTopSpeed = Math.round(base.topSpeedKmh / finalDriveMult + Math.max(0, (peakHp - base.peakHp) * .14));
 	return {
 		...specForPeak,
 		peakTorqueNm: Math.round(peakTorqueNm),
 		peakHp: Math.round(peakHp),
-		topSpeedKmh: Math.round(base.topSpeedKmh / finalDriveMult + Math.max(0, (peakHp - base.peakHp) * .14)),
+		topSpeedKmh: stockMods ? base.topSpeedKmh : Math.min(460, moddedTopSpeed),
 		tuning: {
 			isModified: !areGarageModsStock(m),
 			isSupercharged,
@@ -15673,6 +16769,17 @@ function getBrandChimeProfile(variant) {
 		case "13B-ROTARY": return "MAZDA_FD3S";
 		case "1LR-V10": return "LEXUS_LFA";
 		case "F140-V12": return "FERRARI_812";
+		case "ACTROS-OM471": return "MERCEDES_AMG";
+		case "VOLVO-D16":
+		case "SCANIA-V8":
+		case "MAN-TGX-D26": return "VW";
+		case "CUMMINS-ISX":
+		case "HARLEY-VTWIN": return "FORD";
+		case "CD70-SINGLE": return "SILENT";
+		case "HAYABUSA-1340":
+		case "R1-CROSSPLANE":
+		case "NINJA-ZX10R": return "HONDA_VTEC";
+		case "DUCATI-V4": return "FERRARI_812";
 		default: return "PREMIO";
 	}
 }
@@ -16574,68 +17681,870 @@ function scheduleBrandChimeCycle(profile, alert, ctx, dest, startTime, ampScale 
 }
 // src/audio/starterBuffers.ts
 var STARTER_PROFILES = {
-	DENSO_I4: {
+	TOYOTA_DENSO_1ZZ: {
+		pulsesPerCycle: 12,
+		nominalPulseHz: 7.7,
+		compressionDrag: .3,
+		dragSharpness: 2.3,
+		bankAsymmetry: .04,
+		motorFundHz: 185,
+		harmonics: [
+			.42,
+			.34,
+			.28,
+			.16,
+			.12,
+			.06
+		],
+		gearHarmRatio: 3.12,
+		gearMix: .34,
+		motorDrive: 2.15,
+		brushRoughness: .38,
+		brushLowHz: 520,
+		brushHighHz: 2450,
+		brushFloorGain: .17,
+		thumpFreqHz: 68,
+		thumpGain: .17,
+		toneLpHz: 2450,
+		rotarySmooth: false,
+		outputGain: .34,
+		solenoid: {
+			contactorHz: 1820,
+			contactorQ: 1.6,
+			contactorGain: .28,
+			thudLowHz: 68,
+			thudHighHz: 142,
+			thudDecaySec: .044,
+			thudGain: .26,
+			ringClackHz: 1320,
+			ringClackGain: .16,
+			releaseBpStartHz: 1180,
+			releaseBpEndHz: 420,
+			releaseDurSec: .095,
+			releaseGain: .16
+		}
+	},
+	TOYOTA_SMALL_NZ: {
+		pulsesPerCycle: 12,
+		nominalPulseHz: 9,
+		compressionDrag: .25,
+		dragSharpness: 2.1,
+		bankAsymmetry: .035,
+		motorFundHz: 232,
+		harmonics: [
+			.38,
+			.34,
+			.3,
+			.18,
+			.12,
+			.07
+		],
+		gearHarmRatio: 3.35,
+		gearMix: .38,
+		motorDrive: 2.05,
+		brushRoughness: .34,
+		brushLowHz: 680,
+		brushHighHz: 2850,
+		brushFloorGain: .16,
+		thumpFreqHz: 84,
+		thumpGain: .13,
+		toneLpHz: 2850,
+		rotarySmooth: false,
+		outputGain: .31,
+		solenoid: {
+			contactorHz: 2150,
+			contactorQ: 1.7,
+			contactorGain: .26,
+			thudLowHz: 82,
+			thudHighHz: 168,
+			thudDecaySec: .036,
+			thudGain: .22,
+			ringClackHz: 1580,
+			ringClackGain: .15,
+			releaseBpStartHz: 1420,
+			releaseBpEndHz: 510,
+			releaseDurSec: .085,
+			releaseGain: .15
+		}
+	},
+	HONDA_VTEC_I4: {
+		pulsesPerCycle: 12,
+		nominalPulseHz: 8.8,
+		compressionDrag: .26,
+		dragSharpness: 2.5,
+		bankAsymmetry: .03,
+		motorFundHz: 248,
+		harmonics: [
+			.32,
+			.34,
+			.36,
+			.24,
+			.16,
+			.1
+		],
+		gearHarmRatio: 2.86,
+		gearMix: .42,
+		motorDrive: 2.45,
+		brushRoughness: .4,
+		brushLowHz: 780,
+		brushHighHz: 3250,
+		brushFloorGain: .18,
+		thumpFreqHz: 88,
+		thumpGain: .12,
+		toneLpHz: 3150,
+		rotarySmooth: false,
+		outputGain: .33,
+		solenoid: {
+			contactorHz: 2340,
+			contactorQ: 1.85,
+			contactorGain: .27,
+			thudLowHz: 90,
+			thudHighHz: 178,
+			thudDecaySec: .034,
+			thudGain: .23,
+			ringClackHz: 1900,
+			ringClackGain: .18,
+			releaseBpStartHz: 1620,
+			releaseBpEndHz: 560,
+			releaseDurSec: .088,
+			releaseGain: .17
+		}
+	},
+	SUBARU_BOXER: {
+		pulsesPerCycle: 12,
+		nominalPulseHz: 7,
+		compressionDrag: .32,
+		dragSharpness: 2.25,
+		bankAsymmetry: .14,
+		motorFundHz: 162,
+		harmonics: [
+			.48,
+			.34,
+			.22,
+			.12,
+			.08,
+			.04
+		],
+		gearHarmRatio: 2.95,
+		gearMix: .28,
+		motorDrive: 2.1,
+		brushRoughness: .36,
+		brushLowHz: 460,
+		brushHighHz: 2150,
+		brushFloorGain: .16,
+		thumpFreqHz: 60,
+		thumpGain: .21,
+		toneLpHz: 2150,
+		rotarySmooth: false,
+		outputGain: .37,
+		solenoid: {
+			contactorHz: 1580,
+			contactorQ: 1.45,
+			contactorGain: .28,
+			thudLowHz: 60,
+			thudHighHz: 124,
+			thudDecaySec: .05,
+			thudGain: .3,
+			ringClackHz: 1160,
+			ringClackGain: .16,
+			releaseBpStartHz: 1020,
+			releaseBpEndHz: 350,
+			releaseDurSec: .095,
+			releaseGain: .16
+		}
+	},
+	VW_TDI_DIESEL: {
 		pulsesPerCycle: 10,
-		nominalPulseHz: 8.3,
-		gearHz: 335,
-		gearHarmMix: .24,
-		thumpHz: 78,
-		compressionDrag: .24,
-		airGulpGain: .3,
-		brushNoiseGain: .22,
-		rotaryFlutter: false
+		nominalPulseHz: 6.3,
+		compressionDrag: .42,
+		dragSharpness: 2.8,
+		bankAsymmetry: .06,
+		motorFundHz: 152,
+		harmonics: [
+			.46,
+			.38,
+			.28,
+			.18,
+			.12,
+			.06
+		],
+		gearHarmRatio: 2.68,
+		gearMix: .3,
+		motorDrive: 2.75,
+		brushRoughness: .46,
+		brushLowHz: 380,
+		brushHighHz: 1950,
+		brushFloorGain: .19,
+		thumpFreqHz: 54,
+		thumpGain: .24,
+		toneLpHz: 1950,
+		rotarySmooth: false,
+		outputGain: .4,
+		solenoid: {
+			contactorHz: 1450,
+			contactorQ: 1.3,
+			contactorGain: .34,
+			thudLowHz: 52,
+			thudHighHz: 110,
+			thudDecaySec: .06,
+			thudGain: .36,
+			ringClackHz: 1020,
+			ringClackGain: .21,
+			releaseBpStartHz: 940,
+			releaseBpEndHz: 310,
+			releaseDurSec: .11,
+			releaseGain: .18
+		}
 	},
-	BOSCH_I6: {
+	FORD_POWERSTROKE: {
 		pulsesPerCycle: 12,
-		nominalPulseHz: 11.4,
-		gearHz: 295,
-		gearHarmMix: .2,
-		thumpHz: 72,
-		compressionDrag: .18,
-		airGulpGain: .25,
-		brushNoiseGain: .21,
-		rotaryFlutter: false
-	},
-	MUSCLE_V8: {
-		pulsesPerCycle: 12,
-		nominalPulseHz: 12.4,
-		gearHz: 238,
-		gearHarmMix: .22,
-		thumpHz: 62,
-		compressionDrag: .21,
-		airGulpGain: .34,
-		brushNoiseGain: .24,
-		rotaryFlutter: false
-	},
-	DIESEL_HEAVY: {
-		pulsesPerCycle: 8,
 		nominalPulseHz: 6.4,
-		gearHz: 205,
-		gearHarmMix: .26,
-		thumpHz: 54,
-		compressionDrag: .38,
-		airGulpGain: .4,
-		brushNoiseGain: .26,
-		rotaryFlutter: false
+		compressionDrag: .41,
+		dragSharpness: 2.9,
+		bankAsymmetry: .09,
+		motorFundHz: 126,
+		harmonics: [
+			.5,
+			.4,
+			.3,
+			.22,
+			.14,
+			.08
+		],
+		gearHarmRatio: 2.52,
+		gearMix: .32,
+		motorDrive: 2.95,
+		brushRoughness: .48,
+		brushLowHz: 310,
+		brushHighHz: 1680,
+		brushFloorGain: .2,
+		thumpFreqHz: 46,
+		thumpGain: .26,
+		toneLpHz: 1750,
+		rotarySmooth: false,
+		outputGain: .42,
+		solenoid: {
+			contactorHz: 1180,
+			contactorQ: 1.2,
+			contactorGain: .4,
+			thudLowHz: 42,
+			thudHighHz: 92,
+			thudDecaySec: .078,
+			thudGain: .44,
+			ringClackHz: 780,
+			ringClackGain: .26,
+			releaseBpStartHz: 760,
+			releaseBpEndHz: 240,
+			releaseDurSec: .135,
+			releaseGain: .22
+		}
 	},
-	ROTARY_13B: {
+	TOYOTA_2JZ: {
+		pulsesPerCycle: 18,
+		nominalPulseHz: 10.8,
+		compressionDrag: .22,
+		dragSharpness: 2,
+		bankAsymmetry: .025,
+		motorFundHz: 196,
+		harmonics: [
+			.44,
+			.34,
+			.26,
+			.14,
+			.1,
+			.05
+		],
+		gearHarmRatio: 3.18,
+		gearMix: .36,
+		motorDrive: 2.05,
+		brushRoughness: .34,
+		brushLowHz: 540,
+		brushHighHz: 2400,
+		brushFloorGain: .15,
+		thumpFreqHz: 66,
+		thumpGain: .14,
+		toneLpHz: 2450,
+		rotarySmooth: false,
+		outputGain: .35,
+		solenoid: {
+			contactorHz: 1720,
+			contactorQ: 1.5,
+			contactorGain: .28,
+			thudLowHz: 64,
+			thudHighHz: 132,
+			thudDecaySec: .046,
+			thudGain: .27,
+			ringClackHz: 1260,
+			ringClackGain: .15,
+			releaseBpStartHz: 1220,
+			releaseBpEndHz: 390,
+			releaseDurSec: .095,
+			releaseGain: .16
+		}
+	},
+	BMW_M_S54: {
+		pulsesPerCycle: 18,
+		nominalPulseHz: 11.8,
+		compressionDrag: .21,
+		dragSharpness: 2.15,
+		bankAsymmetry: .025,
+		motorFundHz: 224,
+		harmonics: [
+			.38,
+			.36,
+			.3,
+			.18,
+			.12,
+			.06
+		],
+		gearHarmRatio: 3.04,
+		gearMix: .4,
+		motorDrive: 2.25,
+		brushRoughness: .36,
+		brushLowHz: 620,
+		brushHighHz: 2780,
+		brushFloorGain: .16,
+		thumpFreqHz: 74,
+		thumpGain: .12,
+		toneLpHz: 2750,
+		rotarySmooth: false,
+		outputGain: .34,
+		solenoid: {
+			contactorHz: 1960,
+			contactorQ: 1.6,
+			contactorGain: .27,
+			thudLowHz: 74,
+			thudHighHz: 148,
+			thudDecaySec: .038,
+			thudGain: .25,
+			ringClackHz: 1640,
+			ringClackGain: .17,
+			releaseBpStartHz: 1360,
+			releaseBpEndHz: 470,
+			releaseDurSec: .09,
+			releaseGain: .16
+		}
+	},
+	NISSAN_VR38: {
+		pulsesPerCycle: 18,
+		nominalPulseHz: 11.2,
+		compressionDrag: .23,
+		dragSharpness: 2.25,
+		bankAsymmetry: .055,
+		motorFundHz: 218,
+		harmonics: [
+			.4,
+			.34,
+			.3,
+			.2,
+			.14,
+			.08
+		],
+		gearHarmRatio: 3.24,
+		gearMix: .39,
+		motorDrive: 2.35,
+		brushRoughness: .38,
+		brushLowHz: 650,
+		brushHighHz: 2850,
+		brushFloorGain: .17,
+		thumpFreqHz: 70,
+		thumpGain: .14,
+		toneLpHz: 2800,
+		rotarySmooth: false,
+		outputGain: .36,
+		solenoid: {
+			contactorHz: 2020,
+			contactorQ: 1.55,
+			contactorGain: .29,
+			thudLowHz: 70,
+			thudHighHz: 144,
+			thudDecaySec: .04,
+			thudGain: .27,
+			ringClackHz: 1520,
+			ringClackGain: .17,
+			releaseBpStartHz: 1440,
+			releaseBpEndHz: 480,
+			releaseDurSec: .092,
+			releaseGain: .17
+		}
+	},
+	FORD_COYOTE_V8: {
+		pulsesPerCycle: 16,
+		nominalPulseHz: 12.6,
+		compressionDrag: .25,
+		dragSharpness: 2.35,
+		bankAsymmetry: .075,
+		motorFundHz: 172,
+		harmonics: [
+			.46,
+			.36,
+			.28,
+			.18,
+			.12,
+			.06
+		],
+		gearHarmRatio: 2.88,
+		gearMix: .32,
+		motorDrive: 2.45,
+		brushRoughness: .4,
+		brushLowHz: 470,
+		brushHighHz: 2250,
+		brushFloorGain: .17,
+		thumpFreqHz: 58,
+		thumpGain: .18,
+		toneLpHz: 2300,
+		rotarySmooth: false,
+		outputGain: .38,
+		solenoid: {
+			contactorHz: 1540,
+			contactorQ: 1.4,
+			contactorGain: .33,
+			thudLowHz: 56,
+			thudHighHz: 118,
+			thudDecaySec: .054,
+			thudGain: .33,
+			ringClackHz: 1120,
+			ringClackGain: .19,
+			releaseBpStartHz: 1080,
+			releaseBpEndHz: 340,
+			releaseDurSec: .105,
+			releaseGain: .18
+		}
+	},
+	AMG_M156_V8: {
+		pulsesPerCycle: 16,
+		nominalPulseHz: 11.4,
+		compressionDrag: .29,
+		dragSharpness: 2.55,
+		bankAsymmetry: .07,
+		motorFundHz: 158,
+		harmonics: [
+			.48,
+			.38,
+			.28,
+			.18,
+			.1,
+			.05
+		],
+		gearHarmRatio: 2.74,
+		gearMix: .31,
+		motorDrive: 2.55,
+		brushRoughness: .42,
+		brushLowHz: 420,
+		brushHighHz: 2100,
+		brushFloorGain: .17,
+		thumpFreqHz: 52,
+		thumpGain: .2,
+		toneLpHz: 2150,
+		rotarySmooth: false,
+		outputGain: .39,
+		solenoid: {
+			contactorHz: 1480,
+			contactorQ: 1.35,
+			contactorGain: .35,
+			thudLowHz: 50,
+			thudHighHz: 108,
+			thudDecaySec: .06,
+			thudGain: .36,
+			ringClackHz: 1060,
+			ringClackGain: .2,
+			releaseBpStartHz: 1020,
+			releaseBpEndHz: 320,
+			releaseDurSec: .11,
+			releaseGain: .19
+		}
+	},
+	MAZDA_ROTARY_13B: {
 		pulsesPerCycle: 9,
-		nominalPulseHz: 6.2,
-		gearHz: 312,
-		gearHarmMix: .16,
-		thumpHz: 108,
-		compressionDrag: .27,
-		airGulpGain: .25,
-		brushNoiseGain: .13,
-		rotaryFlutter: true
+		nominalPulseHz: 6.4,
+		compressionDrag: .29,
+		dragSharpness: 1.65,
+		bankAsymmetry: .07,
+		motorFundHz: 192,
+		harmonics: [
+			.52,
+			.3,
+			.2,
+			.1,
+			.06,
+			.03
+		],
+		gearHarmRatio: 2.62,
+		gearMix: .26,
+		motorDrive: 1.68,
+		brushRoughness: .26,
+		brushLowHz: 520,
+		brushHighHz: 2150,
+		brushFloorGain: .12,
+		thumpFreqHz: 74,
+		thumpGain: .15,
+		toneLpHz: 2250,
+		rotarySmooth: true,
+		outputGain: .35,
+		solenoid: {
+			contactorHz: 1840,
+			contactorQ: 1.55,
+			contactorGain: .24,
+			thudLowHz: 78,
+			thudHighHz: 152,
+			thudDecaySec: .04,
+			thudGain: .22,
+			ringClackHz: 1340,
+			ringClackGain: .1,
+			releaseBpStartHz: 1200,
+			releaseBpEndHz: 430,
+			releaseDurSec: .088,
+			releaseGain: .14
+		}
+	},
+	LEXUS_LFA_V10: {
+		pulsesPerCycle: 20,
+		nominalPulseHz: 15.5,
+		compressionDrag: .16,
+		dragSharpness: 2,
+		bankAsymmetry: .035,
+		motorFundHz: 298,
+		harmonics: [
+			.34,
+			.34,
+			.32,
+			.22,
+			.16,
+			.1
+		],
+		gearHarmRatio: 3.16,
+		gearMix: .46,
+		motorDrive: 2.15,
+		brushRoughness: .32,
+		brushLowHz: 860,
+		brushHighHz: 3500,
+		brushFloorGain: .16,
+		thumpFreqHz: 88,
+		thumpGain: .1,
+		toneLpHz: 3450,
+		rotarySmooth: false,
+		outputGain: .35,
+		solenoid: {
+			contactorHz: 2480,
+			contactorQ: 1.9,
+			contactorGain: .27,
+			thudLowHz: 94,
+			thudHighHz: 194,
+			thudDecaySec: .03,
+			thudGain: .23,
+			ringClackHz: 2120,
+			ringClackGain: .2,
+			releaseBpStartHz: 1840,
+			releaseBpEndHz: 660,
+			releaseDurSec: .075,
+			releaseGain: .18
+		}
+	},
+	FERRARI_F140_V12: {
+		pulsesPerCycle: 24,
+		nominalPulseHz: 18.2,
+		compressionDrag: .13,
+		dragSharpness: 1.75,
+		bankAsymmetry: .025,
+		motorFundHz: 332,
+		harmonics: [
+			.32,
+			.34,
+			.32,
+			.24,
+			.16,
+			.1
+		],
+		gearHarmRatio: 3.08,
+		gearMix: .48,
+		motorDrive: 2.05,
+		brushRoughness: .3,
+		brushLowHz: 940,
+		brushHighHz: 3800,
+		brushFloorGain: .16,
+		thumpFreqHz: 98,
+		thumpGain: .08,
+		toneLpHz: 3750,
+		rotarySmooth: false,
+		outputGain: .36,
+		solenoid: {
+			contactorHz: 2640,
+			contactorQ: 2,
+			contactorGain: .26,
+			thudLowHz: 100,
+			thudHighHz: 212,
+			thudDecaySec: .028,
+			thudGain: .21,
+			ringClackHz: 2280,
+			ringClackGain: .21,
+			releaseBpStartHz: 2020,
+			releaseBpEndHz: 720,
+			releaseDurSec: .072,
+			releaseGain: .19
+		}
+	},
+	SEMI_TRUCK_24V: {
+		pulsesPerCycle: 12,
+		nominalPulseHz: 5.2,
+		compressionDrag: .44,
+		dragSharpness: 3.1,
+		bankAsymmetry: .08,
+		motorFundHz: 112,
+		harmonics: [
+			.52,
+			.42,
+			.3,
+			.22,
+			.14,
+			.08
+		],
+		gearHarmRatio: 2.42,
+		gearMix: .34,
+		motorDrive: 3.1,
+		brushRoughness: .5,
+		brushLowHz: 260,
+		brushHighHz: 1550,
+		brushFloorGain: .21,
+		thumpFreqHz: 42,
+		thumpGain: .28,
+		toneLpHz: 1620,
+		rotarySmooth: false,
+		outputGain: .44,
+		solenoid: {
+			contactorHz: 1020,
+			contactorQ: 1.1,
+			contactorGain: .42,
+			thudLowHz: 38,
+			thudHighHz: 84,
+			thudDecaySec: .088,
+			thudGain: .46,
+			ringClackHz: 680,
+			ringClackGain: .28,
+			releaseBpStartHz: 680,
+			releaseBpEndHz: 210,
+			releaseDurSec: .15,
+			releaseGain: .22
+		}
+	},
+	MOTO_CD70: {
+		pulsesPerCycle: 6,
+		nominalPulseHz: 7.4,
+		compressionDrag: .32,
+		dragSharpness: 2.1,
+		bankAsymmetry: .04,
+		motorFundHz: 315,
+		harmonics: [
+			.36,
+			.34,
+			.3,
+			.18,
+			.12,
+			.06
+		],
+		gearHarmRatio: 3.45,
+		gearMix: .36,
+		motorDrive: 1.95,
+		brushRoughness: .3,
+		brushLowHz: 860,
+		brushHighHz: 3200,
+		brushFloorGain: .14,
+		thumpFreqHz: 112,
+		thumpGain: .12,
+		toneLpHz: 3200,
+		rotarySmooth: false,
+		outputGain: .28,
+		solenoid: {
+			contactorHz: 2450,
+			contactorQ: 1.8,
+			contactorGain: .22,
+			thudLowHz: 105,
+			thudHighHz: 210,
+			thudDecaySec: .025,
+			thudGain: .18,
+			ringClackHz: 1950,
+			ringClackGain: .14,
+			releaseBpStartHz: 1700,
+			releaseBpEndHz: 640,
+			releaseDurSec: .065,
+			releaseGain: .13
+		}
+	},
+	HARLEY_VTWIN: {
+		pulsesPerCycle: 8,
+		nominalPulseHz: 5.5,
+		compressionDrag: .42,
+		dragSharpness: 2.9,
+		bankAsymmetry: .24,
+		motorFundHz: 168,
+		harmonics: [
+			.48,
+			.38,
+			.28,
+			.18,
+			.1,
+			.05
+		],
+		gearHarmRatio: 2.75,
+		gearMix: .32,
+		motorDrive: 2.65,
+		brushRoughness: .44,
+		brushLowHz: 440,
+		brushHighHz: 2150,
+		brushFloorGain: .18,
+		thumpFreqHz: 64,
+		thumpGain: .22,
+		toneLpHz: 2200,
+		rotarySmooth: false,
+		outputGain: .38,
+		solenoid: {
+			contactorHz: 1480,
+			contactorQ: 1.35,
+			contactorGain: .34,
+			thudLowHz: 58,
+			thudHighHz: 122,
+			thudDecaySec: .056,
+			thudGain: .34,
+			ringClackHz: 1120,
+			ringClackGain: .2,
+			releaseBpStartHz: 1020,
+			releaseBpEndHz: 340,
+			releaseDurSec: .095,
+			releaseGain: .17
+		}
+	},
+	SUPERBIKE_I4: {
+		pulsesPerCycle: 12,
+		nominalPulseHz: 11.2,
+		compressionDrag: .18,
+		dragSharpness: 2,
+		bankAsymmetry: .03,
+		motorFundHz: 348,
+		harmonics: [
+			.34,
+			.34,
+			.32,
+			.22,
+			.16,
+			.1
+		],
+		gearHarmRatio: 3.3,
+		gearMix: .44,
+		motorDrive: 2.15,
+		brushRoughness: .32,
+		brushLowHz: 940,
+		brushHighHz: 3650,
+		brushFloorGain: .16,
+		thumpFreqHz: 104,
+		thumpGain: .09,
+		toneLpHz: 3650,
+		rotarySmooth: false,
+		outputGain: .33,
+		solenoid: {
+			contactorHz: 2560,
+			contactorQ: 1.9,
+			contactorGain: .25,
+			thudLowHz: 102,
+			thudHighHz: 215,
+			thudDecaySec: .026,
+			thudGain: .2,
+			ringClackHz: 2140,
+			ringClackGain: .18,
+			releaseBpStartHz: 1880,
+			releaseBpEndHz: 680,
+			releaseDurSec: .068,
+			releaseGain: .15
+		}
+	},
+	DUCATI_V4: {
+		pulsesPerCycle: 12,
+		nominalPulseHz: 12.2,
+		compressionDrag: .21,
+		dragSharpness: 2.2,
+		bankAsymmetry: .08,
+		motorFundHz: 372,
+		harmonics: [
+			.32,
+			.36,
+			.32,
+			.24,
+			.16,
+			.1
+		],
+		gearHarmRatio: 3.12,
+		gearMix: .46,
+		motorDrive: 2.25,
+		brushRoughness: .34,
+		brushLowHz: 980,
+		brushHighHz: 3850,
+		brushFloorGain: .16,
+		thumpFreqHz: 108,
+		thumpGain: .1,
+		toneLpHz: 3850,
+		rotarySmooth: false,
+		outputGain: .34,
+		solenoid: {
+			contactorHz: 2680,
+			contactorQ: 2,
+			contactorGain: .26,
+			thudLowHz: 108,
+			thudHighHz: 224,
+			thudDecaySec: .025,
+			thudGain: .2,
+			ringClackHz: 2300,
+			ringClackGain: .2,
+			releaseBpStartHz: 1980,
+			releaseBpEndHz: 720,
+			releaseDurSec: .066,
+			releaseGain: .16
+		}
 	}
 };
 function getStarterClassForEngine(variant, spec) {
-	if (spec.isDiesel) return "DIESEL_HEAVY";
-	if (spec.isRotary || variant === "13B-ROTARY") return "ROTARY_13B";
-	if (spec.isV8) return "MUSCLE_V8";
-	if (spec.cylinders >= 6) return "BOSCH_I6";
-	return "DENSO_I4";
+	switch (variant) {
+		case "1ZZ-FE":
+		case "1ZZ-FE-4WD":
+		case "1AZ-FSE": return "TOYOTA_DENSO_1ZZ";
+		case "1NZ-FE":
+		case "2NZ-FE": return "TOYOTA_SMALL_NZ";
+		case "B16B-VTEC":
+		case "F20C-VTEC": return "HONDA_VTEC_I4";
+		case "EJ257-BOXER": return "SUBARU_BOXER";
+		case "2.0-TDI": return "VW_TDI_DIESEL";
+		case "POWERSTROKE-V8": return "FORD_POWERSTROKE";
+		case "2JZ-GTE": return "TOYOTA_2JZ";
+		case "S54-I6": return "BMW_M_S54";
+		case "VR38-V6TT": return "NISSAN_VR38";
+		case "COYOTE-V8": return "FORD_COYOTE_V8";
+		case "M156-V8": return "AMG_M156_V8";
+		case "13B-ROTARY": return "MAZDA_ROTARY_13B";
+		case "1LR-V10": return "LEXUS_LFA_V10";
+		case "F140-V12": return "FERRARI_F140_V12";
+		case "ACTROS-OM471":
+		case "VOLVO-D16":
+		case "SCANIA-V8":
+		case "CUMMINS-ISX":
+		case "MAN-TGX-D26": return "SEMI_TRUCK_24V";
+		case "CD70-SINGLE": return "MOTO_CD70";
+		case "HARLEY-VTWIN": return "HARLEY_VTWIN";
+		case "HAYABUSA-1340":
+		case "R1-CROSSPLANE":
+		case "NINJA-ZX10R": return "SUPERBIKE_I4";
+		case "DUCATI-V4": return "DUCATI_V4";
+		default:
+			if (spec.isDiesel) return spec.isV8 ? "FORD_POWERSTROKE" : "VW_TDI_DIESEL";
+			if (spec.isRotary) return "MAZDA_ROTARY_13B";
+			if (spec.cylinders >= 12) return "FERRARI_F140_V12";
+			if (spec.cylinders >= 10) return "LEXUS_LFA_V10";
+			if (spec.isV8) return "FORD_COYOTE_V8";
+			if (spec.cylinders >= 6) return "TOYOTA_2JZ";
+			return "TOYOTA_DENSO_1ZZ";
+	}
+}
+function getStarterSolenoidParams(starterClass) {
+	return STARTER_PROFILES[starterClass].solenoid;
+}
+function getStarterNominalGain(starterClass) {
+	return STARTER_PROFILES[starterClass].outputGain;
 }
 function createSeededNoise(length, seed) {
 	const arr = new Float32Array(length);
@@ -16646,15 +18555,15 @@ function createSeededNoise(length, seed) {
 	}
 	return arr;
 }
-/**
-* Deterministic circular one-pole / biquad-style bandpass smoothing across wrap boundary
-* so looped starter buffers never click at index 0.
-*/
-function filterCircularNoise(raw, sampleRate, lowCutHz, highCutHz) {
+function seededRand(stateRef) {
+	stateRef.s = Math.imul(1664525, stateRef.s) + 1013904223 >>> 0;
+	return stateRef.s / 4294967296;
+}
+function filterCircularBandpass(raw, sampleRate, lowCutHz, highCutHz) {
 	const len = raw.length;
 	const out = new Float32Array(len);
-	const lpAlpha = Math.exp(-2 * Math.PI * highCutHz / sampleRate);
-	const hpAlpha = Math.exp(-2 * Math.PI * lowCutHz / sampleRate);
+	const lpAlpha = Math.exp(-2 * Math.PI * Math.min(sampleRate * .44, highCutHz) / sampleRate);
+	const hpAlpha = Math.exp(-2 * Math.PI * Math.max(12, lowCutHz) / sampleRate);
 	let lp = 0;
 	let hp = 0;
 	let prevLp = 0;
@@ -16666,91 +18575,178 @@ function filterCircularNoise(raw, sampleRate, lowCutHz, highCutHz) {
 	}
 	return out;
 }
+function filterCircularLowpass(raw, sampleRate, cutoffHz) {
+	const len = raw.length;
+	const out = new Float32Array(len);
+	const lpAlpha = Math.exp(-2 * Math.PI * Math.min(sampleRate * .44, cutoffHz) / sampleRate);
+	let y1 = 0;
+	let y2 = 0;
+	for (let pass = 0; pass < 2; pass++) for (let i = 0; i < len; i++) {
+		y1 = lpAlpha * y1 + (1 - lpAlpha) * raw[i];
+		y2 = lpAlpha * y2 + (1 - lpAlpha) * y1;
+		if (pass === 1) out[i] = y2;
+	}
+	return out;
+}
+function normStreamRms(arr, targetRms = .25) {
+	let rmsSq = 0;
+	for (let i = 0; i < arr.length; i++) rmsSq += arr[i] * arr[i];
+	const scale = targetRms / (Math.sqrt(rmsSq / arr.length) || 1);
+	for (let i = 0; i < arr.length; i++) arr[i] *= scale;
+}
 /**
-* Synthesizes a realistic, seamlessly looping multi-cycle mechanical starter AudioBuffer
-* combining DC commutator brush friction, planetary gear-tooth whine, TDC speed drag,
-* crankcase compression thumps, and intake air-compression gulps.
+* Synthesizes an authentic real-world car starter motor loop:
+* - Continuous, harmonically rich brushed-DC electric motor core whose pitch AND torque
+*   load dip naturally on every cylinder compression stroke ("rruuh-rruuh-rruuh", NOT
+*   steam-train noise puffs and NOT clean pure-sine arcade tones!).
+* - Multiplicative commutator brush grit + slight mechanical phase jitter so it sounds
+*   like a real spinning steel motor under heavy battery load.
+* - Helical planetary reduction gear-mesh rasp tuned per brand (Denso, Mitsuba, Bosch, Hitachi).
+* - Gentle low-frequency crankcase compression weight underneath.
 */
 function buildStarterAudioBuffer(ctx, starterClass, seedOffset) {
 	const params = STARTER_PROFILES[starterClass];
 	const sr = ctx.sampleRate;
 	const durationSec = params.pulsesPerCycle / params.nominalPulseHz;
-	const length = Math.max(4096, Math.round(sr * durationSec));
+	const length = Math.max(8192, Math.round(sr * durationSec));
+	const rng = { s: 91243 + seedOffset * 2719 >>> 0 };
+	const strokeLoadJit = new Float32Array(params.pulsesPerCycle);
+	const strokeLagJit = new Float32Array(params.pulsesPerCycle);
+	for (let p = 0; p < params.pulsesPerCycle; p++) {
+		const bankSign = p % 2 === 0 ? 1 : -1;
+		strokeLoadJit[p] = 1 + bankSign * params.bankAsymmetry + (seededRand(rng) - .5) * .14;
+		strokeLagJit[p] = (seededRand(rng) - .5) * .025;
+	}
 	const speedCurve = new Float32Array(length);
+	const loadCurve = new Float32Array(length);
 	let speedSum = 0;
 	for (let i = 0; i < length; i++) {
-		const phaseRad = i / length * params.pulsesPerCycle * 2 * Math.PI;
-		const compLoad = Math.pow(.5 + .5 * Math.cos(phaseRad - .35), 2.1);
-		const subtleUnbalance = params.rotaryFlutter ? .08 * Math.sin(phaseRad / 3 + .4) : .03 * Math.sin(i / length * 2 * Math.PI * 2);
-		const spd = Math.max(.45, 1 - params.compressionDrag * compLoad + subtleUnbalance);
+		const cyclePos = i / length * params.pulsesPerCycle;
+		const strokeIdx = Math.floor(cyclePos) % params.pulsesPerCycle;
+		const phaseRad = cyclePos * 2 * Math.PI;
+		const load = Math.pow(.5 + .5 * Math.cos(phaseRad - .35), params.dragSharpness) * strokeLoadJit[strokeIdx];
+		loadCurve[i] = load;
+		const slowDrift = .022 * Math.sin(i / length * 2 * Math.PI) + .013 * Math.sin(i / length * 2 * Math.PI * 3 + .8);
+		const spd = Math.max(.42, (1 - params.compressionDrag * load + slowDrift) * (1 + strokeLagJit[strokeIdx] * 1.4));
 		speedCurve[i] = spd;
 		speedSum += spd;
 	}
 	const speedNorm = length / speedSum;
 	for (let i = 0; i < length; i++) speedCurve[i] *= speedNorm;
-	const baseGearStep = Math.max(12, Math.round(params.gearHz * durationSec)) * 2 * Math.PI / length;
-	const rawNoise1 = createSeededNoise(length, 19381 + seedOffset * 97);
-	const rawNoise2 = createSeededNoise(length, 54121 + seedOffset * 131);
-	const brushNoise = filterCircularNoise(rawNoise1, sr, 650, 2350);
-	const airNoise = filterCircularNoise(rawNoise2, sr, 210, 920);
-	const rumbleNoise = filterCircularNoise(rawNoise1, sr, 45, 190);
-	const buffer = ctx.createBuffer(1, length, sr);
-	const data = buffer.getChannelData(0);
-	let gearPhase = 0;
-	let thumpState = 0;
-	let thumpVel = 0;
-	let housingState = 0;
-	let housingVel = 0;
-	const thumpOmega = 2 * Math.PI * params.thumpHz / sr;
-	const thumpDamp = 1 - Math.min(.06, 28 / sr * (params.thumpHz / 65));
-	const housingOmega = 2 * Math.PI * 198 / sr;
-	const housingDamp = 1 - Math.min(.06, 44 / sr);
-	for (let i = 0; i < length; i++) {
-		const spd = speedCurve[i];
-		const cyclePos = i / length * params.pulsesPerCycle;
-		const strokeFrac = cyclePos - Math.floor(cyclePos);
-		gearPhase += baseGearStep * spd;
-		const gearFund = Math.sin(gearPhase);
-		const gear2 = Math.sin(gearPhase * 2 + .35);
-		const gear3 = Math.sin(gearPhase * 3 + .8);
-		const commHalf = Math.sin(gearPhase * .5 + .15);
-		const gearSignal = (gearFund * .56 + gear2 * (.28 * params.gearHarmMix * 3.2) + gear3 * (.11 * params.gearHarmMix * 3.2) + commHalf * .24) * (.55 + .45 * spd);
-		const tdcDist = Math.min(strokeFrac, 1 - strokeFrac);
-		const tdcEnvelope = Math.exp(-Math.pow((strokeFrac - .14) / (params.rotaryFlutter ? .22 : .17), 2));
-		const impactImpulse = params.rotaryFlutter ? strokeFrac < .18 ? Math.pow(Math.sin(strokeFrac / .18 * Math.PI), 1.35) * .34 : 0 : strokeFrac < .04 ? Math.sin(strokeFrac / .04 * Math.PI) * .65 : 0;
-		const excitation = impactImpulse + tdcEnvelope * .045;
-		thumpVel = thumpVel * thumpDamp - thumpOmega * thumpOmega * thumpState + excitation * .09;
-		thumpState += thumpVel;
-		if (params.rotaryFlutter) {
-			const hExcite = tdcEnvelope * .032 + impactImpulse * .14;
-			housingVel = housingVel * housingDamp - housingOmega * housingOmega * housingState + hExcite * .075;
-			housingState += housingVel;
-		}
-		const strokeTorqueLoad = .48 + .85 * tdcEnvelope + .25 * Math.exp(-tdcDist * 14);
-		const airSignal = airNoise[i] * params.airGulpGain * (.32 + 1.45 * tdcEnvelope) * 3.2;
-		const brushSignal = brushNoise[i] * params.brushNoiseGain * strokeTorqueLoad * 2.8;
-		const lowRumble = rumbleNoise[i] * .72 * (.65 + .8 * tdcEnvelope);
-		const sample = gearSignal * (params.rotaryFlutter ? .26 : .24) + thumpState * (params.rotaryFlutter ? .58 : .62) + (params.rotaryFlutter ? housingState * .72 : 0) + airSignal + brushSignal + lowRumble;
-		data[i] = Math.tanh(sample * .92) * .82;
+	const nBrush = createSeededNoise(length, 21491 + seedOffset * 179);
+	const nJitter = createSeededNoise(length, 61909 + seedOffset * 257);
+	const nGearRough = createSeededNoise(length, 44381 + seedOffset * 349);
+	const brushBand = filterCircularBandpass(nBrush, sr, params.brushLowHz, params.brushHighHz);
+	const jitterBand = filterCircularLowpass(nJitter, sr, 180);
+	const gearRough = filterCircularBandpass(nGearRough, sr, params.motorFundHz * params.gearHarmRatio * .65, Math.min(sr * .43, params.motorFundHz * params.gearHarmRatio * 1.55));
+	normStreamRms(brushBand, .32);
+	normStreamRms(jitterBand, .25);
+	normStreamRms(gearRough, .26);
+	const motorCycles = Math.max(32, Math.round(params.motorFundHz * durationSec));
+	const gearCycles = Math.max(48, Math.round(params.motorFundHz * params.gearHarmRatio * durationSec));
+	const motorStepBase = motorCycles * 2 * Math.PI / length;
+	const gearStepBase = gearCycles * 2 * Math.PI / length;
+	const fadeLen = Math.min(Math.floor(sr * .025), Math.floor(length * .045));
+	const rawLen = length + fadeLen;
+	const rawL = new Float32Array(rawLen);
+	const rawR = new Float32Array(rawLen);
+	const thumpOmega = 2 * Math.PI * params.thumpFreqHz / sr;
+	const thumpDamp = Math.exp(-34 / sr);
+	const thumpA1 = 2 * thumpDamp * Math.cos(thumpOmega);
+	const thumpA2 = -(thumpDamp * thumpDamp);
+	const thumpScale = (1 - thumpDamp) * 26;
+	let thumpY1 = 0, thumpY2 = 0, prevLoad = 0;
+	let mPhase = 0;
+	let gPhase = 0;
+	const [h1, h2, h3, h4, h5, h6] = params.harmonics;
+	for (let i = 0; i < rawLen; i++) {
+		const idx = i % length;
+		const spd = speedCurve[idx];
+		const load = loadCurve[idx];
+		const fmFlutter = 1 + jitterBand[idx] * .055;
+		mPhase += motorStepBase * spd * fmFlutter;
+		gPhase += gearStepBase * spd * (1 + jitterBand[idx] * .032);
+		const harmSum = Math.sin(mPhase) * h1 + Math.sin(mPhase * 2 + .45) * h2 + Math.sin(mPhase * 3 + 1.15) * h3 + Math.sin(mPhase * 4 + .3) * h4 + Math.sin(mPhase * 5 + 1.85) * h5 + Math.sin(mPhase * 6 + .75) * h6;
+		const commBias = .16 * Math.abs(Math.sin(mPhase * .5)) - .08;
+		const rawMotor = Math.tanh((harmSum + commBias) * params.motorDrive);
+		const loadAmp = .66 + .52 * load;
+		const brushMod = 1 + brushBand[idx] * params.brushRoughness * (.7 + .7 * load);
+		const motorCore = rawMotor * loadAmp * brushMod * .58;
+		const gearWave = Math.sin(gPhase) * .55 + Math.sin(gPhase * 2 + .9) * .25 + gearRough[idx] * .85;
+		const gearEnv = (.58 + .42 * spd) * (.72 + .28 * Math.sin(mPhase + .6));
+		const gearSig = gearWave * params.gearMix * gearEnv * .42;
+		const brushFloor = brushBand[idx] * params.brushFloorGain * (.78 + .36 * load) * .55;
+		const shapedLoad = params.rotarySmooth ? Math.pow(load, 1.1) : Math.pow(load, 1.8);
+		const dLoad = shapedLoad - prevLoad;
+		prevLoad = shapedLoad;
+		const thump = thumpA1 * thumpY1 + thumpA2 * thumpY2 + dLoad * thumpScale;
+		thumpY2 = thumpY1;
+		thumpY1 = thump;
+		const mono = motorCore + thump * params.thumpGain * .55;
+		rawL[i] = mono + gearSig * 1.06 + brushFloor * .92;
+		rawR[i] = mono + gearSig * .94 + brushFloor * 1.08;
 	}
+	const preL = new Float32Array(length);
+	const preR = new Float32Array(length);
+	for (let i = 0; i < length; i++) if (i < fadeLen) {
+		const t = i / fadeLen;
+		const wIn = Math.sin(t * Math.PI * .5);
+		const wOut = Math.cos(t * Math.PI * .5);
+		preL[i] = rawL[i] * wIn + rawL[length + i] * wOut;
+		preR[i] = rawR[i] * wIn + rawR[length + i] * wOut;
+	} else {
+		preL[i] = rawL[i];
+		preR[i] = rawR[i];
+	}
+	const filtL = filterCircularLowpass(preL, sr, params.toneLpHz);
+	const filtR = filterCircularLowpass(preR, sr, params.toneLpHz);
+	let meanL = 0, meanR = 0;
+	for (let i = 0; i < length; i++) {
+		meanL += filtL[i];
+		meanR += filtR[i];
+	}
+	meanL /= length;
+	meanR /= length;
 	let peak = 0;
 	for (let i = 0; i < length; i++) {
-		const a = Math.abs(data[i]);
-		if (a > peak) peak = a;
+		filtL[i] = Math.tanh((filtL[i] - meanL) * 1.05);
+		filtR[i] = Math.tanh((filtR[i] - meanR) * 1.05);
+		const aL = Math.abs(filtL[i]);
+		const aR = Math.abs(filtR[i]);
+		if (aL > peak) peak = aL;
+		if (aR > peak) peak = aR;
 	}
-	if (peak > .01) {
-		const norm = .78 / peak;
-		for (let i = 0; i < length; i++) data[i] *= norm;
+	const buffer = ctx.createBuffer(2, length, sr);
+	const left = buffer.getChannelData(0);
+	const right = buffer.getChannelData(1);
+	const norm = peak > .01 ? .8 / peak : 1;
+	for (let i = 0; i < length; i++) {
+		left[i] = filtL[i] * norm;
+		right[i] = filtR[i] * norm;
 	}
 	return buffer;
 }
 function createStarterBufferBank(ctx) {
 	return {
-		DENSO_I4: buildStarterAudioBuffer(ctx, "DENSO_I4", 1),
-		BOSCH_I6: buildStarterAudioBuffer(ctx, "BOSCH_I6", 2),
-		MUSCLE_V8: buildStarterAudioBuffer(ctx, "MUSCLE_V8", 3),
-		DIESEL_HEAVY: buildStarterAudioBuffer(ctx, "DIESEL_HEAVY", 4),
-		ROTARY_13B: buildStarterAudioBuffer(ctx, "ROTARY_13B", 5)
+		TOYOTA_DENSO_1ZZ: buildStarterAudioBuffer(ctx, "TOYOTA_DENSO_1ZZ", 1),
+		TOYOTA_SMALL_NZ: buildStarterAudioBuffer(ctx, "TOYOTA_SMALL_NZ", 2),
+		HONDA_VTEC_I4: buildStarterAudioBuffer(ctx, "HONDA_VTEC_I4", 3),
+		SUBARU_BOXER: buildStarterAudioBuffer(ctx, "SUBARU_BOXER", 4),
+		VW_TDI_DIESEL: buildStarterAudioBuffer(ctx, "VW_TDI_DIESEL", 5),
+		FORD_POWERSTROKE: buildStarterAudioBuffer(ctx, "FORD_POWERSTROKE", 6),
+		TOYOTA_2JZ: buildStarterAudioBuffer(ctx, "TOYOTA_2JZ", 7),
+		BMW_M_S54: buildStarterAudioBuffer(ctx, "BMW_M_S54", 8),
+		NISSAN_VR38: buildStarterAudioBuffer(ctx, "NISSAN_VR38", 9),
+		FORD_COYOTE_V8: buildStarterAudioBuffer(ctx, "FORD_COYOTE_V8", 10),
+		AMG_M156_V8: buildStarterAudioBuffer(ctx, "AMG_M156_V8", 11),
+		MAZDA_ROTARY_13B: buildStarterAudioBuffer(ctx, "MAZDA_ROTARY_13B", 12),
+		LEXUS_LFA_V10: buildStarterAudioBuffer(ctx, "LEXUS_LFA_V10", 13),
+		FERRARI_F140_V12: buildStarterAudioBuffer(ctx, "FERRARI_F140_V12", 14),
+		SEMI_TRUCK_24V: buildStarterAudioBuffer(ctx, "SEMI_TRUCK_24V", 15),
+		MOTO_CD70: buildStarterAudioBuffer(ctx, "MOTO_CD70", 16),
+		HARLEY_VTWIN: buildStarterAudioBuffer(ctx, "HARLEY_VTWIN", 17),
+		SUPERBIKE_I4: buildStarterAudioBuffer(ctx, "SUPERBIKE_I4", 18),
+		DUCATI_V4: buildStarterAudioBuffer(ctx, "DUCATI_V4", 19)
 	};
 }
 // src/audio/PremioAudioEngine.ts
@@ -16820,6 +18816,7 @@ var PremioAudioEngine = class {
 		this.starterBuffers = null;
 		this.starterBufferSrc = null;
 		this.starterActiveClass = null;
+		this.lastStarterClass = "TOYOTA_DENSO_1ZZ";
 		this.starterBodyFilter = null;
 		this.starterCrankActive = false;
 		this.starterStopTimer = null;
@@ -17631,7 +19628,7 @@ var PremioAudioEngine = class {
 				this.fallbackWhineGain?.gain.setTargetAtTime(0, now, .02);
 			}
 			if (isEngineActive) {
-				const rpm = Math.max(80, Math.min(9500, state.rpm * variantPitch));
+				const rpm = Math.max(80, Math.min(18e3, state.rpm * variantPitch));
 				const rpmNorm = Math.min(1.25, rpm / Math.max(4800, tunedSpec.redlineRpm));
 				if (!this.workletReady) {
 					const crankHz = Math.max(4, rpm / 60);
@@ -17695,8 +19692,9 @@ var PremioAudioEngine = class {
 			const isLfa = settings.engineVariant === "1LR-V10";
 			const isRotary = spec.isRotary;
 			const isSportsVoice = !spec.isDiesel && !isRotary && (is2JZ || spec.isV8 || spec.isVtec || effectiveItb || spec.isBoxer || spec.isV6 || tuning.exhaustBark >= .3 || tunedSpec.hasTurbo);
-			const winPos = state.windowPosition ?? settings.windowCrack;
-			const effectiveCrack = state.doorOpen ? Math.max(winPos, .55) : winPos;
+			const isBike = spec.vehicleKind === "BIKE";
+			const winPos = isBike ? 1 : state.windowPosition ?? settings.windowCrack;
+			const effectiveCrack = isBike ? 1 : state.doorOpen ? Math.max(winPos, .55) : winPos;
 			const acousticOpen = effectiveCrack <= .45 ? effectiveCrack : .45 + (effectiveCrack - .45) * .55;
 			const exhaustCabinBleed = tuning.exhaustBark * .14;
 			const cabinWeight = isCoyote ? Math.max(.45, .9 - acousticOpen * .58) : isRotary ? Math.max(.4, .88 - acousticOpen * .64) : isLfa ? Math.max(.38, .88 - acousticOpen * .65) : isSportsVoice ? Math.max(.38, .88 - acousticOpen * .64) : isCorollaXli ? Math.max(.42, .9 - acousticOpen * .62) : spec.isDiesel ? Math.max(.44, .89 - acousticOpen * .62) : Math.max(.4, .9 - acousticOpen * .64);
@@ -17718,18 +19716,22 @@ var PremioAudioEngine = class {
 			this.roadReflectGain.gain.setTargetAtTime(0, now, .055);
 			if (state.speedKmh > 16 && effectiveCrack > .04) {
 				const speedFrac = Math.min(1, (state.speedKmh - 16) / 135);
-				const windAmp = Math.pow(speedFrac, 1.45) * Math.min(1, effectiveCrack * 1.1) * .052 * mix.tiresAndWind;
+				const bikeWindMult = isBike ? 1.45 : 1;
+				const windAmp = Math.pow(speedFrac, 1.45) * Math.min(1, effectiveCrack * 1.1) * .052 * bikeWindMult * mix.tiresAndWind;
 				this.windBandpass.frequency.setTargetAtTime(95 + speedFrac * 180 + effectiveCrack * 85, now, .06);
 				this.windGain.gain.setTargetAtTime(windAmp, now, .07);
 			} else this.windGain.gain.setTargetAtTime(0, now, .06);
-			if (state.isCranking && this.ctx && this.starterBuffers && this.starterBodyFilter && this.starterGain) {
-				const starterClass = getStarterClassForEngine(settings.engineVariant, spec);
+			const currentStarterClass = getStarterClassForEngine(settings.engineVariant, spec);
+			this.lastStarterClass = currentStarterClass;
+			if (!spec.hasKickStarter && state.isCranking && this.ctx && this.starterBuffers && this.starterBodyFilter && this.starterGain) {
+				const starterClass = currentStarterClass;
 				const tempFactor = state.coolantTempC >= -20 ? .56 + Math.max(0, Math.min(1, (state.coolantTempC + 20) / 48)) * .44 : Math.max(.42, .56 + (state.coolantTempC + 20) / 30 * .14);
 				const voltFactor = Math.max(.66, Math.min(1.06, .66 + (state.batteryVoltage - 9.2) / 3.6 * .38));
-				const coldStruggle = state.coolantTempC < 6 ? 1 + Math.sin(state.crankPhase * 1.5) * (.045 * Math.min(1, (6 - state.coolantTempC) / 28)) : 1;
-				const variantRateOffset = settings.engineVariant === "2NZ-FE" ? 1.07 : settings.engineVariant === "1NZ-FE" ? 1.04 : settings.engineVariant === "1AZ-FSE" ? .96 : settings.engineVariant === "POWERSTROKE-V8" ? .94 : settings.engineVariant === "M156-V8" ? 1.03 : settings.engineVariant === "S54-I6" ? 1.02 : 1;
-				const targetRate = Math.max(.44, Math.min(1.12, tempFactor * voltFactor * variantRateOffset * coldStruggle));
-				const cutoffHz = spec.isRotary ? 760 + Math.max(0, Math.min(1, tempFactor * voltFactor)) * 1050 : 960 + Math.max(0, Math.min(1, tempFactor * voltFactor)) * 1750;
+				const coldStruggle = state.coolantTempC < 6 ? 1 + Math.sin(state.crankPhase * 1.5) * (.048 * Math.min(1, (6 - state.coolantTempC) / 28)) : 1;
+				const variantRateOffset = settings.engineVariant === "2NZ-FE" ? 1.05 : settings.engineVariant === "1NZ-FE" ? .97 : settings.engineVariant === "1ZZ-FE-4WD" ? .96 : settings.engineVariant === "1AZ-FSE" ? .93 : settings.engineVariant === "B16B-VTEC" ? 1.04 : settings.engineVariant === "F20C-VTEC" ? .95 : settings.engineVariant === "POWERSTROKE-V8" ? .98 : settings.engineVariant === "M156-V8" ? .99 : settings.engineVariant === "1LR-V10" ? 1.02 : settings.engineVariant === "F140-V12" ? 1.03 : settings.engineVariant === "SCANIA-V8" ? .94 : settings.engineVariant === "VOLVO-D16" ? .97 : settings.engineVariant === "CUMMINS-ISX" ? .91 : settings.engineVariant === "MAN-TGX-D26" ? 1.02 : settings.engineVariant === "HAYABUSA-1340" ? .95 : settings.engineVariant === "NINJA-ZX10R" ? 1.04 : 1;
+				const targetRate = Math.max(.44, Math.min(1.16, tempFactor * voltFactor * variantRateOffset * coldStruggle));
+				const warmthNorm = Math.max(0, Math.min(1, tempFactor * voltFactor));
+				const cutoffHz = spec.isRotary ? 920 + warmthNorm * 1350 : spec.isDiesel ? 1020 + warmthNorm * 1550 : spec.cylinders >= 10 ? 1450 + warmthNorm * 2350 : 1180 + warmthNorm * 1950;
 				if (!this.starterCrankActive || this.starterActiveClass !== starterClass || !this.starterBufferSrc) {
 					if (this.starterStopTimer !== null) {
 						window.clearTimeout(this.starterStopTimer);
@@ -17744,23 +19746,24 @@ var PremioAudioEngine = class {
 					src.loop = true;
 					src.playbackRate.setValueAtTime(targetRate, now);
 					src.connect(this.starterBodyFilter);
-					src.start(this.starterCrankActive ? now : now + .018);
+					src.start(this.starterCrankActive ? now : now + .016);
 					this.starterBufferSrc = src;
 					this.starterActiveClass = starterClass;
 					this.starterCrankActive = true;
-				} else this.starterBufferSrc.playbackRate.setTargetAtTime(targetRate, now, .035);
-				this.starterBodyFilter.frequency.setTargetAtTime(cutoffHz, now, .04);
-				const starterAmp = (spec.isDiesel ? .44 : spec.isV8 ? .4 : .36) * mix.starter;
-				this.starterGain.gain.setTargetAtTime(starterAmp, now, .018);
+				} else this.starterBufferSrc.playbackRate.setTargetAtTime(targetRate, now, .032);
+				this.starterBodyFilter.frequency.setTargetAtTime(cutoffHz, now, .038);
+				const starterAmp = getStarterNominalGain(starterClass) * mix.starter;
+				this.starterGain.gain.setTargetAtTime(starterAmp, now, .016);
 			} else if (this.starterCrankActive && this.starterGain) {
 				this.starterCrankActive = false;
 				const caught = state.isRunning;
+				const relClass = this.starterActiveClass ?? currentStarterClass;
 				if (this.starterBufferSrc && this.ctx) {
 					const curRate = this.starterBufferSrc.playbackRate.value;
-					this.starterBufferSrc.playbackRate.setTargetAtTime(caught ? Math.min(1.35, curRate * 1.18) : Math.max(.35, curRate * .62), now, .025);
+					this.starterBufferSrc.playbackRate.setTargetAtTime(caught ? Math.min(1.36, curRate * 1.18) : Math.max(.35, curRate * .62), now, .024);
 				}
-				this.starterGain.gain.setTargetAtTime(0, now, caught ? .028 : .042);
-				if (caught) this.playStarterRelease();
+				this.starterGain.gain.setTargetAtTime(0, now, caught ? .026 : .04);
+				if (caught) this.playStarterRelease(relClass);
 				const dyingSrc = this.starterBufferSrc;
 				this.starterBufferSrc = null;
 				this.starterActiveClass = null;
@@ -17777,13 +19780,18 @@ var PremioAudioEngine = class {
 				const whineAmp = Math.min(.014, state.speedKmh * 8e-4) * mix.mechanical;
 				this.gearWhineOsc.frequency.setTargetAtTime(whineHz, now, .04);
 				this.gearWhineGain.gain.setTargetAtTime(whineAmp, now, .05);
+			} else if (spec.hasRetarder && (state.retarderStage || 0) > 0 && state.throttle < .04 && state.speedKmh > 12) {
+				const retHz = Math.min(920, 320 + state.speedKmh * 4.5 + (state.retarderStage || 0) * 65);
+				const retAmp = Math.min(.032, (.008 + (state.retarderStage || 0) * .007) * Math.min(1, state.speedKmh / 55)) * mix.mechanical;
+				this.gearWhineOsc.frequency.setTargetAtTime(retHz, now, .04);
+				this.gearWhineGain.gain.setTargetAtTime(retAmp, now, .05);
 			} else if (state.isRunning && state.actualGear !== 0 && (state.transSlipAmount > .18 || state.transOverheated)) {
 				const wearWhineHz = Math.min(680, 220 + state.rpm / 6e3 * 340 + state.transSlipAmount * 140);
 				const wearWhineAmp = Math.min(.018, state.transSlipAmount * .022 + (state.transOverheated ? .006 : 0)) * mix.mechanical;
 				this.gearWhineOsc.frequency.setTargetAtTime(wearWhineHz, now, .04);
 				this.gearWhineGain.gain.setTargetAtTime(wearWhineAmp, now, .05);
 			} else this.gearWhineGain.gain.setTargetAtTime(0, now, .05);
-			const curWinPos = state.windowPosition ?? settings.windowCrack;
+			const curWinPos = isBike ? 1 : state.windowPosition ?? settings.windowCrack;
 			const cabinBleedMult = .42 + (state.doorOpen ? .55 : curWinPos * .65);
 			const wheelSlipIntensity = Math.max(state.tireSmokeAmount, state.absActive ? .24 : 0, state.brakeLockRatio > .35 ? state.brakeLockRatio * .78 : 0);
 			if (wheelSlipIntensity > .03) {
@@ -17813,7 +19821,7 @@ var PremioAudioEngine = class {
 				this.absPumpOsc.frequency.setTargetAtTime(132 + absPulseGate * 22, now, .012);
 				this.absPumpGain.gain.setTargetAtTime(.038 * absPulseGate * mix.tiresAndWind, now, .012);
 			} else this.absPumpGain.gain.setTargetAtTime(0, now, .025);
-			if ((state.ignition === "ON" || state.ignition === "START") && !state.isCranking && state.acFanSpeed > 0 && this.acBlowerGain && this.acBlowerBandpass) {
+			if (!isBike && (state.ignition === "ON" || state.ignition === "START") && !state.isCranking && state.acFanSpeed > 0 && this.acBlowerGain && this.acBlowerBandpass) {
 				const maxFan = Math.max(4, spec.climate.maxFanSteps);
 				const fanFrac = Math.min(1, state.acFanSpeed / maxFan);
 				const defrostAirBoost = state.acVentMode === "DEFROST" ? 1.18 : 1;
@@ -17857,7 +19865,7 @@ var PremioAudioEngine = class {
 					this.nextReverseBeepAudioTime = 0;
 				}
 				const effectiveAlert = state.buzzerMode !== "NONE" ? state.buzzerMode : state.seatbeltAlarmActive ? "SEATBELT" : "NONE";
-				if (effectiveAlert === "NONE") {
+				if (effectiveAlert === "NONE" || chimeProfile === "SILENT") {
 					if (this.lastBrandChimeAlert !== "NONE") {
 						this.brandChimeGateGain?.gain.cancelScheduledValues(now);
 						this.brandChimeGateGain?.gain.setTargetAtTime(0, now, .018);
@@ -18067,6 +20075,7 @@ var PremioAudioEngine = class {
 	playGlowReadyChime(variant) {
 		if (!this.ctx || !this.masterGain) return;
 		const profile = variant ? getBrandChimeProfile(variant) : "VW";
+		if (profile === "SILENT") return;
 		const dest = this.seatbeltMasterGain ?? this.masterGain;
 		scheduleBrandChimeCycle(profile === "PREMIO" ? "VW" : profile, "GLOW_READY", this.ctx, dest, this.ctx.currentTime + .01, .95);
 	}
@@ -18074,6 +20083,7 @@ var PremioAudioEngine = class {
 		if (!this.ctx || !this.masterGain) return;
 		const now = this.ctx.currentTime;
 		const profile = variantOrIsVw === true ? "VW" : variantOrIsVw === false ? "PREMIO" : getBrandChimeProfile(variantOrIsVw);
+		if (profile === "SILENT") return;
 		const dest = this.seatbeltMasterGain ?? this.masterGain;
 		if (profile !== "PREMIO") {
 			scheduleBrandChimeCycle(profile, "STARTER", this.ctx, dest, now + .012, .95);
@@ -18165,68 +20175,81 @@ var PremioAudioEngine = class {
 		osc.start(now);
 		osc.stop(now + 1.55);
 	}
-	playStarterSolenoid() {
+	playStarterSolenoid(starterClass) {
 		if (!this.ctx || !this.masterGain) return;
 		const st = this.currentMix.starter;
 		if (st <= .005) return;
+		const sp = getStarterSolenoidParams(starterClass ?? this.lastStarterClass);
 		const now = this.ctx.currentTime;
 		if (this.pinkNoiseBuffer) {
 			const snapSrc = this.ctx.createBufferSource();
 			snapSrc.buffer = this.pinkNoiseBuffer;
 			const snapBp = this.ctx.createBiquadFilter();
 			snapBp.type = "bandpass";
-			snapBp.frequency.value = 1850;
-			snapBp.Q.value = 1.4;
+			snapBp.frequency.value = sp.contactorHz;
+			snapBp.Q.value = sp.contactorQ;
 			const snapGain = this.ctx.createGain();
 			snapGain.gain.setValueAtTime(.001, now);
-			snapGain.gain.linearRampToValueAtTime(.28 * st, now + .0015);
-			snapGain.gain.exponentialRampToValueAtTime(.001, now + .016);
+			snapGain.gain.linearRampToValueAtTime(sp.contactorGain * st, now + .0015);
+			snapGain.gain.exponentialRampToValueAtTime(.001, now + .018);
 			snapSrc.connect(snapBp);
 			snapBp.connect(snapGain);
 			snapGain.connect(this.masterGain);
-			snapSrc.start(now, Math.random() * .5, .025);
+			snapSrc.start(now, Math.random() * .5, .028);
+			const clackSrc = this.ctx.createBufferSource();
+			clackSrc.buffer = this.pinkNoiseBuffer;
+			const clackBp = this.ctx.createBiquadFilter();
+			clackBp.type = "bandpass";
+			clackBp.frequency.value = sp.ringClackHz;
+			clackBp.Q.value = 2.6;
+			const clackGain = this.ctx.createGain();
+			clackGain.gain.setValueAtTime(.001, now + .007);
+			clackGain.gain.linearRampToValueAtTime(sp.ringClackGain * st, now + .01);
+			clackGain.gain.exponentialRampToValueAtTime(.001, now + .012 + sp.thudDecaySec * .72);
+			clackSrc.connect(clackBp);
+			clackBp.connect(clackGain);
+			clackGain.connect(this.masterGain);
+			clackSrc.start(now + .007, Math.random() * .4, .09);
 		}
-		const pinionBody = this.ctx.createOscillator();
 		const ringThud = this.ctx.createOscillator();
+		const thudLp = this.ctx.createBiquadFilter();
 		const gearGain = this.ctx.createGain();
-		pinionBody.type = "triangle";
 		ringThud.type = "sine";
-		pinionBody.frequency.setValueAtTime(420, now + .006);
-		pinionBody.frequency.exponentialRampToValueAtTime(145, now + .032);
-		ringThud.frequency.setValueAtTime(118, now + .006);
-		ringThud.frequency.exponentialRampToValueAtTime(64, now + .042);
+		ringThud.frequency.setValueAtTime(sp.thudHighHz, now + .006);
+		ringThud.frequency.exponentialRampToValueAtTime(sp.thudLowHz, now + .006 + sp.thudDecaySec);
+		thudLp.type = "lowpass";
+		thudLp.frequency.value = sp.thudHighHz * 1.45;
 		gearGain.gain.setValueAtTime(.001, now + .006);
-		gearGain.gain.linearRampToValueAtTime(.32 * st, now + .009);
-		gearGain.gain.exponentialRampToValueAtTime(.001, now + .048);
-		pinionBody.connect(gearGain);
-		ringThud.connect(gearGain);
+		gearGain.gain.linearRampToValueAtTime(sp.thudGain * st, now + .009);
+		gearGain.gain.exponentialRampToValueAtTime(.001, now + .008 + sp.thudDecaySec);
+		ringThud.connect(thudLp);
+		thudLp.connect(gearGain);
 		gearGain.connect(this.masterGain);
-		pinionBody.start(now + .006);
 		ringThud.start(now + .006);
-		pinionBody.stop(now + .052);
-		ringThud.stop(now + .052);
+		ringThud.stop(now + .02 + sp.thudDecaySec);
 	}
-	playStarterRelease() {
+	playStarterRelease(starterClass) {
 		if (!this.ctx || !this.masterGain) return;
 		const st = this.currentMix.starter;
 		if (st <= .005) return;
+		const sp = getStarterSolenoidParams(starterClass ?? this.lastStarterClass);
 		const now = this.ctx.currentTime;
 		if (this.pinkNoiseBuffer) {
 			const spinSrc = this.ctx.createBufferSource();
 			spinSrc.buffer = this.pinkNoiseBuffer;
 			const bp = this.ctx.createBiquadFilter();
 			bp.type = "bandpass";
-			bp.frequency.setValueAtTime(1150, now);
-			bp.frequency.exponentialRampToValueAtTime(420, now + .09);
-			bp.Q.value = 1.9;
+			bp.frequency.setValueAtTime(sp.releaseBpStartHz, now);
+			bp.frequency.exponentialRampToValueAtTime(sp.releaseBpEndHz, now + sp.releaseDurSec);
+			bp.Q.value = 1.85;
 			const gain = this.ctx.createGain();
 			gain.gain.setValueAtTime(.001, now);
-			gain.gain.linearRampToValueAtTime(.14 * st, now + .008);
-			gain.gain.exponentialRampToValueAtTime(.001, now + .095);
+			gain.gain.linearRampToValueAtTime(sp.releaseGain * st, now + .008);
+			gain.gain.exponentialRampToValueAtTime(.001, now + sp.releaseDurSec);
 			spinSrc.connect(bp);
 			bp.connect(gain);
 			gain.connect(this.masterGain);
-			spinSrc.start(now, Math.random() * .4, .11);
+			spinSrc.start(now, Math.random() * .4, sp.releaseDurSec + .02);
 		}
 	}
 	playDeadBatteryClick() {
@@ -18297,6 +20320,70 @@ var PremioAudioEngine = class {
 		humGain.connect(this.masterGain);
 		humOsc.start(now + .12);
 		humOsc.stop(now + .58);
+	}
+	playKickStarterStroke(caught) {
+		if (!this.ctx || !this.masterGain) return;
+		const mech = this.currentMix.mechanical;
+		const st = this.currentMix.starter;
+		const gainScale = Math.max(.25, Math.min(1.2, (mech + st) * .55));
+		const now = this.ctx.currentTime;
+		for (let i = 0; i < 4; i++) {
+			const t = now + i * .032;
+			const osc = this.ctx.createOscillator();
+			const g = this.ctx.createGain();
+			osc.type = "triangle";
+			osc.frequency.setValueAtTime(640 - i * 65, t);
+			osc.frequency.exponentialRampToValueAtTime(190, t + .022);
+			g.gain.setValueAtTime(.001, t);
+			g.gain.linearRampToValueAtTime(.14 * gainScale, t + .002);
+			g.gain.exponentialRampToValueAtTime(.001, t + .024);
+			osc.connect(g);
+			g.connect(this.masterGain);
+			osc.start(t);
+			osc.stop(t + .028);
+		}
+		const compOsc = this.ctx.createOscillator();
+		const compGain = this.ctx.createGain();
+		compOsc.type = "sine";
+		compOsc.frequency.setValueAtTime(caught ? 115 : 88, now + .04);
+		compOsc.frequency.exponentialRampToValueAtTime(38, now + .19);
+		compGain.gain.setValueAtTime(.001, now + .04);
+		compGain.gain.linearRampToValueAtTime((caught ? .28 : .22) * gainScale, now + .06);
+		compGain.gain.exponentialRampToValueAtTime(.001, now + .22);
+		compOsc.connect(compGain);
+		compGain.connect(this.masterGain);
+		compOsc.start(now + .04);
+		compOsc.stop(now + .24);
+	}
+	playAirBrakeRelease(type) {
+		if (!this.ctx || !this.masterGain || !this.pinkNoiseBuffer) return;
+		const mech = this.currentMix.mechanical;
+		if (mech <= .005) return;
+		const now = this.ctx.currentTime;
+		const isGov = type === "GOV_SNEEZE";
+		const isPark = type === "PARK_APPLY" || type === "PARK_RELEASE";
+		const durSec = isGov ? .22 : isPark ? .42 : .26;
+		const centerHz = isGov ? 3200 : isPark ? 2450 : 2100;
+		const amp = (isGov ? .26 : isPark ? .24 : .18) * mech;
+		const src = this.ctx.createBufferSource();
+		src.buffer = this.pinkNoiseBuffer;
+		const hp = this.ctx.createBiquadFilter();
+		hp.type = "highpass";
+		hp.frequency.setValueAtTime(1150, now);
+		const bp = this.ctx.createBiquadFilter();
+		bp.type = "bandpass";
+		bp.frequency.setValueAtTime(centerHz, now);
+		bp.frequency.exponentialRampToValueAtTime(centerHz * .55, now + durSec);
+		bp.Q.value = isGov ? 1.8 : 1.1;
+		const gain = this.ctx.createGain();
+		gain.gain.setValueAtTime(.001, now);
+		gain.gain.linearRampToValueAtTime(amp, now + .012);
+		gain.gain.exponentialRampToValueAtTime(.001, now + durSec);
+		src.connect(hp);
+		hp.connect(bp);
+		bp.connect(gain);
+		gain.connect(this.masterGain);
+		src.start(now, Math.random() * .4, durSec + .04);
 	}
 	playShiftClunk(heavyEngagement, isMoneyShift) {
 		if (!this.ctx || !this.masterGain) return;
@@ -18393,6 +20480,7 @@ var PremioAudioEngine = class {
 		if (!this.ctx || !this.masterGain) return;
 		const now = this.ctx.currentTime;
 		const profile = variant ? getBrandChimeProfile(variant) : "PREMIO";
+		if (profile === "SILENT") return;
 		const dest = this.seatbeltMasterGain ?? this.masterGain;
 		if (profile !== "PREMIO") {
 			scheduleBrandChimeCycle(profile, "NEED_REGLOW", this.ctx, dest, now + .01, .9);
@@ -18709,6 +20797,7 @@ var PremioAudioEngine = class {
 		const ctx = this.ctx;
 		const now = ctx.currentTime + .01;
 		const profile = variantOrIsVw === true ? "VW" : variantOrIsVw === false ? "PREMIO" : getBrandChimeProfile(variantOrIsVw);
+		if (profile === "SILENT") return;
 		if (profile !== "PREMIO") {
 			const previewGain = ctx.createGain();
 			previewGain.gain.value = buzzers.volume <= .005 || volume <= .005 ? 0 : Math.max(.05, volume * buzzers.volume * .72);
@@ -59427,7 +61516,7 @@ function getClusterCommonFlags(props) {
 		diffLockOn: isPowered && spec.hasDiffLock && (bulbCheck || state.diffLocked),
 		tCaseOn: isPowered && spec.hasTransferCase && (bulbCheck || state.transferCaseMode !== "2H"),
 		brandModeOn: isPowered && (bulbCheck || state.brandModeActive),
-		gearLabel: state.actualGear === -1 ? "R" : state.actualGear === 0 ? state.gearSelector : state.manualLockGear !== null ? `M${state.manualLockGear}` : state.transmissionType === "6AT" || state.transmissionType === "DSG6" ? `${state.gearSelector}${state.actualGear}` : `${state.actualGear}`,
+		gearLabel: state.actualGear === -1 ? "R" : state.actualGear === 0 ? state.gearSelector : state.manualLockGear !== null ? `M${state.manualLockGear}` : state.transmissionType === "6AT" || state.transmissionType === "DSG6" || state.transmissionType === "12AT" || state.transmissionType === "16AT" ? `${state.gearSelector}${state.actualGear}` : `${state.actualGear}`,
 		tempFrac: computeCoolantNormCH(props.tempClamped)
 	};
 }
@@ -68987,10 +71076,2257 @@ var JdmClusters = (props) => {
 		})
 	] });
 };
+// src/components/clusters/TruckClusters.tsx
+var TruckClusters = (props) => {
+	const { variant, state, spec, speedUnit = "KMH", ambientTempC = 18, isPowered, dialOpacity, needleOpacity, mfdOpacity = dialOpacity, gaugePowerFrac = isPowered ? 1 : 0, displayRpm = Math.max(0, state.rpm) * gaugePowerFrac, displaySpeedKmh = Math.max(0, state.speedKmh) * gaugePowerFrac, effectiveFuel, tempClamped, odoValueText, displayedBoostPsi, checkEngineOn, oilWarnOn, batteryWarnOn, seatbeltWarnOn, brakeWarnOn, doorWarnOn, highTempOn, lowFuelOn, tailLampOn, fogLampOn, highBeamOn, leftTurnOn, rightTurnOn, onToggleOdoMode, onToggleSeatbelt, onToggleDoor, onToggleTurn } = props;
+	const { gearLabel, tempFrac, absWarnOn, espWarnOn, tcsWarnOn } = getClusterCommonFlags(props);
+	const nm = props.needleMotion ?? {
+		rpmPerSec: 0,
+		speedKmhPerSec: 0,
+		boostPsiPerSec: 0
+	};
+	const isMph = speedUnit === "MPH";
+	const unitLabel = isMph ? "mph" : "km/h";
+	const dispSpeed = Math.max(0, isMph ? displaySpeedKmh * .621371 : displaySpeedKmh);
+	const maxSpeed = isMph ? 90 : 140;
+	const maxRpm = 2500;
+	const rpm = Math.max(0, Math.min(maxRpm * 1.08, displayRpm));
+	const boostBar = Math.max(0, displayedBoostPsi * .0689476);
+	const livePsi = Math.max(0, Math.min(130, state.airPressurePsi ?? 116));
+	const airBar1 = isPowered ? livePsi / 14.5038 : 0;
+	const airBar2 = isPowered ? Math.max(0, (livePsi - 2.4) / 14.5038) : 0;
+	const lowAir = isPowered && Boolean(state.lowAirWarning);
+	const springBrakeOn = isPowered && (Boolean(state.springBrakeApplied) || state.parkingBrake);
+	const driveModeLabel = state.truckDriveMode || "STANDARD";
+	const retarderStage = state.retarderStage || 0;
+	const adBlueFrac = .78 * gaugePowerFrac;
+	const fuelFrac = Math.max(0, Math.min(1, effectiveFuel));
+	const renderTruckTelltaleStrip = (y = 304, bg = "#0b0e14", border = "#1f2937") => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+			x: "190",
+			y: y - 16,
+			width: "540",
+			height: "30",
+			rx: "8",
+			fill: bg,
+			stroke: border,
+			strokeWidth: "1.2"
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+			x: 228,
+			y: y - 1,
+			kind: "TURN_LEFT",
+			active: leftTurnOn,
+			isPowered,
+			title: "Left Turn",
+			onClick: () => onToggleTurn?.("LEFT")
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+			x: 274,
+			y: y - 1,
+			kind: "TAIL_LAMP",
+			active: tailLampOn,
+			isPowered,
+			title: "Marker / Low Beam"
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+			x: 316,
+			y: y - 1,
+			kind: "HIGH_BEAM",
+			active: highBeamOn,
+			isPowered,
+			title: "High Beam"
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+			x: 358,
+			y: y - 1,
+			kind: "FOG_LAMP",
+			active: fogLampOn,
+			isPowered,
+			title: "Fog Lights"
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+			x: 400,
+			y: y - 1,
+			kind: "BRAKE",
+			active: brakeWarnOn,
+			isPowered,
+			title: "Air Park Brake"
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+			x: 442,
+			y: y - 1,
+			kind: "ABS",
+			active: absWarnOn,
+			isPowered,
+			title: "ABS"
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+			x: 484,
+			y: y - 1,
+			kind: "ESC",
+			active: espWarnOn || tcsWarnOn,
+			isPowered,
+			title: "ASR / ESP"
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+			x: 526,
+			y: y - 1,
+			kind: "CHECK_ENGINE",
+			active: checkEngineOn,
+			isPowered,
+			title: "Engine Fault"
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+			x: 568,
+			y: y - 1,
+			kind: "OIL",
+			active: oilWarnOn,
+			isPowered,
+			title: "Oil Pressure"
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+			x: 610,
+			y: y - 1,
+			kind: "BATTERY",
+			active: batteryWarnOn,
+			isPowered,
+			title: "24V Charge"
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+			x: 652,
+			y: y - 1,
+			kind: "SEATBELT",
+			active: seatbeltWarnOn,
+			isPowered,
+			title: "Seatbelt",
+			onClick: onToggleSeatbelt
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+			x: 694,
+			y: y - 1,
+			kind: "TURN_RIGHT",
+			active: rightTurnOn,
+			isPowered,
+			title: "Right Turn",
+			onClick: () => onToggleTurn?.("RIGHT")
+		})
+	] });
+	if (variant === "CUMMINS-ISX") {
+		const spdAngle = 135 + Math.min(1, dispSpeed / maxSpeed) * 270;
+		const rpmAngle = 135 + Math.min(1, rpm / 2500) * 270;
+		const spdVel = nm.speedKmhPerSec * (isMph ? .621371 : 1) / maxSpeed * 270;
+		const rpmVel = nm.rpmPerSec / 2500 * 270;
+		const airPsi1 = Math.round(airBar1 * 14.5);
+		const airPsi2 = Math.round(airBar2 * 14.5);
+		const turboPsi = Math.max(0, Math.min(45, displayedBoostPsi * gaugePowerFrac));
+		const chromeRing = (cx, cy, r, label, valText, frac, accent = "#f59e0b") => {
+			const ang = 140 + Math.max(0, Math.min(1, frac)) * 260;
+			return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx,
+					cy,
+					r: r + 5,
+					fill: "url(#kwChrome)",
+					stroke: "#374151",
+					strokeWidth: "1"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx,
+					cy,
+					r,
+					fill: "#14110f",
+					stroke: "#292524",
+					strokeWidth: "1.5"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: arcPath(cx, cy, r - 6, 140, 400),
+					fill: "none",
+					stroke: "#44403c",
+					strokeWidth: "3"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: arcPath(cx, cy, r - 6, 140, 140 + Math.max(.01, Math.min(1, frac)) * 260),
+					fill: "none",
+					stroke: accent,
+					strokeWidth: "3"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: cx,
+					y: cy - r * .25,
+					fill: "#fde68a",
+					fontSize: "9.5",
+					fontWeight: "700",
+					fontFamily: "Outfit, sans-serif",
+					textAnchor: "middle",
+					letterSpacing: "0.08em",
+					children: label
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: cx,
+					y: cy + r * .56,
+					fill: "#fef3c7",
+					fontSize: "11.5",
+					fontWeight: "700",
+					fontFamily: "JetBrains Mono, monospace",
+					textAnchor: "middle",
+					children: valText
+				}),
+				renderClusterNeedle(cx, cy, ang, r - 9, "#fb923c", "#1c1917", "#78350f", 6, false, 1.8, .7)
+			] }, label);
+		};
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("defs", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
+				id: "kwWood",
+				x1: "0",
+				y1: "0",
+				x2: "1",
+				y2: "1",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "0%",
+						stopColor: "#3b2113"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "45%",
+						stopColor: "#26140b"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "100%",
+						stopColor: "#140a05"
+					})
+				]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
+				id: "kwChrome",
+				x1: "0",
+				y1: "0",
+				x2: "0",
+				y2: "1",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "0%",
+						stopColor: "#f1f5f9"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "40%",
+						stopColor: "#94a3b8"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "70%",
+						stopColor: "#e2e8f0"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "100%",
+						stopColor: "#475569"
+					})
+				]
+			})] }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+				x: "14",
+				y: "12",
+				width: "892",
+				height: "306",
+				rx: "30",
+				fill: "url(#kwWood)",
+				stroke: "#78350f",
+				strokeWidth: "2.4"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+				x: "28",
+				y: "24",
+				width: "864",
+				height: "282",
+				rx: "22",
+				fill: "#17110c",
+				fillOpacity: "0.45",
+				stroke: "#92400e",
+				strokeWidth: "1",
+				strokeOpacity: "0.5"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				style: { opacity: dialOpacity },
+				children: [
+					chromeRing(104, 96, 48, "AIR PRI", `${airPsi1}`, airPsi1 / 150, lowAir ? "#ef4444" : "#22c55e"),
+					chromeRing(104, 212, 48, "FUEL", `${Math.round(fuelFrac * 100)}%`, fuelFrac, lowFuelOn ? "#ef4444" : "#f59e0b"),
+					chromeRing(816, 96, 48, "BOOST", `${Math.round(turboPsi)}`, turboPsi / 45, "#38bdf8"),
+					chromeRing(816, 212, 48, "WATER", `${Math.round(tempClamped)}°`, tempFrac, highTempOn ? "#ef4444" : "#fbbf24"),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "290",
+						cy: "150",
+						r: "108",
+						fill: "url(#kwChrome)",
+						stroke: "#334155",
+						strokeWidth: "1.5"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "290",
+						cy: "150",
+						r: "100",
+						fill: "#15120e",
+						stroke: "#451a03",
+						strokeWidth: "2"
+					}),
+					renderArcTicks(290, 150, 94, maxSpeed, isMph ? 5 : 10, 2, maxSpeed + 10, 135, 270, "#fef3c7", "#ef4444", 12, 6, "kw-sp"),
+					renderArcNumbers(290, 150, 69, maxSpeed, 20, 1, maxSpeed + 10, 135, 270, "#fde68a", "#ef4444", 13, "kw-sn"),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "290",
+						y: "198",
+						fill: "#d6d3d1",
+						fontSize: "11",
+						fontWeight: "700",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						children: unitLabel.toUpperCase()
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "290",
+						y: "102",
+						fill: "#f59e0b",
+						fontSize: "9.5",
+						fontWeight: "800",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						letterSpacing: "0.16em",
+						children: "KENWORTH"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+						x: "408",
+						y: "88",
+						width: "104",
+						height: "122",
+						rx: "12",
+						fill: "#100d0b",
+						stroke: "#92400e",
+						strokeWidth: "1.8"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "460",
+						y: "112",
+						fill: "#ef4444",
+						fontSize: "13",
+						fontWeight: "900",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						letterSpacing: "0.14em",
+						children: "CUMMINS"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "460",
+						y: "125",
+						fill: "#fde68a",
+						fontSize: "9",
+						fontWeight: "700",
+						fontFamily: "JetBrains Mono, monospace",
+						textAnchor: "middle",
+						children: retarderStage > 0 ? `JAKE STG ${retarderStage}` : "ISX15 · 16MT"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "460",
+						y: "160",
+						fill: "#fbbf24",
+						fontSize: gearLabel.length >= 3 ? "24" : "32",
+						fontWeight: "800",
+						fontFamily: "JetBrains Mono, monospace",
+						textAnchor: "middle",
+						children: gearLabel
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "460",
+						y: "179",
+						fill: lowAir ? "#ef4444" : "#a8a29e",
+						fontSize: "8.5",
+						fontWeight: "700",
+						fontFamily: "JetBrains Mono, monospace",
+						textAnchor: "middle",
+						children: lowAir ? `LOW AIR ${Math.round(livePsi)}PSI` : `AIR SEC ${airPsi2} PSI`
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("g", {
+						className: "cursor-pointer",
+						onPointerDown: (e) => {
+							e.preventDefault();
+							onToggleOdoMode();
+						},
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "460",
+							y: "198",
+							fill: "#fde68a",
+							fontSize: "10.5",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							textAnchor: "middle",
+							children: odoValueText
+						})
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "630",
+						cy: "150",
+						r: "108",
+						fill: "url(#kwChrome)",
+						stroke: "#334155",
+						strokeWidth: "1.5"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "630",
+						cy: "150",
+						r: "100",
+						fill: "#15120e",
+						stroke: "#451a03",
+						strokeWidth: "2"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						d: arcPath(630, 150, 91, 253.8, 135 + 1650 / 2500 * 270),
+						fill: "none",
+						stroke: "#22c55e",
+						strokeWidth: "6",
+						opacity: "0.7"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						d: arcPath(630, 150, 91, 135 + 2100 / 2500 * 270, 405),
+						fill: "none",
+						stroke: "#ef4444",
+						strokeWidth: "6",
+						opacity: "0.9"
+					}),
+					renderArcTicks(630, 150, 94, 2500, 100, 5, 2100, 135, 270, "#fef3c7", "#ef4444", 12, 6, "kw-rpm"),
+					renderArcNumbers(630, 150, 69, 2500, 500, 100, 2100, 135, 270, "#fde68a", "#ef4444", 13, "kw-rn"),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "630",
+						y: "198",
+						fill: "#d6d3d1",
+						fontSize: "10.5",
+						fontWeight: "700",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						children: "RPM ×100"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "630",
+						y: "102",
+						fill: "#f59e0b",
+						fontSize: "9.5",
+						fontWeight: "800",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						letterSpacing: "0.16em",
+						children: "W900L"
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				style: { opacity: needleOpacity },
+				children: [
+					renderNeedleMotionTrails(290, 150, spdAngle, 16, 90, spdVel, "#fb923c", 3.2, 1),
+					renderClusterNeedle(290, 150, spdAngle, 90, "#f97316", "#181412", "#92400e", 16, false, 2.8, 1),
+					renderNeedleMotionTrails(630, 150, rpmAngle, 16, 90, rpmVel, "#fb923c", 3.2, 1),
+					renderClusterNeedle(630, 150, rpmAngle, 90, "#f97316", "#181412", "#92400e", 16, false, 2.8, 1)
+				]
+			}),
+			renderTruckTelltaleStrip(292, "#140e0a", "#78350f")
+		] });
+	}
+	const isActros = variant === "ACTROS-OM471";
+	const isVolvo = variant === "VOLVO-D16";
+	const isScania = variant === "SCANIA-V8";
+	const brandName = isActros ? "MERCEDES-BENZ" : isVolvo ? "VOLVO" : isScania ? "SCANIA" : "MAN";
+	const modelBadge = isActros ? "ACTROS 1851" : isVolvo ? "FH16 750" : isScania ? "S 770 V8" : "TGX 18.520";
+	const accent = isActros ? "#38bdf8" : isVolvo ? "#22d3ee" : isScania ? "#ef4444" : "#f43f5e";
+	const needleColor = isActros ? "#f8fafc" : isVolvo ? "#f97316" : isScania ? "#fb923c" : "#ef4444";
+	const dialRing = isActros ? "#1e3a5f" : isVolvo ? "#334155" : isScania ? "#7f1d1d" : "#475569";
+	const ecoStart = isActros ? 950 : isVolvo ? 1e3 : isScania ? 1e3 : 950;
+	const ecoEnd = isActros ? 1450 : isVolvo ? 1500 : isScania ? 1550 : 1450;
+	const redStart = spec.redlineRpm;
+	const spdAngle = 135 + Math.min(1, dispSpeed / maxSpeed) * 270;
+	const rpmAngle = 135 + Math.min(1, rpm / maxRpm) * 270;
+	const spdVel = nm.speedKmhPerSec * (isMph ? .621371 : 1) / maxSpeed * 270;
+	const rpmVel = nm.rpmPerSec / maxRpm * 270;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("defs", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
+			id: "euTruckShell",
+			x1: "0",
+			y1: "0",
+			x2: "0",
+			y2: "1",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+				offset: "0%",
+				stopColor: isScania ? "#1a0c0e" : isActros ? "#0f172a" : "#111827"
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+				offset: "100%",
+				stopColor: "#05070b"
+			})]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("radialGradient", {
+			id: "euTruckDial",
+			cx: "50%",
+			cy: "48%",
+			r: "54%",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+					offset: "0%",
+					stopColor: "#1e293b"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+					offset: "76%",
+					stopColor: "#0b0f17"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+					offset: "100%",
+					stopColor: "#04060a"
+				})
+			]
+		})] }),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+			x: "14",
+			y: "12",
+			width: "892",
+			height: "306",
+			rx: "34",
+			fill: "url(#euTruckShell)",
+			stroke: dialRing,
+			strokeWidth: "2.4"
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+			x: "460",
+			y: "34",
+			fill: accent,
+			fontSize: "11",
+			fontWeight: "800",
+			fontFamily: "Outfit, sans-serif",
+			textAnchor: "middle",
+			letterSpacing: "0.22em",
+			children: [
+				brandName,
+				" · ",
+				modelBadge
+			]
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+			style: { opacity: dialOpacity },
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx: "190",
+					cy: "156",
+					r: "118",
+					fill: "url(#euTruckDial)",
+					stroke: dialRing,
+					strokeWidth: "3.5"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx: "190",
+					cy: "156",
+					r: "111",
+					fill: "none",
+					stroke: "#334155",
+					strokeWidth: "1",
+					strokeOpacity: "0.6"
+				}),
+				isVolvo && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: arcPath(190, 156, 105, 135, 135 + Math.min(1, dispSpeed / maxSpeed) * 270),
+					fill: "none",
+					stroke: "#22d3ee",
+					strokeWidth: "4",
+					opacity: "0.55"
+				}),
+				renderArcTicks(190, 156, 106, maxSpeed, isMph ? 5 : 10, 2, maxSpeed + 10, 135, 270, "#e2e8f0", "#ef4444", 13, 6.5, "tr-sp"),
+				renderArcNumbers(190, 156, 78, maxSpeed, 20, 1, maxSpeed + 10, 135, 270, "#f8fafc", "#ef4444", 14, "tr-sn"),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "190",
+					y: "218",
+					fill: "#94a3b8",
+					fontSize: "12",
+					fontWeight: "700",
+					fontFamily: "Outfit, sans-serif",
+					textAnchor: "middle",
+					children: unitLabel
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: arcPath(190, 156, 94, 82, 122),
+					fill: "none",
+					stroke: "#1e293b",
+					strokeWidth: "5",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: arcPath(190, 156, 94, 82 + (1 - fuelFrac) * 40, 122),
+					fill: "none",
+					stroke: lowFuelOn ? "#ef4444" : "#38bdf8",
+					strokeWidth: "5",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+					x: "190",
+					y: "244",
+					fill: lowFuelOn ? "#ef4444" : "#94a3b8",
+					fontSize: "8.5",
+					fontWeight: "700",
+					fontFamily: "JetBrains Mono, monospace",
+					textAnchor: "middle",
+					children: [
+						"FUEL ",
+						Math.round(fuelFrac * 100),
+						"%"
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx: "730",
+					cy: "156",
+					r: "118",
+					fill: "url(#euTruckDial)",
+					stroke: dialRing,
+					strokeWidth: "3.5"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx: "730",
+					cy: "156",
+					r: "111",
+					fill: "none",
+					stroke: "#334155",
+					strokeWidth: "1",
+					strokeOpacity: "0.6"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: ringBandPath(730, 156, 94, 105, 135 + ecoStart / maxRpm * 270, 135 + ecoEnd / maxRpm * 270),
+					fill: "#22c55e",
+					opacity: "0.72"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: ringBandPath(730, 156, 94, 105, 135 + redStart / maxRpm * 270, 405),
+					fill: "#ef4444",
+					opacity: "0.88"
+				}),
+				renderArcTicks(730, 156, 106, maxRpm, 100, 5, redStart, 135, 270, "#e2e8f0", "#ef4444", 13, 6.5, "tr-rpm"),
+				renderArcNumbers(730, 156, 78, maxRpm, 500, 100, redStart, 135, 270, "#f8fafc", "#ef4444", 14.5, "tr-rn"),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "730",
+					y: "218",
+					fill: "#94a3b8",
+					fontSize: "11",
+					fontWeight: "700",
+					fontFamily: "Outfit, sans-serif",
+					textAnchor: "middle",
+					children: "RPM ×100"
+				}),
+				isScania && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "730",
+					y: "122",
+					fill: "#ef4444",
+					fontSize: "18",
+					fontWeight: "900",
+					fontStyle: "italic",
+					fontFamily: "Outfit, sans-serif",
+					textAnchor: "middle",
+					letterSpacing: "0.06em",
+					children: "V8"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+					x: "730",
+					y: "244",
+					fill: highTempOn ? "#ef4444" : "#94a3b8",
+					fontSize: "8.5",
+					fontWeight: "700",
+					fontFamily: "JetBrains Mono, monospace",
+					textAnchor: "middle",
+					children: [
+						"COOLANT ",
+						Math.round(tempClamped),
+						"°C"
+					]
+				})
+			]
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+			style: { opacity: mfdOpacity },
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "330",
+					y: "48",
+					width: "260",
+					height: "220",
+					rx: "16",
+					fill: "#070a0f",
+					stroke: dialRing,
+					strokeWidth: "2"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "330",
+					y: "48",
+					width: "260",
+					height: "30",
+					rx: "14",
+					fill: isScania ? "#450a0a" : isActros ? "#0c2340" : "#0f172a"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+					x: "348",
+					y: "67",
+					fill: accent,
+					fontSize: "10",
+					fontWeight: "800",
+					fontFamily: "JetBrains Mono, monospace",
+					children: [
+						Math.round(ambientTempC),
+						"°C · ",
+						driveModeLabel === "STANDARD" ? "STD" : driveModeLabel === "POWER" ? "PWR" : "ECO"
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "572",
+					y: "67",
+					fill: retarderStage > 0 ? "#fbbf24" : "#cbd5e1",
+					fontSize: "9.5",
+					fontWeight: "700",
+					fontFamily: "JetBrains Mono, monospace",
+					textAnchor: "end",
+					children: retarderStage > 0 ? `RET ${retarderStage}` : spec.transmissionLabel.toUpperCase()
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "424",
+					y: "138",
+					fill: "#f8fafc",
+					fontSize: "54",
+					fontWeight: "800",
+					fontFamily: "JetBrains Mono, monospace",
+					textAnchor: "middle",
+					children: Math.round(dispSpeed)
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "424",
+					y: "156",
+					fill: "#94a3b8",
+					fontSize: "10.5",
+					fontWeight: "700",
+					fontFamily: "Outfit, sans-serif",
+					textAnchor: "middle",
+					children: unitLabel.toUpperCase()
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "504",
+					y: "96",
+					width: "66",
+					height: "62",
+					rx: "10",
+					fill: "#111827",
+					stroke: springBrakeOn ? "#ef4444" : accent,
+					strokeWidth: "1.6"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "537",
+					y: "138",
+					fill: accent,
+					fontSize: gearLabel.length >= 3 ? "24" : "32",
+					fontWeight: "900",
+					fontFamily: "JetBrains Mono, monospace",
+					textAnchor: "middle",
+					children: gearLabel
+				}),
+				springBrakeOn && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "537",
+					y: "153",
+					fill: "#f87171",
+					fontSize: "7.5",
+					fontWeight: "800",
+					fontFamily: "JetBrains Mono, monospace",
+					textAnchor: "middle",
+					children: "SPRING"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+					transform: "translate(348, 174)",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "0",
+							y: "9",
+							fill: lowAir ? "#ef4444" : "#94a3b8",
+							fontSize: "8.5",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							children: "AIR 1"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+							x: "38",
+							y: "1",
+							width: "128",
+							height: "8",
+							rx: "3",
+							fill: "#1e293b"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+							x: "38",
+							y: "1",
+							width: Math.min(1, airBar1 / 10) * 128,
+							height: "8",
+							rx: "3",
+							fill: lowAir ? "#ef4444" : "#22c55e"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+							x: "220",
+							y: "9",
+							fill: lowAir ? "#fca5a5" : "#e2e8f0",
+							fontSize: "8.5",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							textAnchor: "end",
+							children: [airBar1.toFixed(1), " BAR"]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "0",
+							y: "25",
+							fill: lowAir ? "#ef4444" : "#94a3b8",
+							fontSize: "8.5",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							children: "AIR 2"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+							x: "38",
+							y: "17",
+							width: "128",
+							height: "8",
+							rx: "3",
+							fill: "#1e293b"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+							x: "38",
+							y: "17",
+							width: Math.min(1, airBar2 / 10) * 128,
+							height: "8",
+							rx: "3",
+							fill: lowAir ? "#ef4444" : "#22c55e"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+							x: "220",
+							y: "25",
+							fill: lowAir ? "#fca5a5" : "#e2e8f0",
+							fontSize: "8.5",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							textAnchor: "end",
+							children: [airBar2.toFixed(1), " BAR"]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "0",
+							y: "41",
+							fill: "#38bdf8",
+							fontSize: "8.5",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							children: "DEF"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+							x: "38",
+							y: "33",
+							width: "128",
+							height: "8",
+							rx: "3",
+							fill: "#1e293b"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+							x: "38",
+							y: "33",
+							width: adBlueFrac * 128,
+							height: "8",
+							rx: "3",
+							fill: "#38bdf8"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+							x: "220",
+							y: "41",
+							fill: "#7dd3fc",
+							fontSize: "8.5",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							textAnchor: "end",
+							children: [
+								"+",
+								boostBar.toFixed(1),
+								" BAR"
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "0",
+							y: "57",
+							fill: "#94a3b8",
+							fontSize: "8.5",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							children: "TEMP"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+							x: "38",
+							y: "49",
+							width: "128",
+							height: "8",
+							rx: "3",
+							fill: "#1e293b"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+							x: "38",
+							y: "49",
+							width: tempFrac * 128,
+							height: "8",
+							rx: "3",
+							fill: highTempOn ? "#ef4444" : "#f59e0b"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+							x: "220",
+							y: "57",
+							fill: "#e2e8f0",
+							fontSize: "8.5",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							textAnchor: "end",
+							children: [Math.round(tempClamped), "°C"]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+					className: "cursor-pointer",
+					onPointerDown: (e) => {
+						if (e.pointerType === "mouse" && e.button !== 0) return;
+						e.preventDefault();
+						onToggleOdoMode();
+					},
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+							x1: "348",
+							y1: "242",
+							x2: "572",
+							y2: "242",
+							stroke: "#1e293b",
+							strokeWidth: "1"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "348",
+							y: "258",
+							fill: "#64748b",
+							fontSize: "9",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							children: state.odoMode
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "572",
+							y: "258",
+							fill: "#f8fafc",
+							fontSize: "11",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							textAnchor: "end",
+							children: odoValueText
+						})
+					]
+				})
+			]
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+			style: { opacity: needleOpacity },
+			children: [
+				renderNeedleMotionTrails(190, 156, spdAngle, 18, 98, spdVel, needleColor, 3.2, 1),
+				renderClusterNeedle(190, 156, spdAngle, 98, needleColor, "#0f172a", dialRing, 18, false, 2.8, 1),
+				renderNeedleMotionTrails(730, 156, rpmAngle, 18, 98, rpmVel, needleColor, 3.2, 1),
+				renderClusterNeedle(730, 156, rpmAngle, 98, needleColor, "#0f172a", dialRing, 18, false, 2.8, 1)
+			]
+		}),
+		renderTruckTelltaleStrip(294, "#080b10", dialRing),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+			transform: "translate(866, 28)",
+			className: "cursor-pointer",
+			onPointerDown: (e) => {
+				e.preventDefault();
+				onToggleDoor();
+			},
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: "0",
+				cy: "0",
+				r: "9",
+				fill: doorWarnOn ? "#450a0a" : "#0f172a",
+				stroke: doorWarnOn ? "#ef4444" : "#334155",
+				strokeWidth: "1.2"
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+				x: "0",
+				y: "3",
+				fill: doorWarnOn ? "#fca5a5" : "#64748b",
+				fontSize: "6.5",
+				fontWeight: "800",
+				textAnchor: "middle",
+				children: "DR"
+			})]
+		})
+	] });
+};
+// src/components/clusters/BikeClusters.tsx
+var BikeClusters = (props) => {
+	const { variant, state, spec, speedUnit = "KMH", isPowered, bulbCheck, dialOpacity, needleOpacity, mfdOpacity = dialOpacity, gaugePowerFrac = isPowered ? 1 : 0, displayRpm = Math.max(0, state.rpm) * gaugePowerFrac, displaySpeedKmh = Math.max(0, state.speedKmh) * gaugePowerFrac, effectiveFuel, tempClamped, odoValueText, checkEngineOn, oilWarnOn, batteryWarnOn, highTempOn, lowFuelOn, highBeamOn, leftTurnOn, rightTurnOn, onToggleOdoMode, onToggleTurn } = props;
+	const { gearLabel, tempFrac, absWarnOn, tcsWarnOn } = getClusterCommonFlags(props);
+	const nm = props.needleMotion ?? {
+		rpmPerSec: 0,
+		speedKmhPerSec: 0,
+		boostPsiPerSec: 0
+	};
+	const isMph = speedUnit === "MPH";
+	const unitLabel = isMph ? "mph" : "km/h";
+	const dispSpeed = Math.max(0, isMph ? displaySpeedKmh * .621371 : displaySpeedKmh);
+	const rpm = Math.max(0, displayRpm);
+	const isNeutral = state.actualGear === 0;
+	const neutralLit = isPowered && (bulbCheck || isNeutral);
+	const fuelFrac = Math.max(0, Math.min(1, effectiveFuel));
+	if (variant === "CD70-SINGLE") {
+		const cdMax = isMph ? 80 : 120;
+		const cdAngle = 140 + Math.min(1.02, dispSpeed / cdMax) * 260;
+		const cdVel = nm.speedKmhPerSec * (isMph ? .621371 : 1) / cdMax * 260;
+		const odoDigits = Math.floor(Math.max(0, state.odometerKm)).toString().padStart(5, "0").slice(-5);
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("defs", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
+				id: "cdChromeFrame",
+				x1: "0",
+				y1: "0",
+				x2: "0",
+				y2: "1",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "0%",
+						stopColor: "#e2e8f0"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "45%",
+						stopColor: "#64748b"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "80%",
+						stopColor: "#cbd5e1"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "100%",
+						stopColor: "#334155"
+					})
+				]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("radialGradient", {
+				id: "cdFace",
+				cx: "50%",
+				cy: "45%",
+				r: "55%",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "0%",
+						stopColor: "#1b1e24"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "80%",
+						stopColor: "#0f1115"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "100%",
+						stopColor: "#07080a"
+					})
+				]
+			})] }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+				d: "M 80 280 Q 460 220 840 280",
+				fill: "none",
+				stroke: "#1f2937",
+				strokeWidth: "22",
+				strokeLinecap: "round"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: "460",
+				cy: "252",
+				r: "24",
+				fill: "#181b20",
+				stroke: "#475569",
+				strokeWidth: "3"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: "460",
+				cy: "252",
+				r: "10",
+				fill: "#0f172a",
+				stroke: "#94a3b8",
+				strokeWidth: "1.5"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+				x: "294",
+				y: "18",
+				width: "332",
+				height: "288",
+				rx: "42",
+				fill: "url(#cdChromeFrame)",
+				stroke: "#1e293b",
+				strokeWidth: "3"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+				x: "306",
+				y: "30",
+				width: "308",
+				height: "264",
+				rx: "34",
+				fill: "url(#cdFace)",
+				stroke: "#334155",
+				strokeWidth: "2"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+					transform: "translate(362, 60)",
+					className: "cursor-pointer",
+					onPointerDown: (e) => {
+						e.preventDefault();
+						onToggleTurn?.("LEFT");
+					},
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "0",
+						cy: "0",
+						r: "12",
+						fill: leftTurnOn ? "#052e16" : "#111419",
+						stroke: leftTurnOn ? "#4ade80" : "#2f3542",
+						strokeWidth: "1.4"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
+						points: "-6,0 1,-5 1,-2 6,-2 6,2 1,2 1,5",
+						fill: leftTurnOn ? "#4ade80" : "#2a303c"
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+					transform: "translate(425, 56)",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "0",
+						cy: "0",
+						r: "13",
+						fill: neutralLit ? "#052e16" : "#111419",
+						stroke: neutralLit ? "#22c55e" : "#2f3542",
+						strokeWidth: "1.5"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "0",
+						y: "5",
+						fill: neutralLit ? "#4ade80" : "#374151",
+						fontSize: "14",
+						fontWeight: "900",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						children: "N"
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+					transform: "translate(495, 56)",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "0",
+						cy: "0",
+						r: "13",
+						fill: highBeamOn ? "#082f49" : "#111419",
+						stroke: highBeamOn ? "#38bdf8" : "#2f3542",
+						strokeWidth: "1.5"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+						x: 0,
+						y: 0,
+						kind: "HIGH_BEAM",
+						active: highBeamOn,
+						isPowered,
+						title: "High Beam"
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+					transform: "translate(558, 60)",
+					className: "cursor-pointer",
+					onPointerDown: (e) => {
+						e.preventDefault();
+						onToggleTurn?.("RIGHT");
+					},
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "0",
+						cy: "0",
+						r: "12",
+						fill: rightTurnOn ? "#052e16" : "#111419",
+						stroke: rightTurnOn ? "#4ade80" : "#2f3542",
+						strokeWidth: "1.4"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
+						points: "6,0 -1,-5 -1,-2 -6,-2 -6,2 -1,2 -1,5",
+						fill: rightTurnOn ? "#4ade80" : "#2a303c"
+					})]
+				})
+			] }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				style: { opacity: Math.max(.65, dialOpacity) },
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "460",
+						cy: "176",
+						r: "102",
+						fill: "none",
+						stroke: "#2d3340",
+						strokeWidth: "1.5"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						d: arcPath(460, 176, 94, 140 + (isMph ? 50 / 80 : 80 / 120) * 260, 400),
+						fill: "none",
+						stroke: "#dc2626",
+						strokeWidth: "4.5"
+					}),
+					renderArcTicks(460, 176, 96, cdMax, isMph ? 5 : 5, 2, isMph ? 50 : 80, 140, 260, "#f8fafc", "#ef4444", 12, 6, "cd-sp"),
+					renderArcNumbers(460, 176, 70, cdMax, isMph ? 10 : 20, 1, isMph ? 50 : 80, 140, 260, "#f8fafc", "#fca5a5", 14.5, "cd-sn"),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "460",
+						y: "138",
+						fill: "#cbd5e1",
+						fontSize: "11.5",
+						fontWeight: "800",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						letterSpacing: "0.08em",
+						children: unitLabel
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+						transform: "translate(414, 198)",
+						className: "cursor-pointer",
+						onPointerDown: (e) => {
+							e.preventDefault();
+							onToggleOdoMode();
+						},
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+							x: "0",
+							y: "0",
+							width: "92",
+							height: "22",
+							rx: "3",
+							fill: "#090a0d",
+							stroke: "#475569",
+							strokeWidth: "1.2"
+						}), odoDigits.split("").map((d, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+							transform: `translate(${2 + idx * 17.5}, 2)`,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+								x: "0",
+								y: "0",
+								width: "16",
+								height: "18",
+								rx: "1.5",
+								fill: idx === 4 ? "#f1f5f9" : "#181a1f"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+								x: "8",
+								y: "13.5",
+								fill: idx === 4 ? "#0f172a" : "#f8fafc",
+								fontSize: "12.5",
+								fontWeight: "800",
+								fontFamily: "JetBrains Mono, monospace",
+								textAnchor: "middle",
+								children: d
+							})]
+						}, `cd-od-${idx}`))]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "460",
+						y: "252",
+						fill: "#ef4444",
+						fontSize: "12.5",
+						fontWeight: "900",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						letterSpacing: "0.2em",
+						children: "HONDA"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+						x: "460",
+						y: "268",
+						fill: "#94a3b8",
+						fontSize: "9.5",
+						fontWeight: "700",
+						fontFamily: "JetBrains Mono, monospace",
+						textAnchor: "middle",
+						letterSpacing: "0.16em",
+						children: ["CD 70 · ", isNeutral ? "NEUTRAL" : `GEAR ${state.actualGear}`]
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				style: { opacity: Math.max(.75, needleOpacity) },
+				children: [
+					renderNeedleMotionTrails(460, 176, cdAngle, 14, 88, cdVel, "#f97316", 3.4, 1.3),
+					renderClusterNeedle(460, 176, cdAngle, 88, "#f97316", "#181b21", "#cbd5e1", 16, false, 3, 1.2),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "460",
+						cy: "176",
+						r: "14",
+						fill: "#181b21",
+						stroke: "#cbd5e1",
+						strokeWidth: "1.8"
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+				x: "158",
+				y: "160",
+				fill: "#475569",
+				fontSize: "10",
+				fontWeight: "700",
+				fontFamily: "JetBrains Mono, monospace",
+				textAnchor: "middle",
+				letterSpacing: "0.14em",
+				children: "SPEED ONLY"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+				x: "158",
+				y: "176",
+				fill: "#334155",
+				fontSize: "9",
+				fontWeight: "600",
+				fontFamily: "JetBrains Mono, monospace",
+				textAnchor: "middle",
+				children: "72cc · KICK START"
+			}),
+			(state.chokeLevel || 0) > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				transform: "translate(158, 206)",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "-46",
+					y: "-12",
+					width: "92",
+					height: "22",
+					rx: "6",
+					fill: "#451a03",
+					stroke: "#f59e0b",
+					strokeWidth: "1.2"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+					x: "0",
+					y: "3",
+					fill: "#fbbf24",
+					fontSize: "9.5",
+					fontWeight: "800",
+					fontFamily: "JetBrains Mono, monospace",
+					textAnchor: "middle",
+					children: ["CHOKE ", (state.chokeLevel || 0) >= .9 ? "FULL" : "1/2"]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+				x: "762",
+				y: "160",
+				fill: "#475569",
+				fontSize: "10",
+				fontWeight: "700",
+				fontFamily: "JetBrains Mono, monospace",
+				textAnchor: "middle",
+				letterSpacing: "0.14em",
+				children: "4-SPEED"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+				x: "762",
+				y: "176",
+				fill: "#334155",
+				fontSize: "9",
+				fontWeight: "600",
+				fontFamily: "JetBrains Mono, monospace",
+				textAnchor: "middle",
+				children: "NO TACHOMETER"
+			}),
+			!state.isRunning && state.kickAttempts > 0 && isPowered && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+				x: "762",
+				y: "206",
+				fill: "#f59e0b",
+				fontSize: "9.5",
+				fontWeight: "700",
+				fontFamily: "JetBrains Mono, monospace",
+				textAnchor: "middle",
+				children: ["KICK #", state.kickAttempts]
+			})
+		] });
+	}
+	if (variant === "HARLEY-VTWIN") {
+		const hdMax = isMph ? 120 : 200;
+		const hdAngle = 135 + Math.min(1.02, dispSpeed / hdMax) * 270;
+		const hdVel = nm.speedKmhPerSec * (isMph ? .621371 : 1) / hdMax * 270;
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("defs", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
+				id: "hdChrome",
+				x1: "0",
+				y1: "0",
+				x2: "1",
+				y2: "1",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "0%",
+						stopColor: "#f8fafc"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "35%",
+						stopColor: "#94a3b8"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "65%",
+						stopColor: "#f1f5f9"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "100%",
+						stopColor: "#334155"
+					})
+				]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("radialGradient", {
+				id: "hdTankBg",
+				cx: "50%",
+				cy: "45%",
+				r: "55%",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "0%",
+						stopColor: "#26180f"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "60%",
+						stopColor: "#140d09"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+						offset: "100%",
+						stopColor: "#080605"
+					})
+				]
+			})] }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+				d: "M 210 310 C 235 80, 310 18, 460 18 C 610 18, 685 80, 710 310 Z",
+				fill: "url(#hdChrome)",
+				stroke: "#1e293b",
+				strokeWidth: "2.5"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+				d: "M 230 302 C 254 96, 322 36, 460 36 C 598 36, 666 96, 690 302 Z",
+				fill: "#11100f"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: "460",
+				cy: "166",
+				r: "128",
+				fill: "url(#hdChrome)",
+				stroke: "#334155",
+				strokeWidth: "2.5"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: "460",
+				cy: "166",
+				r: "118",
+				fill: "url(#hdTankBg)",
+				stroke: "#78350f",
+				strokeWidth: "2"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				style: { opacity: Math.max(.6, dialOpacity) },
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						d: arcPath(460, 166, 108, 135, 405),
+						fill: "none",
+						stroke: "#f59e0b",
+						strokeWidth: "1.8",
+						opacity: "0.45"
+					}),
+					renderArcTicks(460, 166, 108, hdMax, isMph ? 5 : 10, 2, hdMax + 20, 135, 270, "#fef3c7", "#ef4444", 13, 6.5, "hd-sp"),
+					renderArcNumbers(460, 166, 80, hdMax, 20, 1, hdMax + 20, 135, 270, "#fed7aa", "#ef4444", 14.5, "hd-sn"),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "460",
+						y: "122",
+						fill: "#f97316",
+						fontSize: "10.5",
+						fontWeight: "900",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						letterSpacing: "0.18em",
+						children: "HARLEY-DAVIDSON"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "460",
+						y: "135",
+						fill: "#d6d3d1",
+						fontSize: "7.8",
+						fontWeight: "700",
+						fontFamily: "JetBrains Mono, monospace",
+						textAnchor: "middle",
+						letterSpacing: "0.16em",
+						children: "MILWAUKEE-EIGHT 114"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+						transform: "translate(394, 198)",
+						className: "cursor-pointer",
+						onPointerDown: (e) => {
+							e.preventDefault();
+							onToggleOdoMode();
+						},
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+								x: "0",
+								y: "0",
+								width: "132",
+								height: "36",
+								rx: "6",
+								fill: "#0d0a08",
+								stroke: "#92400e",
+								strokeWidth: "1.4"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+								x: "12",
+								y: "23",
+								fill: "#fb923c",
+								fontSize: "18",
+								fontWeight: "900",
+								fontFamily: "JetBrains Mono, monospace",
+								children: isNeutral ? "N" : state.actualGear
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+								x: "120",
+								y: "15",
+								fill: "#fde68a",
+								fontSize: "9.5",
+								fontWeight: "700",
+								fontFamily: "JetBrains Mono, monospace",
+								textAnchor: "end",
+								children: [Math.round(rpm), " RPM"]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+								x: "120",
+								y: "29",
+								fill: "#fed7aa",
+								fontSize: "10.5",
+								fontWeight: "700",
+								fontFamily: "JetBrains Mono, monospace",
+								textAnchor: "end",
+								children: odoValueText
+							})
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "460",
+						y: "256",
+						fill: "#a8a29e",
+						fontSize: "10.5",
+						fontWeight: "700",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						children: unitLabel.toUpperCase()
+					}),
+					(state.chokeLevel || 0) > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+						x: "460",
+						y: "272",
+						fill: "#fbbf24",
+						fontSize: "9",
+						fontWeight: "800",
+						fontFamily: "JetBrains Mono, monospace",
+						textAnchor: "middle",
+						children: ["CHOKE ", (state.chokeLevel || 0) >= .9 ? "FULL" : "1/2"]
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				transform: "translate(0, 294)",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+						x: 346,
+						y: 0,
+						kind: "TURN_LEFT",
+						active: leftTurnOn,
+						isPowered,
+						title: "Left Turn",
+						onClick: () => onToggleTurn?.("LEFT")
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+						transform: "translate(392, 0)",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+							cx: "0",
+							cy: "0",
+							r: "10",
+							fill: neutralLit ? "#052e16" : "#181412",
+							stroke: neutralLit ? "#4ade80" : "#44403c",
+							strokeWidth: "1.2"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "0",
+							y: "4",
+							fill: neutralLit ? "#4ade80" : "#57534e",
+							fontSize: "11",
+							fontWeight: "900",
+							textAnchor: "middle",
+							children: "N"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+						x: 438,
+						y: 0,
+						kind: "HIGH_BEAM",
+						active: highBeamOn,
+						isPowered,
+						title: "High Beam"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+						x: 482,
+						y: 0,
+						kind: "OIL",
+						active: oilWarnOn,
+						isPowered,
+						title: "Oil Pressure"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+						x: 528,
+						y: 0,
+						kind: "CHECK_ENGINE",
+						active: checkEngineOn,
+						isPowered,
+						title: "Engine"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+						x: 574,
+						y: 0,
+						kind: "TURN_RIGHT",
+						active: rightTurnOn,
+						isPowered,
+						title: "Right Turn",
+						onClick: () => onToggleTurn?.("RIGHT")
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				style: { opacity: Math.max(.75, needleOpacity) },
+				children: [
+					renderNeedleMotionTrails(460, 166, hdAngle, 18, 102, hdVel, "#fb923c", 3.4, 1.2),
+					renderClusterNeedle(460, 166, hdAngle, 102, "#f97316", "#1c1917", "#f59e0b", 18, false, 3, 1.1),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "460",
+						cy: "166",
+						r: "15",
+						fill: "#1c1917",
+						stroke: "#f59e0b",
+						strokeWidth: "1.8"
+					})
+				]
+			})
+		] });
+	}
+	if (variant === "HAYABUSA-1340") {
+		const busaMaxRpm = 13e3;
+		const busaMaxSpd = isMph ? 220 : 340;
+		const rpmAng = 135 + Math.min(1.02, rpm / busaMaxRpm) * 270;
+		const spdAng = 135 + Math.min(1.02, dispSpeed / busaMaxSpd) * 270;
+		const rpmVel = nm.rpmPerSec / busaMaxRpm * 270;
+		const spdVel = nm.speedKmhPerSec * (isMph ? .621371 : 1) / busaMaxSpd * 270;
+		const shiftOn = isPowered && rpm >= 10600;
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+				x: "18",
+				y: "16",
+				width: "884",
+				height: "298",
+				rx: "44",
+				fill: "#0d1016",
+				stroke: "#334155",
+				strokeWidth: "2.4"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				style: { opacity: dialOpacity },
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "112",
+						cy: "186",
+						r: "64",
+						fill: "#11151d",
+						stroke: "#475569",
+						strokeWidth: "2.2"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						d: arcPath(112, 186, 54, 130, 290),
+						fill: "none",
+						stroke: "#334155",
+						strokeWidth: "4"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						d: arcPath(112, 186, 54, 130, 130 + fuelFrac * 160),
+						fill: "none",
+						stroke: lowFuelOn ? "#ef4444" : "#fbbf24",
+						strokeWidth: "4"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "112",
+						y: "214",
+						fill: "#cbd5e1",
+						fontSize: "9.5",
+						fontWeight: "700",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						children: "FUEL"
+					}),
+					renderClusterNeedle(112, 186, 130 + fuelFrac * 160, 46, "#f97316", "#11151d", "#475569", 8, false, 2, .7),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "808",
+						cy: "186",
+						r: "64",
+						fill: "#11151d",
+						stroke: "#475569",
+						strokeWidth: "2.2"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						d: arcPath(808, 186, 54, 250, 410),
+						fill: "none",
+						stroke: "#334155",
+						strokeWidth: "4"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						d: arcPath(808, 186, 54, 250, 250 + tempFrac * 160),
+						fill: "none",
+						stroke: highTempOn ? "#ef4444" : "#38bdf8",
+						strokeWidth: "4"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "808",
+						y: "214",
+						fill: "#cbd5e1",
+						fontSize: "9.5",
+						fontWeight: "700",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						children: "TEMP"
+					}),
+					renderClusterNeedle(808, 186, 250 + tempFrac * 160, 46, "#f97316", "#11151d", "#475569", 8, false, 2, .7),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "316",
+						cy: "158",
+						r: "120",
+						fill: "#101319",
+						stroke: "#64748b",
+						strokeWidth: "3"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						d: ringBandPath(316, 158, 98, 110, 363.46153846153845, 405),
+						fill: "#ef4444",
+						opacity: "0.88"
+					}),
+					renderArcTicks(316, 158, 110, busaMaxRpm, 500, 2, 11e3, 135, 270, "#f1f5f9", "#ef4444", 12, 6, "bs-rpm"),
+					renderArcNumbers(316, 158, 82, busaMaxRpm, 2e3, 1e3, 11e3, 135, 270, "#f8fafc", "#fca5a5", 14.5, "bs-rn"),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "316",
+						y: "214",
+						fill: "#94a3b8",
+						fontSize: "10",
+						fontWeight: "700",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						children: "×1000 r/min"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "604",
+						cy: "158",
+						r: "120",
+						fill: "#101319",
+						stroke: "#64748b",
+						strokeWidth: "3"
+					}),
+					renderArcTicks(604, 158, 110, busaMaxSpd, 10, 2, busaMaxSpd + 10, 135, 270, "#f1f5f9", "#ef4444", 12, 6, "bs-sp"),
+					renderArcNumbers(604, 158, 80, busaMaxSpd, isMph ? 40 : 40, 1, busaMaxSpd + 10, 135, 270, "#f8fafc", "#ef4444", 13, "bs-sn"),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "604",
+						y: "214",
+						fill: "#94a3b8",
+						fontSize: "10.5",
+						fontWeight: "700",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						children: unitLabel
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "460",
+						y: "42",
+						fill: "#f59e0b",
+						fontSize: "11.5",
+						fontWeight: "900",
+						fontFamily: "Outfit, sans-serif",
+						textAnchor: "middle",
+						letterSpacing: "0.2em",
+						children: "HAYABUSA"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "460",
+						cy: "68",
+						r: "8",
+						fill: shiftOn ? "#f8fafc" : "#1e293b",
+						stroke: shiftOn ? "#ef4444" : "#334155",
+						strokeWidth: "2"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+						x: "424",
+						y: "212",
+						width: "72",
+						height: "44",
+						rx: "6",
+						fill: "#090c11",
+						stroke: "#334155",
+						strokeWidth: "1.2"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "460",
+						y: "236",
+						fill: "#fbbf24",
+						fontSize: "22",
+						fontWeight: "900",
+						fontFamily: "JetBrains Mono, monospace",
+						textAnchor: "middle",
+						children: gearLabel
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("g", {
+						className: "cursor-pointer",
+						onPointerDown: (e) => {
+							e.preventDefault();
+							onToggleOdoMode();
+						},
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "460",
+							y: "250",
+							fill: "#cbd5e1",
+							fontSize: "9.5",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							textAnchor: "middle",
+							children: odoValueText
+						})
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				style: { opacity: needleOpacity },
+				children: [
+					renderNeedleMotionTrails(316, 158, rpmAng, 16, 102, rpmVel, "#f97316", 3.2, 1),
+					renderClusterNeedle(316, 158, rpmAng, 102, "#f97316", "#101319", "#64748b", 16, false, 2.6, .9),
+					renderNeedleMotionTrails(604, 158, spdAng, 16, 102, spdVel, "#f97316", 3.2, 1),
+					renderClusterNeedle(604, 158, spdAng, 102, "#f97316", "#101319", "#64748b", 16, false, 2.6, .9)
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+				transform: "translate(0, 294)",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+						x: 306,
+						y: 0,
+						kind: "TURN_LEFT",
+						active: leftTurnOn,
+						isPowered,
+						title: "Left Turn",
+						onClick: () => onToggleTurn?.("LEFT")
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+						transform: "translate(358, 0)",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+							cx: "0",
+							cy: "0",
+							r: "10",
+							fill: neutralLit ? "#052e16" : "#111827",
+							stroke: neutralLit ? "#4ade80" : "#334155",
+							strokeWidth: "1.2"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "0",
+							y: "4",
+							fill: neutralLit ? "#4ade80" : "#475569",
+							fontSize: "11",
+							fontWeight: "900",
+							textAnchor: "middle",
+							children: "N"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+						x: 410,
+						y: 0,
+						kind: "HIGH_BEAM",
+						active: highBeamOn,
+						isPowered,
+						title: "High Beam"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+						x: 460,
+						y: 0,
+						kind: "ABS",
+						active: absWarnOn,
+						isPowered,
+						title: "ABS"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+						x: 510,
+						y: 0,
+						kind: "OIL",
+						active: oilWarnOn,
+						isPowered,
+						title: "Oil"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+						x: 562,
+						y: 0,
+						kind: "CHECK_ENGINE",
+						active: checkEngineOn,
+						isPowered,
+						title: "FI"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+						x: 614,
+						y: 0,
+						kind: "TURN_RIGHT",
+						active: rightTurnOn,
+						isPowered,
+						title: "Right Turn",
+						onClick: () => onToggleTurn?.("RIGHT")
+					})
+				]
+			})
+		] });
+	}
+	const isR1 = variant === "R1-CROSSPLANE";
+	const isNinja = variant === "NINJA-ZX10R";
+	const maxRpmTft = isR1 ? 15e3 : isNinja ? 15e3 : 16500;
+	const redStartTft = spec.redlineRpm;
+	const accent = isR1 ? "#3b82f6" : isNinja ? "#84cc16" : "#ef4444";
+	const barGlow = isR1 ? "#60a5fa" : isNinja ? "#a3e635" : "#f87171";
+	const bikeTitle = isR1 ? "YAMAHA YZF-R1" : isNinja ? "KAWASAKI NINJA ZX-10R" : "DUCATI PANIGALE V4 S";
+	const shiftFlash = isPowered && rpm >= (spec.shiftBuzzerRpm ?? redStartTft - 800);
+	const numSegs = 44;
+	const litSegs = Math.round(Math.min(1, rpm / maxRpmTft) * numSegs);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+			x: "44",
+			y: "16",
+			width: "832",
+			height: "298",
+			rx: "28",
+			fill: "#090b10",
+			stroke: "#273142",
+			strokeWidth: "3"
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+			x: "64",
+			y: "34",
+			width: "792",
+			height: "262",
+			rx: "18",
+			fill: "#04060a",
+			stroke: accent,
+			strokeOpacity: "0.45",
+			strokeWidth: "1.6"
+		}),
+		Array.from({ length: 12 }).map((_, i) => {
+			const lit = isPowered && (bulbCheck || shiftFlash || rpm >= maxRpmTft * (.72 + i / 12 * .24));
+			const col = i >= 8 ? "#ef4444" : i >= 5 ? "#facc15" : accent;
+			return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: 256 + i * 37,
+				cy: "24",
+				r: "4.6",
+				fill: lit ? col : "#1e293b"
+			}, `sb-led-${i}`);
+		}),
+		!isR1 && !isNinja && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+			transform: "translate(80, 46)",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "0",
+					y: "0",
+					width: "16",
+					height: "4",
+					fill: "#16a34a"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "16",
+					y: "0",
+					width: "16",
+					height: "4",
+					fill: "#f8fafc"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "32",
+					y: "0",
+					width: "16",
+					height: "4",
+					fill: "#dc2626"
+				})
+			]
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+			style: { opacity: mfdOpacity },
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "460",
+					y: "54",
+					fill: accent,
+					fontSize: "11.5",
+					fontWeight: "900",
+					fontFamily: "Outfit, sans-serif",
+					textAnchor: "middle",
+					letterSpacing: "0.24em",
+					children: bikeTitle
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "836",
+					y: "54",
+					fill: "#cbd5e1",
+					fontSize: "10.5",
+					fontWeight: "700",
+					fontFamily: "JetBrains Mono, monospace",
+					textAnchor: "end",
+					children: spec.brandFeatureName
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+					transform: "translate(88, 72)",
+					children: [Array.from({ length: numSegs }).map((_, i) => {
+						const segRpm = (i + 1) / numSegs * maxRpmTft;
+						const isLit = i < litSegs;
+						const isRed = segRpm >= redStartTft;
+						const h = 18 + Math.min(28, i / numSegs * 28);
+						const y = 52 - h;
+						const fill = !isLit ? "#161b26" : isRed ? "#ef4444" : segRpm >= redStartTft * .85 ? "#f59e0b" : barGlow;
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+							x: i * 17,
+							y,
+							width: "13",
+							height: h,
+							rx: "2",
+							fill
+						}, `tft-bar-${i}`);
+					}), [
+						0,
+						3,
+						6,
+						9,
+						12,
+						Math.floor(maxRpmTft / 1e3)
+					].map((k) => {
+						const x = k * 1e3 / maxRpmTft * 744;
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x,
+							y: "68",
+							fill: k * 1e3 >= redStartTft ? "#ef4444" : "#94a3b8",
+							fontSize: "11",
+							fontWeight: "800",
+							fontFamily: "JetBrains Mono, monospace",
+							textAnchor: "middle",
+							children: k
+						}, `tft-rl-${k}`);
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "412",
+					y: "232",
+					fill: "#f8fafc",
+					fontSize: "96",
+					fontWeight: "900",
+					fontFamily: "JetBrains Mono, monospace",
+					textAnchor: "middle",
+					letterSpacing: "-0.03em",
+					children: Math.round(dispSpeed)
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "412",
+					y: "254",
+					fill: "#94a3b8",
+					fontSize: "12",
+					fontWeight: "800",
+					fontFamily: "Outfit, sans-serif",
+					textAnchor: "middle",
+					letterSpacing: "0.18em",
+					children: unitLabel.toUpperCase()
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "614",
+					y: "156",
+					width: "116",
+					height: "98",
+					rx: "14",
+					fill: "#0d121d",
+					stroke: isNeutral ? "#4ade80" : accent,
+					strokeWidth: "2.4"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "672",
+					y: "176",
+					fill: "#64748b",
+					fontSize: "9",
+					fontWeight: "700",
+					fontFamily: "JetBrains Mono, monospace",
+					textAnchor: "middle",
+					children: "GEAR"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "672",
+					y: "238",
+					fill: isNeutral ? "#4ade80" : "#f8fafc",
+					fontSize: "64",
+					fontWeight: "900",
+					fontFamily: "JetBrains Mono, monospace",
+					textAnchor: "middle",
+					children: isNeutral ? "N" : state.actualGear
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+					transform: "translate(88, 162)",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "0",
+							y: "12",
+							fill: "#64748b",
+							fontSize: "9.5",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							children: "COOLANT"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+							x: "0",
+							y: "34",
+							fill: highTempOn ? "#ef4444" : "#f8fafc",
+							fontSize: "22",
+							fontWeight: "800",
+							fontFamily: "JetBrains Mono, monospace",
+							children: [Math.round(tempClamped), "°C"]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+							x: "0",
+							y: "58",
+							fill: "#64748b",
+							fontSize: "9.5",
+							fontWeight: "700",
+							fontFamily: "JetBrains Mono, monospace",
+							children: "FUEL"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+							x: "0",
+							y: "65",
+							width: "128",
+							height: "8",
+							rx: "3",
+							fill: "#1e293b"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+							x: "0",
+							y: "65",
+							width: fuelFrac * 128,
+							height: "8",
+							rx: "3",
+							fill: lowFuelOn ? "#ef4444" : accent
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("g", {
+							className: "cursor-pointer",
+							onPointerDown: (e) => {
+								e.preventDefault();
+								onToggleOdoMode();
+							},
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+								x: "0",
+								y: "92",
+								fill: "#cbd5e1",
+								fontSize: "11",
+								fontWeight: "700",
+								fontFamily: "JetBrains Mono, monospace",
+								children: odoValueText
+							})
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "760",
+					y: "192",
+					fill: barGlow,
+					fontSize: "17",
+					fontWeight: "800",
+					fontFamily: "JetBrains Mono, monospace",
+					children: Math.round(rpm)
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "760",
+					y: "206",
+					fill: "#64748b",
+					fontSize: "9",
+					fontWeight: "700",
+					fontFamily: "JetBrains Mono, monospace",
+					children: "RPM"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+					x: "760",
+					y: "232",
+					fill: "#cbd5e1",
+					fontSize: "13",
+					fontWeight: "700",
+					fontFamily: "JetBrains Mono, monospace",
+					children: [state.batteryVoltage.toFixed(1), "V"]
+				})
+			]
+		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+			transform: "translate(0, 278)",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					x: 220,
+					y: 0,
+					kind: "TURN_LEFT",
+					active: leftTurnOn,
+					isPowered,
+					title: "Left Turn",
+					onClick: () => onToggleTurn?.("LEFT")
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+					transform: "translate(274, 0)",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: "0",
+						cy: "0",
+						r: "10",
+						fill: neutralLit ? "#052e16" : "#111827",
+						stroke: neutralLit ? "#4ade80" : "#334155",
+						strokeWidth: "1.2"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+						x: "0",
+						y: "4",
+						fill: neutralLit ? "#4ade80" : "#475569",
+						fontSize: "11",
+						fontWeight: "900",
+						textAnchor: "middle",
+						children: "N"
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					x: 328,
+					y: 0,
+					kind: "HIGH_BEAM",
+					active: highBeamOn,
+					isPowered,
+					title: "High Beam"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					x: 382,
+					y: 0,
+					kind: "ABS",
+					active: absWarnOn,
+					isPowered,
+					title: "ABS"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					x: 436,
+					y: 0,
+					kind: "ESC",
+					active: tcsWarnOn,
+					isPowered,
+					title: "TCS"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					x: 490,
+					y: 0,
+					kind: "CHECK_ENGINE",
+					active: checkEngineOn,
+					isPowered,
+					title: "Engine"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					x: 544,
+					y: 0,
+					kind: "OIL",
+					active: oilWarnOn,
+					isPowered,
+					title: "Oil"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					x: 598,
+					y: 0,
+					kind: "BATTERY",
+					active: batteryWarnOn,
+					isPowered,
+					title: "Battery"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IsoTelltaleIcon, {
+					x: 652,
+					y: 0,
+					kind: "TURN_RIGHT",
+					active: rightTurnOn,
+					isPowered,
+					title: "Right Turn",
+					onClick: () => onToggleTurn?.("RIGHT")
+				})
+			]
+		})
+	] });
+};
 // src/components/clusters/BrandClusters.tsx
 var BrandClusters = (props) => {
 	if (props.variant === "2NZ-FE") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CorollaXliCluster, { ...props });
 	if (props.variant === "1LR-V10" || props.variant === "F140-V12") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExoticClusters, { ...props });
+	if (props.variant === "ACTROS-OM471" || props.variant === "VOLVO-D16" || props.variant === "SCANIA-V8" || props.variant === "CUMMINS-ISX" || props.variant === "MAN-TGX-D26") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TruckClusters, { ...props });
+	if (props.variant === "CD70-SINGLE" || props.variant === "HARLEY-VTWIN" || props.variant === "HAYABUSA-1340" || props.variant === "R1-CROSSPLANE" || props.variant === "NINJA-ZX10R" || props.variant === "DUCATI-V4") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BikeClusters, { ...props });
 	if (props.variant === "F20C-VTEC" || props.variant === "VR38-V6TT" || props.variant === "2JZ-GTE" || props.variant === "EJ257-BOXER" || props.variant === "13B-ROTARY") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(JdmClusters, { ...props });
 	if (props.variant !== "B16B-VTEC") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EuroMuscleClusters, { ...props });
 	const { state, speedUnit = "KMH", isPowered, bulbCheck, dialOpacity, needleOpacity, gaugePowerFrac = isPowered ? 1 : 0, displayRpm = Math.max(0, state.rpm) * gaugePowerFrac, displaySpeedKmh = Math.max(0, state.speedKmh) * gaugePowerFrac, effectiveFuel, tempClamped, odoValueText, checkEngineOn, oilWarnOn, batteryWarnOn, seatbeltWarnOn, brakeWarnOn, doorWarnOn, highTempOn, lowFuelOn, tailLampOn, highBeamOn, leftTurnOn, rightTurnOn, onToggleOdoMode, stalkPressed = false, onStalkDown, onStalkUp, onStalkCancel, onToggleSeatbelt, onToggleDoor, onToggleTurn } = props;
@@ -70104,9 +74440,57 @@ var STAGING_SWEEP_CONFIG = {
 		maxKmh: 360,
 		maxMph: 220,
 		durationSec: 1.3
+	},
+	"ACTROS-OM471": {
+		maxRpm: 2500,
+		maxKmh: 140,
+		maxMph: 90,
+		durationSec: 1.2
+	},
+	"VOLVO-D16": {
+		maxRpm: 2500,
+		maxKmh: 140,
+		maxMph: 90,
+		durationSec: 1.2
+	},
+	"SCANIA-V8": {
+		maxRpm: 2500,
+		maxKmh: 140,
+		maxMph: 90,
+		durationSec: 1.2
+	},
+	"MAN-TGX-D26": {
+		maxRpm: 2500,
+		maxKmh: 140,
+		maxMph: 90,
+		durationSec: 1.2
+	},
+	"HAYABUSA-1340": {
+		maxRpm: 13e3,
+		maxKmh: 340,
+		maxMph: 220,
+		durationSec: 1.25
+	},
+	"R1-CROSSPLANE": {
+		maxRpm: 16e3,
+		maxKmh: 320,
+		maxMph: 200,
+		durationSec: 1.2
+	},
+	"NINJA-ZX10R": {
+		maxRpm: 16e3,
+		maxKmh: 320,
+		maxMph: 200,
+		durationSec: 1.2
+	},
+	"DUCATI-V4": {
+		maxRpm: 16500,
+		maxKmh: 320,
+		maxMph: 200,
+		durationSec: 1.22
 	}
 };
-var OptitronCluster = ({ state, engineVariant, redlineRpm, speedUnit = "KMH", ambientTempC = 18, bloomIntensity = 1.25, motionBlurIntensity = 1.3, onToggleOdoMode, onResetTrip, onToggleSeatbelt, onToggleDoor, onToggleTurn, onResetFuelAvg, compact = false }) => {
+var OptitronCluster = ({ state, engineVariant, redlineRpm, speedUnit = "KMH", ambientTempC = 18, bloomIntensity = 1.25, motionBlurIntensity = 1.3, onToggleOdoMode, onResetTrip, onToggleSeatbelt, onToggleDoor, onToggleTurn, onResetFuelAvg, flashActive = false, compact = false }) => {
 	const safeBloom = Math.max(0, Math.min(2.5, bloomIntensity));
 	const safeMotionBlur = Math.max(0, Math.min(2.5, motionBlurIntensity));
 	const blurScale = safeMotionBlur <= .02 ? 0 : safeMotionBlur;
@@ -70117,7 +74501,7 @@ var OptitronCluster = ({ state, engineVariant, redlineRpm, speedUnit = "KMH", am
 	const isPowered = state.ignition === "ON" || state.ignition === "START";
 	const bulbCheck = isPowered && state.bulbCheckTimer > 0;
 	const dashLightsOn = state.headlightMode === "PARK" || state.headlightMode === "LOW" || state.headlightMode === "AUTO" && isPowered;
-	const isClassicBacklit = engineVariant === "2NZ-FE" || engineVariant === "B16B-VTEC" || engineVariant === "2JZ-GTE" || engineVariant === "13B-ROTARY" || engineVariant === "2.0-TDI" || engineVariant === "S54-I6";
+	const isClassicBacklit = engineVariant === "2NZ-FE" || engineVariant === "B16B-VTEC" || engineVariant === "2JZ-GTE" || engineVariant === "13B-ROTARY" || engineVariant === "2.0-TDI" || engineVariant === "S54-I6" || engineVariant === "CUMMINS-ISX" || engineVariant === "CD70-SINGLE" || engineVariant === "HARLEY-VTWIN";
 	const isCranking = state.isCranking;
 	const lowVoltageRatio = Math.max(.24, Math.min(1, (state.batteryVoltage - 7.8) / 3.8));
 	const voltageSagDim = isCranking || state.batteryVoltage < 11.6 ? Math.max(.28, lowVoltageRatio) : 1;
@@ -70374,7 +74758,7 @@ var OptitronCluster = ({ state, engineVariant, redlineRpm, speedUnit = "KMH", am
 	const lowFuelOn = isPowered && (bulbCheck || state.fuelLevel < .12);
 	const tailLampOn = bulbCheck || state.headlightMode === "PARK" || state.headlightMode === "LOW" || state.headlightMode === "AUTO" && isPowered;
 	const fogLampOn = bulbCheck || state.fogLights && (state.headlightMode === "PARK" || state.headlightMode === "LOW" || state.headlightMode === "AUTO" && isPowered);
-	const highBeamOn = bulbCheck || state.highBeam && (state.headlightMode === "LOW" || state.headlightMode === "AUTO" && isPowered);
+	const highBeamOn = bulbCheck || flashActive || state.highBeam && (state.headlightMode === "LOW" || state.headlightMode === "AUTO" && isPowered);
 	const leftTurnOn = bulbCheck || state.flasherPhaseOn && (state.hazardOn || isPowered && state.turnSignal === "LEFT");
 	const rightTurnOn = bulbCheck || state.flasherPhaseOn && (state.hazardOn || isPowered && state.turnSignal === "RIGHT");
 	const odoValueText = state.odoMode === "ODO" ? Math.floor(state.odometerKm).toString().padStart(6, " ") : state.odoMode === "TRIP A" ? state.tripAKm.toFixed(1) : state.tripBKm.toFixed(1);
@@ -71821,17 +76205,26 @@ var DETENT_ANGLES = {
 	ON: 18,
 	START: 56
 };
-function angleToIgnition(deg) {
+function angleToIgnition(deg, maxAngle = 58) {
 	if (deg < -36) return "OFF";
 	if (deg < 0) return "ACC";
-	if (deg < 38) return "ON";
+	if (maxAngle < 38 || deg < 38) return "ON";
 	return "START";
 }
-var IgnitionKeyModule = ({ state, compact = false, onInsertKey, onRemoveKey, onSetIgnition, onCrankStart, onCrankEnd }) => {
+var IgnitionKeyModule = ({ state, compact = false, hasKickStarter = false, hasCarbChoke = false, onInsertKey, onRemoveKey, onSetIgnition, onCrankStart, onCrankEnd, onKickStroke, onKickLeverPos, onSetChoke }) => {
 	const keyBoxRef = (0, import_react.useRef)(null);
 	const cylinderRef = (0, import_react.useRef)(null);
 	const [draggingKey, setDraggingKey] = (0, import_react.useState)(null);
 	const [rotDragDeg, setRotDragDeg] = (0, import_react.useState)(null);
+	const [kickDragPos, setKickDragPos] = (0, import_react.useState)(null);
+	const kickDragMeta = (0, import_react.useRef)({
+		pointerId: -1,
+		startY: 0,
+		peakPos: 0,
+		lastTime: 0,
+		peakVel: 0,
+		fired: false
+	});
 	const keyDragMeta = (0, import_react.useRef)({
 		pointerId: -1,
 		startX: 0,
@@ -71898,13 +76291,13 @@ var IgnitionKeyModule = ({ state, compact = false, onInsertKey, onRemoveKey, onS
 		if (!state.keyInIgnition) return;
 		e.preventDefault();
 		e.currentTarget.setPointerCapture(e.pointerId);
-		const startAngle = DETENT_ANGLES[state.ignition];
+		const startAngle = hasKickStarter && state.ignition === "START" ? DETENT_ANGLES.ON : DETENT_ANGLES[state.ignition];
 		rotDragMeta.current = {
 			pointerId: e.pointerId,
 			startX: e.clientX,
 			startY: e.clientY,
 			startAngle,
-			lastDetent: state.ignition,
+			lastDetent: hasKickStarter && state.ignition === "START" ? "ON" : state.ignition,
 			moved: false,
 			pulledOut: false
 		};
@@ -71921,13 +76314,14 @@ var IgnitionKeyModule = ({ state, compact = false, onInsertKey, onRemoveKey, onS
 			onRemoveKey();
 			return;
 		}
-		const nextAngle = Math.max(-58, Math.min(58, rotDragMeta.current.startAngle + dx * 1.15));
+		const maxAngle = hasKickStarter ? 22 : 58;
+		const nextAngle = Math.max(-58, Math.min(maxAngle, rotDragMeta.current.startAngle + dx * 1.15));
 		setRotDragDeg(nextAngle);
-		const nextDetent = angleToIgnition(nextAngle);
+		const nextDetent = angleToIgnition(nextAngle, maxAngle);
 		if (nextDetent !== rotDragMeta.current.lastDetent) {
 			const prevDetent = rotDragMeta.current.lastDetent;
 			rotDragMeta.current.lastDetent = nextDetent;
-			if (nextDetent === "START") onCrankStart();
+			if (nextDetent === "START" && !hasKickStarter) onCrankStart();
 			else {
 				if (prevDetent === "START") onCrankEnd();
 				onSetIgnition(nextDetent);
@@ -71941,356 +76335,575 @@ var IgnitionKeyModule = ({ state, compact = false, onInsertKey, onRemoveKey, onS
 		rotDragMeta.current.pointerId = -1;
 		setRotDragDeg(null);
 	};
-	const displayAngle = rotDragDeg !== null ? rotDragDeg : DETENT_ANGLES[state.ignition];
+	const handleKickPointerDown = (e) => {
+		if (!hasKickStarter) return;
+		e.preventDefault();
+		e.stopPropagation();
+		e.currentTarget.setPointerCapture(e.pointerId);
+		kickDragMeta.current = {
+			pointerId: e.pointerId,
+			startY: e.clientY,
+			peakPos: 0,
+			lastTime: performance.now(),
+			peakVel: 0,
+			fired: false
+		};
+		setKickDragPos(0);
+		onKickLeverPos?.(0);
+	};
+	const handleKickPointerMove = (e) => {
+		if (kickDragMeta.current.pointerId !== e.pointerId) return;
+		const now = performance.now();
+		const dtMs = Math.max(8, now - kickDragMeta.current.lastTime);
+		const travelPx = compact ? 54 : 68;
+		const dy = Math.max(0, e.clientY - kickDragMeta.current.startY);
+		const pos = Math.max(0, Math.min(1, dy / travelPx));
+		const vel = (pos - kickDragMeta.current.peakPos) / (dtMs / 1e3);
+		if (vel > kickDragMeta.current.peakVel) kickDragMeta.current.peakVel = vel;
+		if (pos > kickDragMeta.current.peakPos) kickDragMeta.current.peakPos = pos;
+		kickDragMeta.current.lastTime = now;
+		setKickDragPos(pos);
+		onKickLeverPos?.(pos);
+		if (!kickDragMeta.current.fired && pos >= .78) {
+			kickDragMeta.current.fired = true;
+			const strength = Math.max(.65, Math.min(1, .58 + kickDragMeta.current.peakVel * .12 + pos * .25));
+			onKickStroke?.(strength);
+		}
+	};
+	const handleKickPointerUp = (e) => {
+		if (kickDragMeta.current.pointerId !== e.pointerId) return;
+		if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+		if (!kickDragMeta.current.fired && kickDragMeta.current.peakPos >= .45) {
+			const strength = Math.max(.45, Math.min(.95, kickDragMeta.current.peakPos * .85 + kickDragMeta.current.peakVel * .08));
+			onKickStroke?.(strength);
+		}
+		kickDragMeta.current.pointerId = -1;
+		setKickDragPos(null);
+		onKickLeverPos?.(0);
+	};
+	const displayAngle = rotDragDeg !== null ? rotDragDeg : DETENT_ANGLES[hasKickStarter && state.ignition === "START" ? "ON" : state.ignition];
 	const isPowered = state.ignition === "ON" || state.ignition === "START";
+	const activeKickPos = kickDragPos !== null ? kickDragPos : state.kickLeverPos || 0;
+	const kickDeg = activeKickPos * 96;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "w-full relative select-none",
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: `grid grid-cols-12 ${compact ? "gap-1.5" : "gap-2.5"} items-stretch`,
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				ref: keyBoxRef,
-				onPointerDown: handleKeyBoxPointerDown,
-				onPointerMove: handleKeyBoxPointerMove,
-				onPointerUp: finishKeyBoxDrag,
-				onPointerCancel: finishKeyBoxDrag,
-				onLostPointerCapture: finishKeyBoxDrag,
-				onContextMenu: (e) => e.preventDefault(),
-				role: "button",
-				tabIndex: 0,
-				"aria-label": state.keyInIgnition ? state.ignition === "OFF" ? "Key Box: Tap to pull key out of ignition" : "Key Box: Key locked while ignition is ACC or ON" : "Key Box: Drag or tap key to insert into ignition",
-				className: `col-span-5 relative rounded-xl tex-console-panel border transition-colors touch-none flex flex-col items-center justify-between ${compact ? "px-1.5 py-1 min-h-[44px] sm:px-2 sm:py-1.5 sm:min-h-[62px]" : "p-2 min-h-[74px]"} ${!state.keyInIgnition ? "border-amber-400/35 hover:border-amber-300/60 cursor-grab active:cursor-grabbing" : state.ignition === "OFF" ? "border-sky-400/30 hover:border-sky-400/60 cursor-pointer" : "border-white/[0.08] cursor-default"}`,
+		className: "w-full relative select-none space-y-1.5",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: `grid grid-cols-12 ${compact ? "gap-1.5" : "gap-2.5"} items-stretch`,
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "w-full flex items-center justify-between px-0.5",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "text-[8.5px] sm:text-[9px] font-semibold uppercase tracking-wider text-slate-400",
-						children: "Key Box"
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `w-1.5 h-1.5 rounded-full ${!state.keyInIgnition ? "bg-amber-400" : state.ignition === "OFF" ? "bg-sky-400" : "bg-emerald-400"}` })]
-				}), !state.keyInIgnition ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "my-auto flex flex-col items-center gap-0.5",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
-						viewBox: "0 0 88 32",
-						className: `${compact ? "w-10 h-3.5 sm:w-12 sm:h-4" : "w-16 h-6"} drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)] ${draggingKey?.from === "KEYBOX" ? "opacity-25" : "opacity-100"}`,
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-								d: "M42 13 H82 L86 16 L82 19 H76 V17 H72 V19 H65 V17 H59 V19 H42 Z",
-								fill: "#cbd5e1",
-								stroke: "#64748b",
-								strokeWidth: "0.9"
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
-								x1: "45",
-								y1: "15.5",
-								x2: "79",
-								y2: "15.5",
-								stroke: "#475569",
-								strokeWidth: "1"
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
-								x: "4",
-								y: "4",
-								width: "40",
-								height: "24",
-								rx: "8",
-								fill: "#181b22",
-								stroke: "#3b4252",
-								strokeWidth: "1.2"
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
-								cx: "11",
-								cy: "16",
-								r: "2.6",
-								fill: "#090b0f",
-								stroke: "#475569",
-								strokeWidth: "1"
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", {
-								cx: "26",
-								cy: "16",
-								rx: "7",
-								ry: "4.5",
-								fill: "none",
-								stroke: "#94a3b8",
-								strokeWidth: "1"
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", {
-								cx: "26",
-								cy: "15.2",
-								rx: "2.6",
-								ry: "3.8",
-								fill: "none",
-								stroke: "#94a3b8",
-								strokeWidth: "0.8"
-							})
-						]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "text-[8.5px] sm:text-[9px] font-medium text-amber-200/90 leading-none text-center",
-						children: "Drag / tap key"
-					})]
-				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "my-auto flex flex-col items-center gap-0.5",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-10 sm:w-12 h-2.5 sm:h-3.5 rounded-full bg-[#07090d] border border-white/[0.06] shadow-inner" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "text-[8.5px] sm:text-[9px] text-slate-400 text-center leading-none",
-						children: state.ignition === "OFF" ? "Tap to pull" : "Key locked"
-					})]
-				})]
-			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				ref: cylinderRef,
-				onPointerDown: handleCylinderPointerDown,
-				onPointerMove: handleCylinderPointerMove,
-				onPointerUp: handleCylinderPointerUp,
-				onPointerCancel: handleCylinderPointerUp,
-				onLostPointerCapture: handleCylinderPointerUp,
-				onContextMenu: (e) => e.preventDefault(),
-				className: `col-span-7 relative rounded-xl tex-console-panel border transition-colors touch-none flex items-center justify-between ${compact ? "px-1.5 py-1 min-h-[44px] gap-1 sm:px-2 sm:py-1.5 sm:min-h-[62px] sm:gap-1.5" : "px-2.5 py-2 min-h-[74px] gap-2"} ${draggingKey?.hoverTarget === "CYLINDER" ? "border-sky-400 ring-2 ring-sky-400/40" : state.isCranking ? "border-amber-400/70" : isPowered ? "border-sky-400/40" : "border-white/[0.1]"} ${state.keyInIgnition ? "cursor-ew-resize" : "cursor-default"}`,
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex flex-col justify-between h-full py-0.5 min-w-0 flex-1",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "flex items-center gap-0.5 sm:gap-1",
-						children: [
-							"OFF",
-							"ACC",
-							"ON"
-						].map((pos) => {
-							const active = state.keyInIgnition && (state.ignition === pos || pos === "ON" && state.ignition === "START");
-							return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								disabled: !state.keyInIgnition,
-								...instantPointerButton(() => onSetIgnition(pos), {
-									stopPropagation: true,
-									disabled: !state.keyInIgnition
+					ref: keyBoxRef,
+					onPointerDown: handleKeyBoxPointerDown,
+					onPointerMove: handleKeyBoxPointerMove,
+					onPointerUp: finishKeyBoxDrag,
+					onPointerCancel: finishKeyBoxDrag,
+					onLostPointerCapture: finishKeyBoxDrag,
+					onContextMenu: (e) => e.preventDefault(),
+					role: "button",
+					tabIndex: 0,
+					"aria-label": state.keyInIgnition ? state.ignition === "OFF" ? "Key Box: Tap to pull key out of ignition" : "Key Box: Key locked while ignition is ACC or ON" : "Key Box: Drag or tap key to insert into ignition",
+					className: `col-span-5 relative rounded-xl tex-console-panel border transition-colors touch-none flex flex-col items-center justify-between ${compact ? "px-1.5 py-1 min-h-[44px] sm:px-2 sm:py-1.5 sm:min-h-[62px]" : "p-2 min-h-[74px]"} ${!state.keyInIgnition ? "border-amber-400/35 hover:border-amber-300/60 cursor-grab active:cursor-grabbing" : state.ignition === "OFF" ? "border-sky-400/30 hover:border-sky-400/60 cursor-pointer" : "border-white/[0.08] cursor-default"}`,
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "w-full flex items-center justify-between px-0.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[8.5px] sm:text-[9px] font-semibold uppercase tracking-wider text-slate-400",
+							children: "Key Box"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `w-1.5 h-1.5 rounded-full ${!state.keyInIgnition ? "bg-amber-400" : state.ignition === "OFF" ? "bg-sky-400" : "bg-emerald-400"}` })]
+					}), !state.keyInIgnition ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "my-auto flex flex-col items-center gap-0.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+							viewBox: "0 0 88 32",
+							className: `${compact ? "w-10 h-3.5 sm:w-12 sm:h-4" : "w-16 h-6"} drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)] ${draggingKey?.from === "KEYBOX" ? "opacity-25" : "opacity-100"}`,
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+									d: "M42 13 H82 L86 16 L82 19 H76 V17 H72 V19 H65 V17 H59 V19 H42 Z",
+									fill: "#cbd5e1",
+									stroke: "#64748b",
+									strokeWidth: "0.9"
 								}),
-								className: `px-1.5 py-0.5 min-h-[20px] sm:min-h-[22px] rounded text-[9px] sm:text-[9.5px] font-mono-tabular font-semibold transition-colors ${active ? pos === "OFF" ? "bg-slate-600/50 text-white" : "bg-sky-500/25 text-sky-200 border border-sky-400/50" : "text-slate-500 hover:text-slate-300 disabled:opacity-40"}`,
-								children: pos
-							}, pos);
-						})
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "text-[9.5px] sm:text-[10px] font-medium leading-tight mt-0.5 sm:mt-1 min-w-0",
-						children: !state.keyInIgnition ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-slate-400 block truncate",
-							children: "Insert key to start"
-						}) : !state.isRunning && state.batteryTooLow && state.jumpStartTimer <= 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: "text-red-400 font-semibold block truncate",
-							children: [
-								"Low ",
-								state.batteryVoltage.toFixed(1),
-								"V · Jump start"
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+									x1: "45",
+									y1: "15.5",
+									x2: "79",
+									y2: "15.5",
+									stroke: "#475569",
+									strokeWidth: "1"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+									x: "4",
+									y: "4",
+									width: "40",
+									height: "24",
+									rx: "8",
+									fill: "#181b22",
+									stroke: "#3b4252",
+									strokeWidth: "1.2"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+									cx: "11",
+									cy: "16",
+									r: "2.6",
+									fill: "#090b0f",
+									stroke: "#475569",
+									strokeWidth: "1"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", {
+									cx: "26",
+									cy: "16",
+									rx: "7",
+									ry: "4.5",
+									fill: "none",
+									stroke: "#94a3b8",
+									strokeWidth: "1"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", {
+									cx: "26",
+									cy: "15.2",
+									rx: "2.6",
+									ry: "3.8",
+									fill: "none",
+									stroke: "#94a3b8",
+									strokeWidth: "0.8"
+								})
 							]
-						}) : !state.isRunning && state.jumpStartTimer > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: "text-emerald-300 font-semibold block truncate",
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[8.5px] sm:text-[9px] font-medium text-amber-200/90 leading-none text-center",
+							children: "Drag / tap key"
+						})]
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "my-auto flex flex-col items-center gap-0.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-10 sm:w-12 h-2.5 sm:h-3.5 rounded-full bg-[#07090d] border border-white/[0.06] shadow-inner" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[8.5px] sm:text-[9px] text-slate-400 text-center leading-none",
+							children: state.ignition === "OFF" ? "Tap to pull" : "Key locked"
+						})]
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					ref: cylinderRef,
+					onPointerDown: handleCylinderPointerDown,
+					onPointerMove: handleCylinderPointerMove,
+					onPointerUp: handleCylinderPointerUp,
+					onPointerCancel: handleCylinderPointerUp,
+					onLostPointerCapture: handleCylinderPointerUp,
+					onContextMenu: (e) => e.preventDefault(),
+					className: `col-span-7 relative rounded-xl tex-console-panel border transition-colors touch-none flex items-center justify-between ${compact ? "px-1.5 py-1 min-h-[44px] gap-1 sm:px-2 sm:py-1.5 sm:min-h-[62px] sm:gap-1.5" : "px-2.5 py-2 min-h-[74px] gap-2"} ${draggingKey?.hoverTarget === "CYLINDER" ? "border-sky-400 ring-2 ring-sky-400/40" : state.isCranking ? "border-amber-400/70" : isPowered ? "border-sky-400/40" : "border-white/[0.1]"} ${state.keyInIgnition ? "cursor-ew-resize" : "cursor-default"}`,
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex flex-col justify-between h-full py-0.5 min-w-0 flex-1",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "flex items-center gap-0.5 sm:gap-1",
 							children: [
-								"13.8V Boost (",
-								Math.ceil(state.jumpStartTimer),
-								"s) →"
-							]
-						}) : state.isCranking ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: `block truncate font-semibold ${state.glowPlugWarnFlash ? "text-red-300" : "text-amber-300"}`,
-							children: state.glowPlugWarnFlash ? "Too cold! Cycle OFF→ON" : `Cranking ${Math.round(Math.min(1, state.crankProgress) * 100)}%`
-						}) : state.isRunning ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-emerald-300 font-semibold block truncate",
-							children: "Engine Running"
-						}) : state.transmissionType === "DSG6" && state.glowPlugActive ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "space-y-0.5",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								"OFF",
+								"ACC",
+								"ON"
+							].map((pos) => {
+								const active = state.keyInIgnition && (state.ignition === pos || pos === "ON" && state.ignition === "START");
+								return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									disabled: !state.keyInIgnition,
+									...instantPointerButton(() => onSetIgnition(pos), {
+										stopPropagation: true,
+										disabled: !state.keyInIgnition
+									}),
+									className: `px-1.5 py-0.5 min-h-[20px] sm:min-h-[22px] rounded text-[9px] sm:text-[9.5px] font-mono-tabular font-semibold transition-colors ${active ? pos === "OFF" ? "bg-slate-600/50 text-white" : "bg-sky-500/25 text-sky-200 border border-sky-400/50" : "text-slate-500 hover:text-slate-300 disabled:opacity-40"}`,
+									children: pos
+								}, pos);
+							})
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "text-[9.5px] sm:text-[10px] font-medium leading-tight mt-0.5 sm:mt-1 min-w-0",
+							children: !state.keyInIgnition ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-slate-400 block truncate",
+								children: "Insert key to start"
+							}) : !state.isRunning && state.batteryTooLow && state.jumpStartTimer <= 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "text-red-400 font-semibold block truncate",
+								children: [
+									"Low ",
+									state.batteryVoltage.toFixed(1),
+									"V · Jump start"
+								]
+							}) : !state.isRunning && state.jumpStartTimer > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "text-emerald-300 font-semibold block truncate",
+								children: [
+									"13.8V Boost (",
+									Math.ceil(state.jumpStartTimer),
+									"s) →"
+								]
+							}) : hasKickStarter && !state.isRunning && state.crankProgress > .02 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 								className: "text-amber-300 font-semibold block truncate",
 								children: [
-									"Glow ",
-									state.glowPlugCyclesDone + 1,
+									"Kick Catching ",
+									Math.round(Math.min(1, state.crankProgress) * 100),
+									"%"
+								]
+							}) : state.isCranking ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: `block truncate font-semibold ${state.glowPlugWarnFlash ? "text-red-300" : "text-amber-300"}`,
+								children: state.glowPlugWarnFlash ? "Too cold! Cycle OFF→ON" : `Cranking ${Math.round(Math.min(1, state.crankProgress) * 100)}%`
+							}) : state.isRunning ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-emerald-300 font-semibold block truncate",
+								children: "Engine Running"
+							}) : hasKickStarter && state.ignition === "ON" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-amber-300 font-semibold block truncate",
+								children: state.coolantTempC < 32 && (state.chokeLevel || 0) < .25 ? "Pull Choke + Kick ↓" : "Pull Kick Lever ↓"
+							}) : state.transmissionType === "DSG6" && state.glowPlugActive ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "space-y-0.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "text-amber-300 font-semibold block truncate",
+									children: [
+										"Glow ",
+										state.glowPlugCyclesDone + 1,
+										"/",
+										state.glowPlugCyclesNeeded,
+										" ·",
+										" ",
+										Math.max(0, (1 - state.glowPlugProgress) * state.glowPlugCycleSec).toFixed(1),
+										"s"
+									]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "w-full h-1 rounded-full bg-slate-800 overflow-hidden",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "h-full bg-amber-400 transition-none",
+										style: { width: `${Math.round(state.glowPlugProgress * 100)}%` }
+									})
+								})]
+							}) : state.transmissionType === "DSG6" && state.ignition === "ON" && !state.glowPlugReadyToCrank ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "text-orange-300 font-semibold block truncate",
+								children: [
+									"Cycle OFF→ON (",
+									state.glowPlugCyclesDone,
 									"/",
 									state.glowPlugCyclesNeeded,
-									" ·",
-									" ",
-									Math.max(0, (1 - state.glowPlugProgress) * state.glowPlugCycleSec).toFixed(1),
-									"s"
+									")"
 								]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "w-full h-1 rounded-full bg-slate-800 overflow-hidden",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "h-full bg-amber-400 transition-none",
-									style: { width: `${Math.round(state.glowPlugProgress * 100)}%` }
-								})
-							})]
-						}) : state.transmissionType === "DSG6" && state.ignition === "ON" && !state.glowPlugReadyToCrank ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: "text-orange-300 font-semibold block truncate",
+							}) : state.transmissionType === "DSG6" && state.ignition === "ON" && state.glowPlugReadyToCrank ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-emerald-300 font-semibold block truncate",
+								children: "Safe to Start — Turn →"
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-sky-200/90 block truncate",
+								children: hasKickStarter ? "Turn key to ON →" : "Drag key right →"
+							})
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: `relative shrink-0 ${compact ? "w-9 h-9 sm:w-12 sm:h-12" : "w-[58px] h-[58px]"}`,
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+							viewBox: "0 0 88 88",
+							className: "w-full h-full",
 							children: [
-								"Cycle OFF→ON (",
-								state.glowPlugCyclesDone,
-								"/",
-								state.glowPlugCyclesNeeded,
-								")"
-							]
-						}) : state.transmissionType === "DSG6" && state.ignition === "ON" && state.glowPlugReadyToCrank ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-emerald-300 font-semibold block truncate",
-							children: "Safe to Start — Turn →"
-						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-sky-200/90 block truncate",
-							children: "Drag key right →"
-						})
-					})]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: `relative shrink-0 ${compact ? "w-9 h-9 sm:w-12 sm:h-12" : "w-[58px] h-[58px]"}`,
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
-						viewBox: "0 0 88 88",
-						className: "w-full h-full",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
-								cx: "44",
-								cy: "46",
-								r: "29",
-								fill: "#1d222c",
-								stroke: "#64748b",
-								strokeWidth: "2.4"
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
-								cx: "44",
-								cy: "46",
-								r: "24",
-								fill: "#0d1016",
-								stroke: "#334155",
-								strokeWidth: "1.2"
-							}),
-							[
-								{
-									label: "L",
-									deg: -54,
-									active: state.keyInIgnition && state.ignition === "OFF"
-								},
-								{
-									label: "A",
-									deg: -18,
-									active: state.keyInIgnition && state.ignition === "ACC"
-								},
-								{
-									label: "O",
-									deg: 18,
-									active: state.keyInIgnition && state.ignition === "ON"
-								},
-								{
-									label: "S",
-									deg: 56,
-									active: state.keyInIgnition && state.ignition === "START",
-									start: true
-								}
-							].map((tick) => {
-								const rad = (tick.deg - 90) * Math.PI / 180;
-								const tx = 44 + Math.cos(rad) * 35.5;
-								const ty = 46 + Math.sin(rad) * 35.5;
-								return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
-									x: tx,
-									y: ty + 2.5,
-									textAnchor: "middle",
-									fontSize: "7.5",
-									fontWeight: "700",
-									fontFamily: "JetBrains Mono, monospace",
-									fill: tick.active ? tick.start ? "#fbbf24" : "#38bdf8" : tick.start ? "#94a3b8" : "#64748b",
-									children: tick.label
-								}, tick.label);
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
-								transform: `rotate(${state.keyInIgnition ? displayAngle : -54} 44 46)`,
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
-										cx: "44",
-										cy: "46",
-										r: "16",
-										fill: "#272e3a",
-										stroke: "#475569",
-										strokeWidth: "1.4"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
-										x: "41.5",
-										y: "33",
-										width: "5",
-										height: "26",
-										rx: "1.5",
-										fill: "#07090d",
-										stroke: "#64748b",
-										strokeWidth: "0.7"
-									}),
-									state.keyInIgnition && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
-											x: "34",
-											y: "26",
-											width: "20",
-											height: "38",
-											rx: "5",
-											fill: "#14171f",
-											stroke: state.ignition === "START" ? "#fbbf24" : "#94a3b8",
-											strokeWidth: "1.6"
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
-											x1: "44",
-											y1: "29",
-											x2: "44",
-											y2: "61",
-											stroke: "#334155",
-											strokeWidth: "2.5",
-											strokeLinecap: "round"
-										}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+									cx: "44",
+									cy: "46",
+									r: "29",
+									fill: "#1d222c",
+									stroke: "#64748b",
+									strokeWidth: "2.4"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+									cx: "44",
+									cy: "46",
+									r: "24",
+									fill: "#0d1016",
+									stroke: "#334155",
+									strokeWidth: "1.2"
+								}),
+								[
+									{
+										label: "L",
+										deg: -54,
+										active: state.keyInIgnition && state.ignition === "OFF"
+									},
+									{
+										label: "A",
+										deg: -18,
+										active: state.keyInIgnition && state.ignition === "ACC"
+									},
+									{
+										label: "O",
+										deg: 18,
+										active: state.keyInIgnition && (state.ignition === "ON" || hasKickStarter && state.ignition === "START")
+									},
+									...!hasKickStarter ? [{
+										label: "S",
+										deg: 56,
+										active: state.keyInIgnition && state.ignition === "START",
+										start: true
+									}] : []
+								].map((tick) => {
+									const rad = (tick.deg - 90) * Math.PI / 180;
+									const tx = 44 + Math.cos(rad) * 35.5;
+									const ty = 46 + Math.sin(rad) * 35.5;
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+										x: tx,
+										y: ty + 2.5,
+										textAnchor: "middle",
+										fontSize: "7.5",
+										fontWeight: "700",
+										fontFamily: "JetBrains Mono, monospace",
+										fill: tick.active ? tick.start ? "#fbbf24" : "#38bdf8" : tick.start ? "#94a3b8" : "#64748b",
+										children: tick.label
+									}, tick.label);
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+									transform: `rotate(${state.keyInIgnition ? displayAngle : -54} 44 46)`,
+									children: [
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
 											cx: "44",
-											cy: "56",
-											r: "2.2",
-											fill: "#090b0f",
+											cy: "46",
+											r: "16",
+											fill: "#272e3a",
+											stroke: "#475569",
+											strokeWidth: "1.4"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+											x: "41.5",
+											y: "33",
+											width: "5",
+											height: "26",
+											rx: "1.5",
+											fill: "#07090d",
 											stroke: "#64748b",
-											strokeWidth: "0.9"
-										})
-									] })
+											strokeWidth: "0.7"
+										}),
+										state.keyInIgnition && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+												x: "34",
+												y: "26",
+												width: "20",
+												height: "38",
+												rx: "5",
+												fill: "#14171f",
+												stroke: state.ignition === "START" && !hasKickStarter ? "#fbbf24" : "#94a3b8",
+												strokeWidth: "1.6"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+												x1: "44",
+												y1: "29",
+												x2: "44",
+												y2: "61",
+												stroke: "#334155",
+												strokeWidth: "2.5",
+												strokeLinecap: "round"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+												cx: "44",
+												cy: "56",
+												r: "2.2",
+												fill: "#090b0f",
+												stroke: "#64748b",
+												strokeWidth: "0.9"
+											})
+										] })
+									]
+								})
+							]
+						})
+					})]
+				})]
+			}),
+			(hasKickStarter || hasCarbChoke) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "grid grid-cols-12 gap-1.5 items-stretch",
+				children: [hasCarbChoke && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: `${hasKickStarter ? "col-span-5" : "col-span-12"} rounded-xl tex-console-panel border ${(state.chokeLevel || 0) > 0 ? "border-amber-400/55" : state.coolantTempC < 32 && !state.isRunning ? "border-amber-400/35" : "border-white/[0.1]"} px-2 py-1.5 flex flex-col justify-between`,
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between gap-1",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-[8.5px] sm:text-[9.5px] font-semibold uppercase tracking-wider text-slate-300",
+								children: "Carb Choke"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: `text-[8.5px] font-mono-tabular font-bold ${(state.chokeLevel || 0) >= .9 ? "text-amber-300" : (state.chokeLevel || 0) >= .3 ? "text-amber-200" : "text-slate-500"}`,
+								children: (state.chokeLevel || 0) >= .9 ? "FULL" : (state.chokeLevel || 0) >= .3 ? "HALF" : "OFF"
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "grid grid-cols-3 gap-0.5 mt-1",
+							children: [
+								{
+									label: "OFF",
+									val: 0
+								},
+								{
+									label: "½",
+									val: .5
+								},
+								{
+									label: "FULL",
+									val: 1
+								}
+							].map((opt) => {
+								const active = Math.abs((state.chokeLevel || 0) - opt.val) < .2;
+								return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									...instantPointerButton(() => onSetChoke?.(opt.val)),
+									className: `min-h-[24px] sm:min-h-[28px] rounded text-[9.5px] font-mono-tabular font-bold border transition-colors cursor-pointer touch-none ${active ? opt.val > 0 ? "bg-amber-500/25 border-amber-400/70 text-amber-200" : "bg-slate-600/45 border-white/25 text-white" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-slate-200"}`,
+									children: opt.label
+								}, opt.label);
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[8px] text-slate-400 leading-tight mt-0.5 truncate",
+							children: state.coolantTempC >= 70 && (state.chokeLevel || 0) > .2 ? "Engine warm — close choke" : state.coolantTempC < 25 && (state.chokeLevel || 0) < .25 && !state.isRunning ? "Cold! Enrich choke" : "Cold-start mixture"
+						})
+					]
+				}), hasKickStarter && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					onPointerDown: handleKickPointerDown,
+					onPointerMove: handleKickPointerMove,
+					onPointerUp: handleKickPointerUp,
+					onPointerCancel: handleKickPointerUp,
+					onLostPointerCapture: handleKickPointerUp,
+					onContextMenu: (e) => e.preventDefault(),
+					role: "slider",
+					"aria-label": "Pull-down kick starter lever",
+					"aria-valuemin": 0,
+					"aria-valuemax": 100,
+					"aria-valuenow": Math.round(activeKickPos * 100),
+					tabIndex: 0,
+					className: `${hasCarbChoke ? "col-span-7" : "col-span-12"} relative rounded-xl tex-console-panel border transition-colors touch-none select-none overflow-hidden cursor-ns-resize flex items-center justify-between ${compact ? "px-2 py-1.5 min-h-[56px]" : "px-3 py-2 min-h-[68px]"} ${activeKickPos > .1 ? "border-amber-400/80 bg-amber-500/10" : state.isRunning ? "border-emerald-400/35" : "border-amber-400/45 hover:border-amber-300/70"}`,
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "absolute inset-x-0 top-0 bg-gradient-to-b from-amber-500/25 to-orange-500/30 pointer-events-none transition-none",
+							style: { height: `${Math.round(activeKickPos * 100)}%` }
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "relative z-10 flex flex-col justify-between min-w-0 pr-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-1.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-wider text-amber-200",
+									children: "Kick Starter"
+								}), state.kickAttempts > 0 && !state.isRunning && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "px-1.5 py-0.2 rounded bg-black/50 border border-white/10 text-[8.5px] font-mono-tabular text-amber-300",
+									children: ["#", state.kickAttempts]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-[9px] sm:text-[10px] text-slate-300 leading-tight mt-0.5",
+								children: state.isRunning ? "Running · Fold lever stowed" : !state.keyInIgnition || state.ignition !== "ON" && state.ignition !== "START" ? "Turn key ON, then pull down ↓" : activeKickPos > .15 ? `Compression stroke ${Math.round(activeKickPos * 100)}% ↓` : "Drag lever straight DOWN ↓"
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "relative z-10 shrink-0 w-16 h-12 flex items-center justify-center pointer-events-none",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+								viewBox: "0 0 76 58",
+								className: "w-full h-full overflow-visible",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+										d: "M 18 14 A 34 34 0 0 1 48 48",
+										fill: "none",
+										stroke: "#334155",
+										strokeWidth: "2.2",
+										strokeDasharray: "3 3"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+										cx: "18",
+										cy: "14",
+										r: "7.5",
+										fill: "#1e293b",
+										stroke: "#94a3b8",
+										strokeWidth: "1.6"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+										cx: "18",
+										cy: "14",
+										r: "3",
+										fill: "#0f172a"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+										transform: `rotate(${kickDeg.toFixed(1)} 18 14)`,
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+												d: "M 18 10.5 L 54 11.5 L 54 16.5 L 18 17.5 Z",
+												fill: "#cbd5e1",
+												stroke: "#475569",
+												strokeWidth: "1"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+												x: "50",
+												y: "7",
+												width: "18",
+												height: "14",
+												rx: "3",
+												fill: activeKickPos > .2 ? "#f59e0b" : "#18181b",
+												stroke: "#94a3b8",
+												strokeWidth: "1.2"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+												x1: "54",
+												y1: "9",
+												x2: "54",
+												y2: "19",
+												stroke: "#52525b",
+												strokeWidth: "1.3"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+												x1: "59",
+												y1: "9",
+												x2: "59",
+												y2: "19",
+												stroke: "#52525b",
+												strokeWidth: "1.3"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+												x1: "64",
+												y1: "9",
+												x2: "64",
+												y2: "19",
+												stroke: "#52525b",
+												strokeWidth: "1.3"
+											})
+										]
+									})
 								]
 							})
-						]
-					})
+						})
+					]
 				})]
-			})]
-		}), draggingKey && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: "fixed z-50 pointer-events-none",
-			style: {
-				left: draggingKey.x - 36,
-				top: draggingKey.y - 16
-			},
-			children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
-				viewBox: "0 0 88 32",
-				className: "w-20 h-8 drop-shadow-[0_6px_12px_rgba(0,0,0,0.85)]",
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-						d: "M42 13 H82 L86 16 L82 19 H76 V17 H72 V19 H65 V17 H59 V19 H42 Z",
-						fill: "#e2e8f0",
-						stroke: "#64748b",
-						strokeWidth: "1"
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
-						x: "4",
-						y: "4",
-						width: "40",
-						height: "24",
-						rx: "8",
-						fill: "#181b22",
-						stroke: "#38bdf8",
-						strokeWidth: "1.4"
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
-						cx: "11",
-						cy: "16",
-						r: "2.6",
-						fill: "#090b0f",
-						stroke: "#64748b",
-						strokeWidth: "1"
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", {
-						cx: "26",
-						cy: "16",
-						rx: "7",
-						ry: "4.5",
-						fill: "none",
-						stroke: "#94a3b8",
-						strokeWidth: "1"
-					})
-				]
+			}),
+			draggingKey && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "fixed z-50 pointer-events-none",
+				style: {
+					left: draggingKey.x - 36,
+					top: draggingKey.y - 16
+				},
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+					viewBox: "0 0 88 32",
+					className: "w-20 h-8 drop-shadow-[0_6px_12px_rgba(0,0,0,0.85)]",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+							d: "M42 13 H82 L86 16 L82 19 H76 V17 H72 V19 H65 V17 H59 V19 H42 Z",
+							fill: "#e2e8f0",
+							stroke: "#64748b",
+							strokeWidth: "1"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+							x: "4",
+							y: "4",
+							width: "40",
+							height: "24",
+							rx: "8",
+							fill: "#181b22",
+							stroke: "#38bdf8",
+							strokeWidth: "1.4"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+							cx: "11",
+							cy: "16",
+							r: "2.6",
+							fill: "#090b0f",
+							stroke: "#64748b",
+							strokeWidth: "1"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", {
+							cx: "26",
+							cy: "16",
+							rx: "7",
+							ry: "4.5",
+							fill: "none",
+							stroke: "#94a3b8",
+							strokeWidth: "1"
+						})
+					]
+				})
 			})
-		})]
+		]
 	});
 };
 // src/components/PremioGatedShifter.tsx
-function buildShifterGeometry(boxW, boxH, compact, is5Mt, isCvt, isLinearAuto) {
+function buildShifterGeometry(boxW, boxH, compact, is4Mt, is5Mt, isBike, isCvt, isLinearAuto, isSemiAuto = false) {
 	const aspect = Math.max(.45, Math.min(2.2, boxW / Math.max(1, boxH)));
 	const svgW = Math.round(Math.max(180, Math.min(360, (compact ? 224 : 252) * Math.sqrt(aspect))));
 	const svgH = Math.max(170, Math.round(svgW / aspect));
@@ -72319,7 +76932,13 @@ function buildShifterGeometry(boxW, boxH, compact, is5Mt, isCvt, isLinearAuto) {
 	let autoTileH;
 	if (isLinearAuto) {
 		const slotX = Math.round(plateX + plateW * .34);
-		const gears = [
+		const gears = isSemiAuto ? [
+			"P",
+			"R",
+			"N",
+			"D",
+			"M"
+		] : [
 			"P",
 			"R",
 			"N",
@@ -72482,7 +77101,7 @@ function buildShifterGeometry(boxW, boxH, compact, is5Mt, isCvt, isLinearAuto) {
 	const mtTopY = Math.round(bootY + Math.max(33, bootH * .22));
 	const mtBotY = Math.round(bootY + bootH - Math.max(30, bootH * .19));
 	const mtMidY = Math.round((mtTopY + mtBotY) / 2);
-	const fullMtStops = [
+	const mtStops = [
 		{
 			gear: "R",
 			x: colR,
@@ -72531,8 +77150,12 @@ function buildShifterGeometry(boxW, boxH, compact, is5Mt, isCvt, isLinearAuto) {
 			y: mtBotY,
 			label: "6"
 		}
-	];
-	const mtStops = is5Mt ? fullMtStops.filter((s) => s.gear !== "6") : fullMtStops;
+	].filter((s) => {
+		if (isBike && s.gear === "R") return false;
+		if (is4Mt && (s.gear === "5" || s.gear === "6")) return false;
+		if (is5Mt && s.gear === "6") return false;
+		return true;
+	});
 	return {
 		svgW,
 		svgH,
@@ -72758,11 +77381,17 @@ var PremioGatedShifter = ({ state, engineVariant = "1ZZ-FE", manualControlMode =
 	const uid = (0, import_react.useId)().replace(/:/g, "");
 	const containerRef = (0, import_react.useRef)(null);
 	const spec = getEngineSpec(engineVariant);
+	const is4Mt = state.transmissionType === "4MT";
 	const is5Mt = state.transmissionType === "5MT";
-	const isManual = state.transmissionType === "6MT" || is5Mt;
-	const isLinearAuto = state.transmissionType === "DSG6" || state.transmissionType === "6AT";
+	const is12At = state.transmissionType === "12AT";
+	const is16At = state.transmissionType === "16AT";
+	const is16Mt = state.transmissionType === "16MT";
+	const isSemiAuto = is12At || is16At;
+	const isBike = spec.vehicleKind === "BIKE";
+	const isManual = state.transmissionType === "6MT" || is5Mt || is4Mt || is16Mt;
+	const isLinearAuto = state.transmissionType === "DSG6" || state.transmissionType === "6AT" || isSemiAuto;
 	const isCvt = state.transmissionType === "CVT";
-	const isPaddleView = manualControlMode === "PADDLES" && !isCvt;
+	const isPaddleView = manualControlMode === "PADDLES" && !isCvt || isBike || is16Mt;
 	const [boxSize, setBoxSize] = (0, import_react.useState)(() => ({
 		w: compact ? 150 : 230,
 		h: compact ? 144 : 255
@@ -72787,10 +77416,25 @@ var PremioGatedShifter = ({ state, engineVariant = "1ZZ-FE", manualControlMode =
 		obs.observe(el);
 		return () => obs.disconnect();
 	}, [isPaddleView, compact]);
-	const geom = buildShifterGeometry(boxSize.w, boxSize.h, compact, is5Mt, isCvt, isLinearAuto);
+	const geom = buildShifterGeometry(boxSize.w, boxSize.h, compact, is4Mt, is5Mt, isBike, isCvt, isLinearAuto, isSemiAuto);
 	const geomRef = (0, import_react.useRef)(geom);
 	geomRef.current = geom;
-	const gearOrder = is5Mt ? MT5_GEAR_ORDER : isManual ? MT_GEAR_ORDER : state.transmissionType === "DSG6" ? DSG_GEAR_ORDER : state.transmissionType === "6AT" ? AT6_GEAR_ORDER : isCvt ? CVT_GEAR_ORDER : GEAR_ORDER;
+	const gearOrder = is4Mt ? MT4_GEAR_ORDER : is5Mt ? isBike ? [
+		"N",
+		"1",
+		"2",
+		"3",
+		"4",
+		"5"
+	] : MT5_GEAR_ORDER : is16Mt ? MT16_GEAR_ORDER : isManual ? isBike ? [
+		"N",
+		"1",
+		"2",
+		"3",
+		"4",
+		"5",
+		"6"
+	] : MT_GEAR_ORDER : isSemiAuto ? AT12_GEAR_ORDER : state.transmissionType === "DSG6" ? DSG_GEAR_ORDER : state.transmissionType === "6AT" ? AT6_GEAR_ORDER : isCvt ? CVT_GEAR_ORDER : GEAR_ORDER;
 	const is4At = !isManual && !isCvt && !isLinearAuto;
 	const initialSpineIdx = is4At ? get4AtGateTarget(state.gearSelector).spineIdx : Math.max(0, gearOrder.indexOf(state.gearSelector));
 	const initialBranch3 = is4At ? get4AtGateTarget(state.gearSelector).branch3 : 0;
@@ -73332,13 +77976,19 @@ var PremioGatedShifter = ({ state, engineVariant = "1ZZ-FE", manualControlMode =
 	const leatherId = `premioLeather-${uid}`;
 	const customKnobId = `customKnob-${uid}`;
 	const shadowId = `knobShadow-${uid}`;
-	const mtPlateBadge = engineVariant === "2NZ-FE" ? "COROLLA XLi 5MT" : engineVariant === "B16B-VTEC" ? "TYPE R 5MT" : engineVariant === "13B-ROTARY" ? "FD3S RX-7 5MT" : engineVariant === "F20C-VTEC" ? "S2000 AP1 6MT" : engineVariant === "COYOTE-V8" ? "MUSTANG MT-82" : engineVariant === "S54-I6" ? "BMW ///M 6MT" : engineVariant === "EJ257-BOXER" ? "STI TY856 6MT" : "SUPRA V160 6MT";
-	const linearBadge = engineVariant === "VR38-V6TT" ? "GT-R GR6 · 6-DCT" : engineVariant === "1LR-V10" ? "LFA · 6-ASG" : engineVariant === "F140-V12" ? "FERRARI · F1 DCT" : engineVariant === "M156-V8" ? "AMG E-SELECT" : engineVariant === "POWERSTROKE-V8" ? "TORQSHIFT · 6AT" : "VW DSG · 6-SPEED";
-	const linearKnobTag = engineVariant === "VR38-V6TT" ? "GT-R" : engineVariant === "1LR-V10" ? "LFA" : engineVariant === "F140-V12" ? "812" : engineVariant === "M156-V8" ? "AMG" : engineVariant === "POWERSTROKE-V8" ? "F-250" : "DSG";
+	const mtPlateBadge = engineVariant === "2NZ-FE" ? "COROLLA XLi 5MT" : engineVariant === "B16B-VTEC" ? "TYPE R 5MT" : engineVariant === "13B-ROTARY" ? "FD3S RX-7 5MT" : engineVariant === "F20C-VTEC" ? "S2000 AP1 6MT" : engineVariant === "COYOTE-V8" ? "MUSTANG MT-82" : engineVariant === "S54-I6" ? "BMW ///M 6MT" : engineVariant === "EJ257-BOXER" ? "STI TY856 6MT" : engineVariant === "CUMMINS-ISX" ? "EATON FULLER 16MT" : engineVariant === "CD70-SINGLE" ? "HONDA CD70 4-SPD" : engineVariant === "HARLEY-VTWIN" ? "HARLEY 6-CRUISE" : engineVariant === "HAYABUSA-1340" ? "HAYABUSA 6-SPD" : engineVariant === "R1-CROSSPLANE" ? "YAMAHA R1 6-SPD" : engineVariant === "NINJA-ZX10R" ? "KAWASAKI ZX10R" : engineVariant === "DUCATI-V4" ? "DUCATI DQS 6-SPD" : "SUPRA V160 6MT";
+	const linearBadge = engineVariant === "VR38-V6TT" ? "GT-R GR6 · 6-DCT" : engineVariant === "1LR-V10" ? "LFA · 6-ASG" : engineVariant === "F140-V12" ? "FERRARI · F1 DCT" : engineVariant === "M156-V8" ? "AMG E-SELECT" : engineVariant === "POWERSTROKE-V8" ? "TORQSHIFT · 6AT" : engineVariant === "ACTROS-OM471" ? "POWERSHIFT 3 · AT" : engineVariant === "VOLVO-D16" ? "VOLVO I-SHIFT · AT" : engineVariant === "SCANIA-V8" ? "OPTICRUISE · V8" : engineVariant === "MAN-TGX-D26" ? "MAN TIPMATIC · AT" : "VW DSG · 6-SPEED";
+	const linearKnobTag = engineVariant === "VR38-V6TT" ? "GT-R" : engineVariant === "1LR-V10" ? "LFA" : engineVariant === "F140-V12" ? "812" : engineVariant === "M156-V8" ? "AMG" : engineVariant === "POWERSTROKE-V8" ? "F-250" : engineVariant === "ACTROS-OM471" ? "ACTROS" : engineVariant === "VOLVO-D16" ? "FH16" : engineVariant === "SCANIA-V8" ? "SCANIA" : engineVariant === "MAN-TGX-D26" ? "TGX" : "DSG";
 	if (isPaddleView) {
-		const maxFwd = is5Mt ? 5 : isManual || isLinearAuto ? 6 : 4;
-		const isAutoPaddle = !isManual;
-		const autoPills = isLinearAuto ? [
+		const maxFwd = is4Mt ? 4 : is5Mt ? 5 : is12At ? 12 : is16At || is16Mt ? 16 : isManual || isLinearAuto ? 6 : 4;
+		const isAutoPaddle = !isManual && !is16Mt;
+		const autoPills = isSemiAuto ? [
+			"P",
+			"R",
+			"N",
+			"D",
+			"M"
+		] : isLinearAuto ? [
 			"P",
 			"R",
 			"N",
@@ -73350,35 +78000,35 @@ var PremioGatedShifter = ({ state, engineVariant = "1ZZ-FE", manualControlMode =
 			"N",
 			"D"
 		];
-		const gearDisplay = isManual ? state.gearSelector : state.manualLockGear !== null && (state.gearSelector === "D" || state.gearSelector === "S") ? `M${state.manualLockGear}` : state.actualGear > 0 ? `${state.gearSelector}${state.actualGear}` : state.gearSelector;
+		const gearDisplay = is16Mt ? state.gearSelector === "R" ? "R" : state.gearSelector === "N" || state.gearSelector === "P" ? "N" : `G${Math.max(1, state.actualGear || state.manualLockGear || 1)}` : isManual ? state.gearSelector : state.manualLockGear !== null && (state.gearSelector === "D" || state.gearSelector === "S" || state.gearSelector === "M") ? `M${state.manualLockGear}` : state.actualGear > 0 ? `${state.gearSelector}${state.actualGear}` : state.gearSelector;
 		const nearRedline = state.isRunning && state.rpm >= spec.redlineRpm * .9;
-		const isRev = state.gearSelector === "R";
+		const isRev = !isBike && state.gearSelector === "R";
 		const isNeutralOrPark = state.gearSelector === "P" || state.gearSelector === "N";
 		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: `relative w-full h-full flex-1 min-h-0 select-none overflow-hidden rounded-xl sm:rounded-2xl border ${isManual || isLinearAuto ? "border-slate-500/35 tex-console-panel" : "border-[#7c351e]/45 tex-console-panel"} shadow-[inset_0_2px_10px_rgba(255,190,150,0.06),0_12px_28px_rgba(0,0,0,0.6)] flex flex-col justify-between p-1 sm:p-2 gap-1`,
-			"aria-label": "Paddle & Sequential Shifter",
+			"aria-label": isBike ? "Motorcycle Sequential Gear Shifter" : is16Mt ? "16-Speed Range/Splitter Shifter" : "Paddle & Sequential Shifter",
 			children: [
 				isAutoPaddle ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: `grid ${isLinearAuto ? "grid-cols-5" : "grid-cols-4"} gap-0.5 shrink-0`,
 					children: autoPills.map((g) => {
 						const active = state.gearSelector === g && (g !== "D" || state.manualLockGear === null);
-						const isManualD = g === "D" && state.gearSelector === "D" && state.manualLockGear !== null;
+						const isManualD = (g === "D" || g === "M") && (state.gearSelector === "D" || state.gearSelector === "M") && state.manualLockGear !== null && g === state.gearSelector;
 						return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
 							...instantPointerButton(() => onSelectGear(g)),
-							className: `min-h-[22px] sm:min-h-[28px] rounded text-[9.5px] sm:text-xs font-bold font-mono-tabular border transition-colors cursor-pointer touch-none ${active ? g === "R" ? "bg-orange-500/25 border-orange-400/70 text-orange-200" : g === "P" || g === "N" ? "bg-slate-200/20 border-white/35 text-white" : "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : isManualD ? "bg-sky-500/20 border-sky-400/50 text-sky-200" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white"}`,
+							className: `min-h-[22px] sm:min-h-[28px] rounded text-[9.5px] sm:text-xs font-bold font-mono-tabular border transition-colors cursor-pointer touch-none ${active ? g === "R" ? "bg-orange-500/25 border-orange-400/70 text-orange-200" : g === "P" || g === "N" ? "bg-slate-200/20 border-white/35 text-white" : g === "M" ? "bg-sky-500/25 border-sky-400/70 text-sky-200" : "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : isManualD ? "bg-sky-500/20 border-sky-400/50 text-sky-200" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white"}`,
 							children: g
 						}, g);
 					})
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: "grid grid-cols-2 gap-1 shrink-0",
-					children: ["R", "N"].map((g) => {
+					className: `grid ${isBike ? "grid-cols-1" : "grid-cols-2"} gap-1 shrink-0`,
+					children: (isBike ? ["N"] : ["R", "N"]).map((g) => {
 						const active = state.gearSelector === g;
 						return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
 							...instantPointerButton(() => onSelectGear(g)),
-							className: `min-h-[22px] sm:min-h-[28px] rounded text-[10px] sm:text-xs font-bold font-mono-tabular border transition-colors cursor-pointer touch-none ${active ? g === "R" ? "bg-orange-500/25 border-orange-400/70 text-orange-200" : "bg-slate-200/20 border-white/35 text-white" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white"}`,
-							children: g === "R" ? "R" : "N"
+							className: `min-h-[22px] sm:min-h-[28px] rounded text-[10px] sm:text-xs font-bold font-mono-tabular border transition-colors cursor-pointer touch-none ${active ? g === "R" ? "bg-orange-500/25 border-orange-400/70 text-orange-200" : "bg-emerald-500/20 border-emerald-400/60 text-emerald-200" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white"}`,
+							children: g === "R" ? "R" : isBike ? "N (Neutral)" : "N"
 						}, g);
 					})
 				}),
@@ -73388,12 +78038,12 @@ var PremioGatedShifter = ({ state, engineVariant = "1ZZ-FE", manualControlMode =
 						className: `font-display font-extrabold leading-none tracking-tight ${compact ? "text-xl sm:text-2xl" : "text-3xl sm:text-4xl"} ${nearRedline ? "text-red-400" : isRev ? "text-orange-300" : isNeutralOrPark ? "text-slate-200" : "text-emerald-300"}`,
 						children: gearDisplay
 					}), !compact && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "mt-1.5 flex items-center gap-1",
+						className: "mt-1.5 flex flex-wrap justify-center items-center gap-0.5 sm:gap-1 max-w-full",
 						children: Array.from({ length: maxFwd }, (_, idx) => {
 							const gNum = idx + 1;
 							const active = state.actualGear === gNum;
 							return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: `w-4 h-4 rounded text-[9px] font-mono-tabular font-bold flex items-center justify-center border ${active ? nearRedline ? "bg-red-500/35 border-red-400 text-red-100" : "bg-emerald-500/30 border-emerald-400 text-emerald-100" : "bg-black/40 border-white/[0.06] text-slate-500"}`,
+								className: `${maxFwd > 8 ? "w-3.5 h-3.5 text-[7.5px]" : "w-4 h-4 text-[9px]"} rounded font-mono-tabular font-bold flex items-center justify-center border ${active ? nearRedline ? "bg-red-500/35 border-red-400 text-red-100" : "bg-emerald-500/30 border-emerald-400 text-emerald-100" : "bg-black/40 border-white/[0.06] text-slate-500"}`,
 								children: gNum
 							}, gNum);
 						})
@@ -73542,6 +78192,22 @@ var PremioGatedShifter = ({ state, engineVariant = "1ZZ-FE", manualControlMode =
 		knobStop2: "#0c0a09",
 		knobStroke: "#78716c",
 		knobType: "RX7_ROTOR"
+	} : engineVariant === "CUMMINS-ISX" ? {
+		consoleA: "#1c1816",
+		consoleB: "#0c0a09",
+		plateA: "#64748b",
+		plateB: "#334155",
+		plateInk: "#fde68a",
+		bootRing: "#f59e0b",
+		badgeAccent: "#f59e0b",
+		litTileFill: "#451a03",
+		litTileStroke: "#f59e0b",
+		litTileText: "#fef3c7",
+		knobStop0: "#52525b",
+		knobStop1: "#27272a",
+		knobStop2: "#09090b",
+		knobStroke: "#f59e0b",
+		knobType: "TRUCK_RANGER"
 	} : {
 		consoleA: "#332f28",
 		consoleB: "#1a1814",
@@ -73597,6 +78263,19 @@ var PremioGatedShifter = ({ state, engineVariant = "1ZZ-FE", manualControlMode =
 		tileActiveBg: "#431407",
 		tileActiveStroke: "#f97316",
 		tileText: "#fed7aa",
+		knobType: "F250_TBAR"
+	} : engineVariant === "ACTROS-OM471" || engineVariant === "VOLVO-D16" || engineVariant === "SCANIA-V8" || engineVariant === "MAN-TGX-D26" ? {
+		consoleA: "#161b22",
+		consoleB: "#0a0d12",
+		plateA: "#64748b",
+		plateB: "#334155",
+		wellBg: "#090d14",
+		bezelAccent: engineVariant === "VOLVO-D16" ? "#f59e0b" : engineVariant === "SCANIA-V8" ? "#ef4444" : "#38bdf8",
+		tileBg: "#111827",
+		tileStroke: "#475569",
+		tileActiveBg: "#0c4a6e",
+		tileActiveStroke: "#38bdf8",
+		tileText: "#e0f2fe",
 		knobType: "F250_TBAR"
 	} : {
 		consoleA: "#1a1b20",
@@ -73959,9 +78638,14 @@ var PremioGatedShifter = ({ state, engineVariant = "1ZZ-FE", manualControlMode =
 				(() => {
 					const [colR, col12, col34, col56] = geom.mtCols;
 					const col56Bot = is5Mt ? geom.mtMidY : geom.mtBotY;
-					const hPath = `
-                M ${colR} ${geom.mtTopY} L ${colR} ${geom.mtMidY}
-                M ${colR} ${geom.mtMidY} L ${col56} ${geom.mtMidY}
+					const hPath = is4Mt ? `
+                ${isBike ? "" : `M ${colR} ${geom.mtTopY} L ${colR} ${geom.mtMidY}`}
+                M ${isBike ? col12 : colR} ${geom.mtMidY} L ${col34} ${geom.mtMidY}
+                M ${col12} ${geom.mtTopY} L ${col12} ${geom.mtBotY}
+                M ${col34} ${geom.mtTopY} L ${col34} ${geom.mtBotY}
+              ` : `
+                ${isBike ? "" : `M ${colR} ${geom.mtTopY} L ${colR} ${geom.mtMidY}`}
+                M ${isBike ? col12 : colR} ${geom.mtMidY} L ${col56} ${geom.mtMidY}
                 M ${col12} ${geom.mtTopY} L ${col12} ${geom.mtBotY}
                 M ${col34} ${geom.mtTopY} L ${col34} ${geom.mtBotY}
                 M ${col56} ${geom.mtTopY} L ${col56} ${col56Bot}
@@ -74882,6 +79566,467 @@ var PremioGatedShifter = ({ state, engineVariant = "1ZZ-FE", manualControlMode =
 		})
 	});
 };
+// src/components/BikeControls.tsx
+var BikeControls = ({ state, engineVariant, manualControlMode, onSelectGear, onPaddleShift, onThrottleChange, onBrakeChange, onClutchChange, onToggleBrakeHold, variant = "cockpit", compact = false }) => {
+	const spec = getEngineSpec(engineVariant);
+	const is4Mt = state.transmissionType === "4MT";
+	const isClutchMode = manualControlMode === "CLUTCH";
+	const maxGear = is4Mt ? 4 : 6;
+	const isCd70 = engineVariant === "CD70-SINGLE";
+	const twistRef = (0, import_react.useRef)(null);
+	const brakeRef = (0, import_react.useRef)(null);
+	const clutchRef = (0, import_react.useRef)(null);
+	const footRef = (0, import_react.useRef)(null);
+	const activeTwistPtr = (0, import_react.useRef)(null);
+	const activeBrakePtr = (0, import_react.useRef)(null);
+	const activeClutchPtr = (0, import_react.useRef)(null);
+	const footDragRef = (0, import_react.useRef)(null);
+	const [clutchHold, setClutchHold] = (0, import_react.useState)(false);
+	const [footKickAnim, setFootKickAnim] = (0, import_react.useState)(0);
+	const footAnimTimerRef = (0, import_react.useRef)(null);
+	const triggerFootKick = (dir) => {
+		setFootKickAnim(dir);
+		onPaddleShift(dir);
+		if (footAnimTimerRef.current !== null) window.clearTimeout(footAnimTimerRef.current);
+		footAnimTimerRef.current = window.setTimeout(() => {
+			setFootKickAnim(0);
+			footAnimTimerRef.current = null;
+		}, 150);
+	};
+	const updateTwistFromClientY = (el, clientY) => {
+		if (!el) return;
+		const rect = el.getBoundingClientRect();
+		const rel = 1 - (clientY - rect.top) / Math.max(1, rect.height);
+		onThrottleChange(Math.max(.05, Math.min(1, (rel - .06) / .86)));
+	};
+	const updatePullLeverFromClientY = (el, clientY, cb, minVal) => {
+		if (!el) return;
+		const rect = el.getBoundingClientRect();
+		const rel = (clientY - rect.top) / Math.max(1, rect.height);
+		cb(Math.max(minVal, Math.min(1, (rel - .08) / .82)));
+	};
+	const twistHandlers = {
+		onPointerDown: (e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			activeTwistPtr.current = e.pointerId;
+			e.currentTarget.setPointerCapture(e.pointerId);
+			updateTwistFromClientY(twistRef.current, e.clientY);
+		},
+		onPointerMove: (e) => {
+			if (activeTwistPtr.current !== e.pointerId) return;
+			e.stopPropagation();
+			updateTwistFromClientY(twistRef.current, e.clientY);
+		},
+		onPointerUp: (e) => {
+			if (activeTwistPtr.current !== e.pointerId) return;
+			e.stopPropagation();
+			activeTwistPtr.current = null;
+			if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+			onThrottleChange(0);
+		},
+		onPointerCancel: () => {
+			activeTwistPtr.current = null;
+			onThrottleChange(0);
+		},
+		onLostPointerCapture: () => {
+			activeTwistPtr.current = null;
+			onThrottleChange(0);
+		}
+	};
+	const brakeLeverHandlers = {
+		onPointerDown: (e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			activeBrakePtr.current = e.pointerId;
+			e.currentTarget.setPointerCapture(e.pointerId);
+			updatePullLeverFromClientY(brakeRef.current, e.clientY, onBrakeChange, .15);
+		},
+		onPointerMove: (e) => {
+			if (activeBrakePtr.current !== e.pointerId) return;
+			e.stopPropagation();
+			updatePullLeverFromClientY(brakeRef.current, e.clientY, onBrakeChange, .15);
+		},
+		onPointerUp: (e) => {
+			if (activeBrakePtr.current !== e.pointerId) return;
+			e.stopPropagation();
+			activeBrakePtr.current = null;
+			if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+			onBrakeChange(0);
+		},
+		onPointerCancel: () => {
+			activeBrakePtr.current = null;
+			onBrakeChange(0);
+		},
+		onLostPointerCapture: () => {
+			activeBrakePtr.current = null;
+			onBrakeChange(0);
+		}
+	};
+	const clutchLeverHandlers = {
+		onPointerDown: (e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			if (clutchHold) setClutchHold(false);
+			activeClutchPtr.current = e.pointerId;
+			e.currentTarget.setPointerCapture(e.pointerId);
+			updatePullLeverFromClientY(clutchRef.current, e.clientY, onClutchChange, .08);
+		},
+		onPointerMove: (e) => {
+			if (activeClutchPtr.current !== e.pointerId) return;
+			e.stopPropagation();
+			updatePullLeverFromClientY(clutchRef.current, e.clientY, onClutchChange, .08);
+		},
+		onPointerUp: (e) => {
+			if (activeClutchPtr.current !== e.pointerId) return;
+			e.stopPropagation();
+			activeClutchPtr.current = null;
+			if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+			onClutchChange(0);
+		},
+		onPointerCancel: () => {
+			activeClutchPtr.current = null;
+			onClutchChange(0);
+		},
+		onLostPointerCapture: () => {
+			activeClutchPtr.current = null;
+			if (!clutchHold) onClutchChange(0);
+		}
+	};
+	const toggleClutchHold = () => {
+		const next = !clutchHold;
+		setClutchHold(next);
+		onClutchChange(next ? 1 : 0);
+	};
+	const isDrive3D = variant === "drive3d";
+	const isNeutral = state.actualGear === 0 || state.gearSelector === "N";
+	const twistDeg = Math.round(state.throttle * 78);
+	const twistStripOffsetPx = Math.round(state.throttle * 34);
+	const brakeLeverTravelPct = Math.round(state.brake * 100);
+	const clutchLeverTravelPct = Math.round(state.clutch * 100);
+	const throtAmp = state.isRunning && state.throttle > .05 ? state.throttle * 1.4 : 0;
+	const nowTs = throtAmp > 0 ? performance.now() : 0;
+	const gripVibTransform = throtAmp > .05 ? `translate3d(${(Math.sin(nowTs * .11) * throtAmp).toFixed(2)}px, ${(Math.cos(nowTs * .14) * throtAmp).toFixed(2)}px, 0)` : void 0;
+	const gearList = Array.from({ length: maxGear }, (_, i) => String(i + 1));
+	const gearSequenceDots = is4Mt ? [
+		"N",
+		"1",
+		"2",
+		"3",
+		"4"
+	] : [
+		"1",
+		"N",
+		...gearList.slice(1)
+	];
+	const renderFootShifter = (tight) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: `h-full min-h-0 flex flex-col justify-between rounded-xl border ${isDrive3D ? "bg-slate-950/80 border-white/[0.14] backdrop-blur-md p-1.5" : "tex-console-panel border-white/[0.1] p-1.5 sm:p-2"}`,
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center justify-between gap-1 shrink-0",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "flex items-center gap-0.5 flex-wrap",
+					children: gearSequenceDots.map((g) => {
+						const active = state.gearSelector === g;
+						const isN = g === "N";
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							...instantPointerButton(() => {
+								if (isN || Math.abs(state.speedKmh) < 25) onSelectGear(g);
+							}),
+							className: `min-w-[17px] sm:min-w-[20px] h-[18px] sm:h-[20px] px-1 rounded text-[9px] sm:text-[10px] font-mono-tabular font-bold border transition-colors cursor-pointer touch-none ${active ? isN ? "bg-emerald-500/30 border-emerald-400 text-emerald-200" : "bg-sky-500/30 border-sky-400 text-sky-100" : isN ? "bg-emerald-950/35 border-emerald-500/30 text-emerald-400/75" : "bg-black/45 border-white/[0.08] text-slate-400 hover:text-slate-200"}`,
+							title: isN ? "Neutral" : `Gear ${g}`,
+							children: g
+						}, g);
+					})
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: `font-mono-tabular font-extrabold ${tight ? "text-xs" : "text-sm sm:text-base"} ${isNeutral ? "text-emerald-400" : "text-amber-300"}`,
+					children: state.gearSelector
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				ref: footRef,
+				onPointerDown: (e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					footDragRef.current = {
+						ptrId: e.pointerId,
+						startY: e.clientY,
+						triggered: false
+					};
+					e.currentTarget.setPointerCapture(e.pointerId);
+				},
+				onPointerMove: (e) => {
+					const d = footDragRef.current;
+					if (!d || d.ptrId !== e.pointerId || d.triggered) return;
+					const dy = e.clientY - d.startY;
+					if (Math.abs(dy) >= 16) {
+						d.triggered = true;
+						triggerFootKick(dy < 0 ? 1 : -1);
+					}
+				},
+				onPointerUp: (e) => {
+					const d = footDragRef.current;
+					if (!d || d.ptrId !== e.pointerId) return;
+					if (!d.triggered) {
+						const rect = e.currentTarget.getBoundingClientRect();
+						const isUpper = e.clientY < rect.top + rect.height * .5;
+						triggerFootKick(isUpper ? 1 : -1);
+					}
+					footDragRef.current = null;
+				},
+				onPointerCancel: () => {
+					footDragRef.current = null;
+				},
+				onContextMenu: (e) => e.preventDefault(),
+				className: "relative flex-1 min-h-0 my-1 rounded-lg bg-gradient-to-b from-slate-900/90 via-slate-950 to-slate-900/90 border border-white/[0.1] touch-none select-none cursor-pointer flex flex-col justify-between overflow-hidden",
+				title: "Foot Gear Shifter: Tap or kick UP to upshift, DOWN to downshift (no reverse)",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onPointerDown: (e) => {
+							e.stopPropagation();
+							e.preventDefault();
+							triggerFootKick(1);
+						},
+						className: "relative z-10 w-full flex-1 flex items-center justify-between px-2 text-left hover:bg-sky-500/10 active:bg-sky-500/20 transition-colors cursor-pointer touch-none",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "text-[10px] sm:text-[11px] font-bold text-sky-300 uppercase tracking-wider",
+							children: ["↑ Up ", is4Mt && isNeutral ? "(1)" : ""]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[9px] font-mono-tabular text-slate-400",
+							children: isCd70 ? "Toe/Heel" : "Toe Lift"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "pointer-events-none px-2 py-0.5 flex items-center justify-center relative",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "w-full h-5 flex items-center justify-center relative",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-3.5 h-3.5 rounded-full bg-gradient-to-br from-slate-300 to-slate-600 border border-slate-200/60 shadow shrink-0 z-10" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex-1 flex items-center transition-transform duration-100 origin-left -ml-1",
+								style: { transform: `rotate(${footKickAnim === 1 ? -14 : footKickAnim === -1 ? 14 : 0}deg)` },
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "flex-1 h-2 bg-gradient-to-r from-slate-400 via-slate-200 to-slate-400 rounded-r-full shadow-inner" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "w-6 h-3.5 rounded bg-gradient-to-b from-zinc-700 to-zinc-950 border border-white/20 flex flex-col justify-center items-center gap-0.5 shadow",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-4 h-[1px] bg-slate-400/50" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-4 h-[1px] bg-slate-400/50" })]
+								})]
+							})]
+						})
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onPointerDown: (e) => {
+							e.stopPropagation();
+							e.preventDefault();
+							triggerFootKick(-1);
+						},
+						className: "relative z-10 w-full flex-1 flex items-center justify-between px-2 text-left hover:bg-amber-500/10 active:bg-amber-500/20 transition-colors cursor-pointer touch-none",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[10px] sm:text-[11px] font-bold text-amber-300 uppercase tracking-wider",
+							children: "↓ Down"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[9px] font-mono-tabular text-slate-400",
+							children: isCd70 ? "4-Spd" : "No Rev"
+						})]
+					})
+				]
+			}),
+			!tight && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center justify-between text-[9px] font-mono-tabular text-slate-400 px-0.5 shrink-0",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: spec.transmissionLabel }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Foot Shift [ ]" })]
+			})
+		]
+	});
+	const renderPullDownLever = (kind, value, refObj, handlers, tight) => {
+		const isBrake = kind === "brake";
+		const pct = isBrake ? brakeLeverTravelPct : clutchLeverTravelPct;
+		const leverTiltDeg = Math.round(value * 24);
+		const leverDropPx = Math.round(value * (tight ? 28 : 42));
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "h-full min-h-0 flex flex-col gap-1 min-w-0",
+			children: [isBrake ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button",
+				...instantPointerButton(onToggleBrakeHold),
+				className: `touch-none min-h-[22px] sm:min-h-[26px] shrink-0 rounded-lg text-[9px] sm:text-[10.5px] font-semibold border transition-colors cursor-pointer px-1.5 whitespace-nowrap ${state.brakeHold ? "bg-amber-500/25 border-amber-400/60 text-amber-200" : isDrive3D ? "bg-slate-950/80 border-white/[0.14] text-slate-300 hover:text-white" : "tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white"}`,
+				children: state.brakeHold ? "Brake Hold: ON" : "Brake Hold"
+			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button",
+				...instantPointerButton(toggleClutchHold),
+				className: `touch-none min-h-[22px] sm:min-h-[26px] shrink-0 rounded-lg text-[9px] sm:text-[10.5px] font-semibold border transition-colors cursor-pointer px-1.5 whitespace-nowrap ${clutchHold ? "bg-amber-500/25 border-amber-400/60 text-amber-200" : isDrive3D ? "bg-slate-950/80 border-white/[0.14] text-slate-300 hover:text-white" : "tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white"}`,
+				children: clutchHold ? "Clutch Hold [C]" : "Hold [C]"
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				ref: refObj,
+				...handlers,
+				onContextMenu: (e) => e.preventDefault(),
+				role: "slider",
+				"aria-label": isBrake ? "Handlebar front brake lever" : "Handlebar clutch lever",
+				"aria-valuemin": 0,
+				"aria-valuemax": 100,
+				"aria-valuenow": pct,
+				tabIndex: 0,
+				className: `flex-1 min-h-0 relative rounded-xl border-2 overflow-hidden touch-none select-none cursor-ns-resize flex flex-col justify-between p-1.5 sm:p-2 ${isDrive3D ? "bg-slate-950/85 backdrop-blur-md" : "tex-rubber-pedal"} ${value > .12 ? isBrake ? "border-red-500/80" : "border-amber-400/80" : "border-[#333945] hover:border-slate-500"}`,
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: `absolute inset-x-0 top-0 transition-none pointer-events-none ${isBrake ? "bg-gradient-to-b from-red-600/40 via-red-500/25 to-transparent" : "bg-gradient-to-b from-amber-500/35 via-amber-400/20 to-transparent"}`,
+						style: { height: `${pct}%` }
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative z-10 flex items-center justify-between border-b border-white/[0.08] pb-0.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: `text-[9px] sm:text-[11px] font-semibold ${isBrake ? "text-red-300" : "text-amber-300"}`,
+							children: isBrake ? "Brake Lever" : "Clutch Lever"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: `font-mono-tabular text-[10px] sm:text-xs font-bold ${isBrake ? "text-red-300" : "text-amber-200"}`,
+							children: [pct, "%"]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative z-10 my-auto flex flex-col items-center justify-center pointer-events-none px-1",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "w-full flex items-center transition-transform duration-75",
+							style: { transform: `translateY(${leverDropPx * .45}px) rotate(${leverTiltDeg}deg)` },
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-3 h-4 rounded-sm bg-gradient-to-b from-zinc-600 to-zinc-800 border border-white/25 shrink-0" }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `flex-1 h-2.5 rounded-r-full shadow-md border border-white/30 ${value > .15 ? isBrake ? "bg-gradient-to-r from-slate-200 via-red-200 to-slate-100" : "bg-gradient-to-r from-slate-200 via-amber-100 to-slate-100" : "bg-gradient-to-r from-slate-300 via-slate-100 to-slate-300"}` }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-3.5 h-3.5 rounded-full bg-slate-200 border border-slate-500 -ml-1 shadow shrink-0" })
+							]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "mt-2 text-center",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-[10px] sm:text-xs font-semibold text-slate-200",
+								children: value > .12 ? isBrake ? "Pulling Brake" : "Clutch Disengaged" : "Pull ↓ to Squeeze"
+							}), !tight && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-[9.5px] text-slate-400",
+								children: isBrake ? "Hold & drag down · [S]" : "Pull down · [C]"
+							})]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative z-10 flex items-center justify-between border-t border-white/[0.08] pt-0.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[8.5px] sm:text-[10px] text-slate-400",
+							children: "Pull Down"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: `font-mono-tabular text-[8.5px] sm:text-[10px] ${isBrake ? "text-red-300/80" : "text-amber-300/80"}`,
+							children: "100%"
+						})]
+					})
+				]
+			})]
+		});
+	};
+	const renderTwistThrottle = (tight) => {
+		const pct = Math.round(state.throttle * 100);
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "h-full min-h-0 flex flex-col gap-1 min-w-0",
+			children: [!isDrive3D && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "min-h-[22px] sm:min-h-[26px] shrink-0 flex items-center justify-between px-1.5 rounded-lg bg-black/35 border border-white/[0.08] text-[9px] sm:text-[10.5px]",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "font-semibold text-sky-300",
+					children: "Twist Grip"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "font-mono-tabular text-slate-300",
+					children: [twistDeg, "° roll"]
+				})]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				ref: twistRef,
+				...twistHandlers,
+				onContextMenu: (e) => e.preventDefault(),
+				role: "slider",
+				"aria-label": "Motorcycle handlebar twist throttle",
+				"aria-valuemin": 0,
+				"aria-valuemax": 100,
+				"aria-valuenow": pct,
+				tabIndex: 0,
+				style: gripVibTransform ? {
+					transform: gripVibTransform,
+					willChange: "transform"
+				} : void 0,
+				className: `flex-1 min-h-0 relative rounded-xl border-2 overflow-hidden touch-none select-none cursor-ns-resize flex flex-col justify-between p-1.5 sm:p-2 ${isDrive3D ? "bg-slate-950/85 backdrop-blur-md" : "tex-rubber-pedal"} ${state.throttle > .85 ? "border-amber-400/85" : state.throttle > .05 ? "border-sky-400/75" : "border-[#333945] hover:border-slate-500"}`,
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: `absolute inset-x-0 bottom-0 transition-none pointer-events-none ${state.throttle > .85 ? "bg-gradient-to-t from-sky-500/35 via-amber-500/25 to-red-500/30" : "bg-gradient-to-t from-sky-500/30 to-sky-400/10"}`,
+						style: { height: `${pct}%` }
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative z-10 flex items-center justify-between border-b border-dashed border-amber-400/40 pb-0.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[9px] sm:text-[11px] font-bold text-amber-300/90",
+							children: "WOT ↻"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "font-mono-tabular text-[10px] sm:text-xs font-bold text-sky-300",
+							children: [pct, "%"]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative z-10 my-auto flex flex-col items-center justify-center pointer-events-none px-0.5",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "w-full max-w-[120px] h-14 sm:h-16 rounded-xl bg-gradient-to-b from-zinc-600 via-zinc-900 to-zinc-700 border-2 border-zinc-500/70 shadow-[inset_0_4px_10px_rgba(255,255,255,0.12),0_4px_12px_rgba(0,0,0,0.6)] relative overflow-hidden flex items-center justify-between px-2",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-2.5 h-full -ml-2 bg-gradient-to-r from-slate-300 to-slate-500 border-r border-slate-700 shrink-0" }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "flex-1 h-[180%] flex flex-col justify-around py-1 px-1 transition-none",
+										style: { transform: `translateY(${-twistStripOffsetPx}px)` },
+										children: Array.from({ length: 9 }, (_, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `w-full h-1 rounded-full ${idx % 3 === 1 ? "bg-sky-400/55" : "bg-zinc-600/80"}` }, idx))
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-2 h-full -mr-2 bg-gradient-to-l from-slate-400 to-slate-700 border-l border-black/50 shrink-0" })
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "mt-1.5 font-display text-[11px] sm:text-xs font-semibold text-slate-100 leading-tight text-center",
+								children: "Twist Throttle"
+							}),
+							!tight && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-[9.5px] text-slate-400 text-center",
+								children: "Roll ↑ · [W]"
+							})
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative z-10 flex items-center justify-between border-t border-white/[0.08] pt-0.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[8.5px] sm:text-[10px] text-slate-400",
+							children: "Idle"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "font-mono-tabular text-[8.5px] sm:text-[10px] text-slate-400",
+							children: "0°"
+						})]
+					})
+				]
+			})]
+		});
+	};
+	if (isDrive3D) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: `pointer-events-auto grid gap-1.5 h-full min-h-0 ${isClutchMode ? "grid-cols-[98px_86px_86px_94px] sm:grid-cols-[120px_102px_102px_112px]" : "grid-cols-[106px_96px_102px] sm:grid-cols-[128px_112px_120px]"}`,
+		children: [
+			renderFootShifter(true),
+			isClutchMode && renderPullDownLever("clutch", state.clutch, clutchRef, clutchLeverHandlers, true),
+			renderPullDownLever("brake", state.brake, brakeRef, brakeLeverHandlers, true),
+			renderTwistThrottle(true)
+		]
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: `grid gap-1.5 sm:gap-2.5 h-full min-h-0 ${compact ? isClutchMode ? "grid-cols-[minmax(0,30fr)_minmax(0,22fr)_minmax(0,23fr)_minmax(0,25fr)]" : "grid-cols-[minmax(0,34fr)_minmax(0,32fr)_minmax(0,34fr)]" : isClutchMode ? "grid-cols-12" : "grid-cols-12"}`,
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: compact ? "min-w-0 h-full min-h-0" : isClutchMode ? "col-span-4 min-w-0 h-full" : "col-span-4 min-w-0 h-full",
+				children: renderFootShifter(compact)
+			}),
+			isClutchMode && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: compact ? "min-w-0 h-full min-h-0" : "col-span-2 min-w-0 h-full",
+				children: renderPullDownLever("clutch", state.clutch, clutchRef, clutchLeverHandlers, compact)
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: compact ? "min-w-0 h-full min-h-0" : isClutchMode ? "col-span-3 min-w-0 h-full" : "col-span-4 min-w-0 h-full",
+				children: renderPullDownLever("brake", state.brake, brakeRef, brakeLeverHandlers, compact)
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: compact ? "min-w-0 h-full min-h-0" : isClutchMode ? "col-span-3 min-w-0 h-full" : "col-span-4 min-w-0 h-full",
+				children: renderTwistThrottle(compact)
+			})
+		]
+	});
+};
 // src/hooks/usePhoneLandscape.ts
 var PHONE_LANDSCAPE_QUERY = "(orientation: landscape) and (max-height: 540px) and (max-width: 1024px)";
 function usePhoneLandscape() {
@@ -75416,6 +80561,349 @@ var BrandEmblem = ({ variant, size = 32, className = "" }) => {
 				})
 			]
 		});
+		case "ACTROS-OM471": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			width: size,
+			height: size,
+			viewBox: "0 0 40 40",
+			className,
+			"aria-label": "Mercedes-Benz Actros emblem",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: "20",
+				cy: "20",
+				r: "18",
+				fill: "#0f172a",
+				stroke: "#e2e8f0",
+				strokeWidth: "2.2"
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+				d: "M20 4.5 L22.1 18.4 L33.6 27.6 L20 22.1 L6.4 27.6 L17.9 18.4 Z",
+				fill: "#e2e8f0"
+			})]
+		});
+		case "VOLVO-D16": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			width: size,
+			height: size,
+			viewBox: "0 0 40 40",
+			className,
+			"aria-label": "Volvo emblem",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "29",
+					y1: "11",
+					x2: "36",
+					y2: "4",
+					stroke: "#e2e8f0",
+					strokeWidth: "2.8",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polyline", {
+					points: "30,4 36,4 36,10",
+					fill: "none",
+					stroke: "#e2e8f0",
+					strokeWidth: "2.4",
+					strokeLinecap: "round",
+					strokeLinejoin: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx: "19",
+					cy: "21",
+					r: "14.5",
+					fill: "#1e3a8a",
+					stroke: "#e2e8f0",
+					strokeWidth: "2.4"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "6",
+					y: "17.5",
+					width: "26",
+					height: "7",
+					rx: "1.2",
+					fill: "#0f172a",
+					stroke: "#e2e8f0",
+					strokeWidth: "1"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "19",
+					y: "23.2",
+					textAnchor: "middle",
+					fill: "#f8fafc",
+					fontSize: "6.6",
+					fontWeight: "900",
+					letterSpacing: "0.8",
+					children: "VOLVO"
+				})
+			]
+		});
+		case "SCANIA-V8": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			width: size,
+			height: size,
+			viewBox: "0 0 40 40",
+			className,
+			"aria-label": "Scania V8 emblem",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx: "20",
+					cy: "20",
+					r: "18",
+					fill: "#1e293b",
+					stroke: "#cbd5e1",
+					strokeWidth: "2"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx: "20",
+					cy: "20",
+					r: "12.5",
+					fill: "#991b1b",
+					stroke: "#f59e0b",
+					strokeWidth: "1.4"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "20",
+					y: "24",
+					textAnchor: "middle",
+					fill: "#fef3c7",
+					fontSize: "11",
+					fontWeight: "900",
+					fontStyle: "italic",
+					children: "V8"
+				})
+			]
+		});
+		case "CUMMINS-ISX": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			width: size,
+			height: size,
+			viewBox: "0 0 40 40",
+			className,
+			"aria-label": "Kenworth Cummins emblem",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx: "20",
+					cy: "20",
+					r: "18",
+					fill: "#1c1917",
+					stroke: "#f59e0b",
+					strokeWidth: "2"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "8",
+					y: "12",
+					width: "24",
+					height: "16",
+					rx: "4",
+					fill: "#b91c1c"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "20",
+					y: "23.5",
+					textAnchor: "middle",
+					fill: "#fef3c7",
+					fontSize: "9.5",
+					fontWeight: "900",
+					letterSpacing: "0.8",
+					children: "KW"
+				})
+			]
+		});
+		case "MAN-TGX-D26": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			width: size,
+			height: size,
+			viewBox: "0 0 40 40",
+			className,
+			"aria-label": "MAN TGX emblem",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "3",
+					y: "8",
+					width: "34",
+					height: "24",
+					rx: "5",
+					fill: "#0f172a",
+					stroke: "#e2e8f0",
+					strokeWidth: "1.8"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "20",
+					y: "24.5",
+					textAnchor: "middle",
+					fill: "#f8fafc",
+					fontSize: "11.5",
+					fontWeight: "900",
+					letterSpacing: "1.2",
+					children: "MAN"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "7",
+					y: "27",
+					width: "26",
+					height: "2.2",
+					fill: "#e11d48"
+				})
+			]
+		});
+		case "CD70-SINGLE": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			width: size,
+			height: size,
+			viewBox: "0 0 40 40",
+			className,
+			"aria-label": "Honda CD 70 emblem",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+					cx: "20",
+					cy: "20",
+					r: "18",
+					fill: "#b91c1c",
+					stroke: "#f8fafc",
+					strokeWidth: "2"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "20",
+					y: "19",
+					textAnchor: "middle",
+					fill: "#f8fafc",
+					fontSize: "7.5",
+					fontWeight: "900",
+					letterSpacing: "0.6",
+					children: "CD"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "20",
+					y: "29",
+					textAnchor: "middle",
+					fill: "#fef08a",
+					fontSize: "11",
+					fontWeight: "900",
+					children: "70"
+				})
+			]
+		});
+		case "HARLEY-VTWIN": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			width: size,
+			height: size,
+			viewBox: "0 0 40 40",
+			className,
+			"aria-label": "Harley-Davidson emblem",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M9 10 L31 10 L30 24 L20 33 L10 24 Z",
+					fill: "#18181b",
+					stroke: "#f97316",
+					strokeWidth: "2.2"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+					x: "3",
+					y: "16",
+					width: "34",
+					height: "8",
+					rx: "1.5",
+					fill: "#f97316",
+					stroke: "#18181b",
+					strokeWidth: "1.2"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+					x: "20",
+					y: "22.3",
+					textAnchor: "middle",
+					fill: "#18181b",
+					fontSize: "6.4",
+					fontWeight: "900",
+					letterSpacing: "0.5",
+					children: "H-D"
+				})
+			]
+		});
+		case "HAYABUSA-1340": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			width: size,
+			height: size,
+			viewBox: "0 0 40 40",
+			className,
+			"aria-label": "Suzuki Hayabusa emblem",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: "20",
+				cy: "20",
+				r: "18",
+				fill: "#111827",
+				stroke: "#f97316",
+				strokeWidth: "2"
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+				x: "20",
+				y: "27",
+				textAnchor: "middle",
+				fill: "#ef4444",
+				fontSize: "22",
+				fontWeight: "900",
+				fontStyle: "italic",
+				children: "S"
+			})]
+		});
+		case "R1-CROSSPLANE": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			width: size,
+			height: size,
+			viewBox: "0 0 40 40",
+			className,
+			"aria-label": "Yamaha R1 emblem",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: "20",
+				cy: "20",
+				r: "18",
+				fill: "#1d4ed8",
+				stroke: "#f8fafc",
+				strokeWidth: "2"
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+				x: "20",
+				y: "26",
+				textAnchor: "middle",
+				fill: "#f8fafc",
+				fontSize: "15",
+				fontWeight: "900",
+				fontStyle: "italic",
+				children: "R1"
+			})]
+		});
+		case "NINJA-ZX10R": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			width: size,
+			height: size,
+			viewBox: "0 0 40 40",
+			className,
+			"aria-label": "Kawasaki Ninja emblem",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: "20",
+				cy: "20",
+				r: "18",
+				fill: "#14532d",
+				stroke: "#84cc16",
+				strokeWidth: "2.2"
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+				x: "20",
+				y: "25",
+				textAnchor: "middle",
+				fill: "#a3e635",
+				fontSize: "12.5",
+				fontWeight: "900",
+				fontStyle: "italic",
+				children: "ZX"
+			})]
+		});
+		case "DUCATI-V4": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			width: size,
+			height: size,
+			viewBox: "0 0 40 40",
+			className,
+			"aria-label": "Ducati V4 emblem",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+				d: "M9 7 L31 7 L30 23 Q20 34 20 34 Q20 34 10 23 Z",
+				fill: "#dc2626",
+				stroke: "#f8fafc",
+				strokeWidth: "2"
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
+				x: "20",
+				y: "23",
+				textAnchor: "middle",
+				fill: "#f8fafc",
+				fontSize: "11.5",
+				fontWeight: "900",
+				fontStyle: "italic",
+				children: "V4"
+			})]
+		});
 	}
 };
 // src/components/drive3d/AuthenticSteeringWheel.tsx
@@ -75439,6 +80927,17 @@ function getWheelArchetype(variant) {
 		case "13B-ROTARY": return "RX7_FD_NARDI";
 		case "1LR-V10": return "GTR_R35";
 		case "F140-V12": return "AMG_W204";
+		case "ACTROS-OM471":
+		case "VOLVO-D16":
+		case "SCANIA-V8":
+		case "CUMMINS-ISX":
+		case "MAN-TGX-D26": return "F250_KING_RANCH";
+		case "CD70-SINGLE": return "EK9_MOMO";
+		case "HARLEY-VTWIN": return "MUSTANG_S550";
+		case "HAYABUSA-1340":
+		case "R1-CROSSPLANE":
+		case "NINJA-ZX10R":
+		case "DUCATI-V4": return "GTR_R35";
 	}
 }
 var AuthenticSteeringWheel = ({ variant, rotationDeg, className = "w-full h-full" }) => {
@@ -79319,6 +84818,292 @@ var CHASSIS_PROFILES = {
 		hasHoodScoop: false,
 		hasHoodVents: true,
 		hasRearWing: false
+	},
+	"ACTROS-OM471": {
+		variant: "ACTROS-OM471",
+		isRhd: false,
+		wheelbaseM: 3.7,
+		trackWidthM: 2.08,
+		cgHeightM: 1.45,
+		frontWeightBias: .64,
+		frontRollStiffnessFrac: .52,
+		pitchStiffness: .055,
+		rollStiffness: .095,
+		maxSteerRad: .64,
+		bodyLengthM: 6.15,
+		bodyWidthM: 2.5,
+		bodyHeightM: 3.75,
+		wheelRadiusM: .53,
+		wheelWidthM: .315,
+		paintHex: 13358561,
+		accentHex: 1976635,
+		interiorTrimHex: 3359061,
+		cabinTrimStyle: "TRUCK_HEAVY",
+		isTruck: true,
+		isCoupe: false,
+		hasHoodScoop: false,
+		hasHoodVents: false,
+		hasRearWing: false
+	},
+	"VOLVO-D16": {
+		variant: "VOLVO-D16",
+		isRhd: false,
+		wheelbaseM: 3.8,
+		trackWidthM: 2.1,
+		cgHeightM: 1.48,
+		frontWeightBias: .63,
+		frontRollStiffnessFrac: .52,
+		pitchStiffness: .056,
+		rollStiffness: .096,
+		maxSteerRad: .64,
+		bodyLengthM: 6.25,
+		bodyWidthM: 2.5,
+		bodyHeightM: 3.82,
+		wheelRadiusM: .54,
+		wheelWidthM: .315,
+		paintHex: 1982639,
+		accentHex: 9741240,
+		interiorTrimHex: 1976635,
+		cabinTrimStyle: "TRUCK_HEAVY",
+		isTruck: true,
+		isCoupe: false,
+		hasHoodScoop: false,
+		hasHoodVents: false,
+		hasRearWing: false
+	},
+	"SCANIA-V8": {
+		variant: "SCANIA-V8",
+		isRhd: false,
+		wheelbaseM: 3.75,
+		trackWidthM: 2.1,
+		cgHeightM: 1.46,
+		frontWeightBias: .64,
+		frontRollStiffnessFrac: .53,
+		pitchStiffness: .052,
+		rollStiffness: .09,
+		maxSteerRad: .64,
+		bodyLengthM: 6.18,
+		bodyWidthM: 2.5,
+		bodyHeightM: 3.85,
+		wheelRadiusM: .54,
+		wheelWidthM: .315,
+		paintHex: 10033947,
+		accentHex: 16096779,
+		interiorTrimHex: 1579035,
+		cabinTrimStyle: "TRUCK_HEAVY",
+		isTruck: true,
+		isCoupe: false,
+		hasHoodScoop: false,
+		hasHoodVents: false,
+		hasRearWing: false
+	},
+	"CUMMINS-ISX": {
+		variant: "CUMMINS-ISX",
+		isRhd: false,
+		wheelbaseM: 6.1,
+		trackWidthM: 2.12,
+		cgHeightM: 1.38,
+		frontWeightBias: .58,
+		frontRollStiffnessFrac: .52,
+		pitchStiffness: .058,
+		rollStiffness: .098,
+		maxSteerRad: .6,
+		bodyLengthM: 8.2,
+		bodyWidthM: 2.54,
+		bodyHeightM: 3.45,
+		wheelRadiusM: .54,
+		wheelWidthM: .305,
+		paintHex: 9584654,
+		accentHex: 14870768,
+		interiorTrimHex: 7877903,
+		cabinTrimStyle: "TRUCK_HEAVY",
+		isTruck: true,
+		isCoupe: false,
+		hasHoodScoop: false,
+		hasHoodVents: false,
+		hasRearWing: false
+	},
+	"MAN-TGX-D26": {
+		variant: "MAN-TGX-D26",
+		isRhd: false,
+		wheelbaseM: 3.6,
+		trackWidthM: 2.08,
+		cgHeightM: 1.44,
+		frontWeightBias: .64,
+		frontRollStiffnessFrac: .52,
+		pitchStiffness: .054,
+		rollStiffness: .094,
+		maxSteerRad: .65,
+		bodyLengthM: 6.08,
+		bodyWidthM: 2.5,
+		bodyHeightM: 3.72,
+		wheelRadiusM: .53,
+		wheelWidthM: .315,
+		paintHex: 1013358,
+		accentHex: 16436245,
+		interiorTrimHex: 3359061,
+		cabinTrimStyle: "TRUCK_HEAVY",
+		isTruck: true,
+		isCoupe: false,
+		hasHoodScoop: false,
+		hasHoodVents: false,
+		hasRearWing: false
+	},
+	"CD70-SINGLE": {
+		variant: "CD70-SINGLE",
+		isRhd: false,
+		wheelbaseM: 1.21,
+		trackWidthM: .68,
+		cgHeightM: .58,
+		frontWeightBias: .45,
+		frontRollStiffnessFrac: .5,
+		pitchStiffness: .04,
+		rollStiffness: .03,
+		maxSteerRad: .66,
+		bodyLengthM: 1.9,
+		bodyWidthM: .72,
+		bodyHeightM: 1.02,
+		wheelRadiusM: .285,
+		wheelWidthM: .07,
+		paintHex: 12131356,
+		accentHex: 14870768,
+		interiorTrimHex: 1976635,
+		cabinTrimStyle: "PREMIO_WALNUT",
+		isTruck: false,
+		isCoupe: false,
+		hasHoodScoop: false,
+		hasHoodVents: false,
+		hasRearWing: false
+	},
+	"HARLEY-VTWIN": {
+		variant: "HARLEY-VTWIN",
+		isRhd: false,
+		wheelbaseM: 1.66,
+		trackWidthM: .88,
+		cgHeightM: .54,
+		frontWeightBias: .46,
+		frontRollStiffnessFrac: .5,
+		pitchStiffness: .036,
+		rollStiffness: .038,
+		maxSteerRad: .6,
+		bodyLengthM: 2.37,
+		bodyWidthM: .99,
+		bodyHeightM: 1.12,
+		wheelRadiusM: .34,
+		wheelWidthM: .24,
+		paintHex: 1579035,
+		accentHex: 13948120,
+		interiorTrimHex: 4144966,
+		cabinTrimStyle: "MUSTANG_SPORT",
+		isTruck: false,
+		isCoupe: false,
+		hasHoodScoop: false,
+		hasHoodVents: false,
+		hasRearWing: false
+	},
+	"HAYABUSA-1340": {
+		variant: "HAYABUSA-1340",
+		isRhd: false,
+		wheelbaseM: 1.48,
+		trackWidthM: .74,
+		cgHeightM: .52,
+		frontWeightBias: .51,
+		frontRollStiffnessFrac: .5,
+		pitchStiffness: .022,
+		rollStiffness: .028,
+		maxSteerRad: .56,
+		bodyLengthM: 2.18,
+		bodyWidthM: .74,
+		bodyHeightM: 1.16,
+		wheelRadiusM: .315,
+		wheelWidthM: .19,
+		paintHex: 15357964,
+		accentHex: 1120295,
+		interiorTrimHex: 1579035,
+		cabinTrimStyle: "GTR_ALCANTARA",
+		isTruck: false,
+		isCoupe: true,
+		hasHoodScoop: false,
+		hasHoodVents: true,
+		hasRearWing: false
+	},
+	"R1-CROSSPLANE": {
+		variant: "R1-CROSSPLANE",
+		isRhd: false,
+		wheelbaseM: 1.41,
+		trackWidthM: .69,
+		cgHeightM: .54,
+		frontWeightBias: .52,
+		frontRollStiffnessFrac: .5,
+		pitchStiffness: .02,
+		rollStiffness: .025,
+		maxSteerRad: .55,
+		bodyLengthM: 2.05,
+		bodyWidthM: .69,
+		bodyHeightM: 1.15,
+		wheelRadiusM: .312,
+		wheelWidthM: .19,
+		paintHex: 1920728,
+		accentHex: 16317180,
+		interiorTrimHex: 988970,
+		cabinTrimStyle: "AMG_CARBON",
+		isTruck: false,
+		isCoupe: true,
+		hasHoodScoop: false,
+		hasHoodVents: true,
+		hasRearWing: false
+	},
+	"NINJA-ZX10R": {
+		variant: "NINJA-ZX10R",
+		isRhd: false,
+		wheelbaseM: 1.45,
+		trackWidthM: .75,
+		cgHeightM: .53,
+		frontWeightBias: .52,
+		frontRollStiffnessFrac: .5,
+		pitchStiffness: .02,
+		rollStiffness: .025,
+		maxSteerRad: .55,
+		bodyLengthM: 2.08,
+		bodyWidthM: .75,
+		bodyHeightM: 1.18,
+		wheelRadiusM: .314,
+		wheelWidthM: .19,
+		paintHex: 6660877,
+		accentHex: 988970,
+		interiorTrimHex: 1332013,
+		cabinTrimStyle: "AMG_CARBON",
+		isTruck: false,
+		isCoupe: true,
+		hasHoodScoop: false,
+		hasHoodVents: true,
+		hasRearWing: false
+	},
+	"DUCATI-V4": {
+		variant: "DUCATI-V4",
+		isRhd: false,
+		wheelbaseM: 1.47,
+		trackWidthM: .75,
+		cgHeightM: .53,
+		frontWeightBias: .53,
+		frontRollStiffnessFrac: .5,
+		pitchStiffness: .019,
+		rollStiffness: .024,
+		maxSteerRad: .55,
+		bodyLengthM: 2.1,
+		bodyWidthM: .75,
+		bodyHeightM: 1.14,
+		wheelRadiusM: .316,
+		wheelWidthM: .2,
+		paintHex: 14427686,
+		accentHex: 16317180,
+		interiorTrimHex: 1579035,
+		cabinTrimStyle: "AMG_CARBON",
+		isTruck: false,
+		isCoupe: true,
+		hasHoodScoop: false,
+		hasHoodVents: true,
+		hasRearWing: true
 	}
 };
 function getChassisProfile(variant) {
@@ -79440,18 +85225,24 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 	const ambientTempC = Number.isFinite(settings.ambientTempC) ? settings.ambientTempC : 25;
 	let brakeTempC = Math.max(ambientTempC, prev3d.brakeTempC ?? ambientTempC);
 	let brakeFadeFactor = prev3d.brakeFadeFactor ?? 0;
-	const isManual = specs.transmissionType === "5MT" || specs.transmissionType === "6MT";
+	const isManual = specs.transmissionType === "4MT" || specs.transmissionType === "5MT" || specs.transmissionType === "6MT" || specs.transmissionType === "16MT";
+	const isSemiMultiAt = specs.transmissionType === "12AT" || specs.transmissionType === "16AT";
 	const isCvt = specs.transmissionType === "CVT";
 	const isDsg = specs.transmissionType === "DSG6";
+	const isBike = fullSpec.vehicleKind === "BIKE";
+	const isSemi = isSemiTruckVariant(fullSpec.id);
+	const cargoSpec = getTruckCargoSpec(fullSpec, settings.truckCargoLoad);
 	const isManualClutchActive = isManual && settings.manualControlMode === "CLUTCH";
 	const rawClutchBite = isManualClutchActive ? Math.max(0, Math.min(1, (.82 - sim.clutch) / .64)) : 1;
 	const clutchCoupling = isManualClutchActive ? rawClutchBite * rawClutchBite * (3 - 2 * rawClutchBite) : 1;
 	const transferRangeMult = fullSpec.hasTransferCase && sim.transferCaseMode === "4L" ? 2.72 : 1;
 	const activeRatio = isCvt ? sim.actualGear === -1 ? 1.668 : sim.actualGear === 0 ? 0 : sim.cvtRatio : specs.gearRatios[sim.actualGear] || 0;
-	const isReverse = sim.actualGear === -1;
+	const isReverse = !isBike && sim.actualGear === -1;
 	const isInGear = sim.actualGear !== 0 && sim.isRunning && sim.engineHealth !== "SEIZED";
 	const wheelRadiusM = specs.tireCircumferenceM / (Math.PI * 2);
-	const massKg = specs.vehicleMassKg + 75;
+	const massKg = specs.vehicleMassKg + cargoSpec.addedMassKg + 75;
+	const totalAeroCdA = specs.aeroCdA + cargoSpec.addedAeroCdA;
+	const effectiveMaxBrakeN = specs.maxBrakeN * cargoSpec.brakeScale;
 	const weightN = massKg * 9.81;
 	const totalDriveRatio3d = Math.abs(activeRatio) * specs.finalDrive * transferRangeMult;
 	const cvtFlywheelCouple3d = isCvt && sim.cvtRatio < 2.35 ? .25 : 1;
@@ -79468,15 +85259,15 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 		const absSpeedKmh = Math.abs(vx) * 3.6;
 		const limitedThrottle = !is4LLowRange && settings.removeSpeedLimiter ? sim.throttle : absSpeedKmh >= topSpeedKmh + 1.2 ? 0 : absSpeedKmh > topSpeedKmh + .1 ? sim.throttle * Math.max(0, (topSpeedKmh + 1.2 - absSpeedKmh) / 1.1) : sim.throttle;
 		const icSprayMult = fullSpec.id === "EJ257-BOXER" && sim.brandModeActive ? 1.06 : 1;
-		const wotNm = Math.max(40, getTorqueAtRpm(sim.rpm, specs, sim.turboBoostPsi, settings.mods) * icSprayMult - sim.acLoadNm);
+		const wotNm = Math.max(isBike ? 2 : 40, getTorqueAtRpm(sim.rpm, specs, sim.turboBoostPsi, settings.mods) * icSprayMult - sim.acLoadNm);
 		const slip3d = sim.torqueConverterSlip ?? 0;
 		const lockBlend3d = sim.torqueConverterLockupBlend ?? 0;
 		const statorSlip3d = Math.max(0, (slip3d - .15) / .85);
-		const tcMult = isManual ? 1 : isDsg ? 1 + .08 * Math.max(0, 1 - absSpeedKmh / 14) - Math.min(.03, slip3d * .06) : (1 + .84 * Math.pow(statorSlip3d, 1.15)) * (1 - (1 - lockBlend3d) * (.025 + Math.min(.045, slip3d * .07)));
+		const tcMult = isManual || isBike || isSemiMultiAt ? 1 : isDsg ? 1 + .08 * Math.max(0, 1 - absSpeedKmh / 14) - Math.min(.03, slip3d * .06) : (1 + .84 * Math.pow(statorSlip3d, 1.15)) * (1 - (1 - lockBlend3d) * (.025 + Math.min(.045, slip3d * .07)));
 		const isOnDemandAtcStandby3d = fullSpec.diffLockLabel === "4WD LOCK" && !sim.diffLocked;
 		const awdLoss3d = isAwd ? isOnDemandAtcStandby3d ? .018 : .032 : 0;
 		const isExotic3d = fullSpec.id === "1LR-V10" || fullSpec.id === "F140-V12";
-		const drivetrainEff = isManual ? .895 - awdLoss3d : isExotic3d ? .935 - awdLoss3d : isDsg ? .88 - awdLoss3d : isCvt ? .795 + lockBlend3d * .025 - awdLoss3d : .855 + lockBlend3d * .02 - awdLoss3d;
+		const drivetrainEff = isBike ? .91 : isSemi || isSemiMultiAt ? .9 - awdLoss3d : isManual ? .895 - awdLoss3d : isExotic3d ? .935 - awdLoss3d : isDsg ? .88 - awdLoss3d : isCvt ? .795 + lockBlend3d * .025 - awdLoss3d : .855 + lockBlend3d * .02 - awdLoss3d;
 		const svc = settings.service;
 		const airCap = svc ? .64 + Math.max(0, Math.min(1, svc.airFilterHealth)) * .36 : 1;
 		const fuelCap = svc ? .58 + Math.max(0, Math.min(1, svc.fuelSystemHealth)) * .42 : 1;
@@ -79484,22 +85275,29 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 		const transSlipLoss = Math.max(.28, 1 - (sim.transSlipAmount ?? 0) * .58);
 		const healthPenalty = sim.engineHealth === "SEIZED" ? 0 : sim.engineHealth === "MONEY_SHIFTED" ? .45 : sim.engineHealth === "OVERHEATED" ? Math.min(.76, sim.thermalPowerDerate ?? .72) : sim.thermalPowerDerate ?? 1;
 		const isAt6_3d = specs.transmissionType === "6AT";
-		const shiftTrim = sim.shiftBlendProgress < .95 ? isManual ? .22 : fullSpec.id === "F140-V12" ? .96 : fullSpec.id === "1LR-V10" ? .92 : isDsg ? .8 : isAt6_3d ? .74 : .68 : 1;
+		const shiftTrim = sim.shiftBlendProgress < .95 ? isManual ? .22 : isSemiMultiAt ? .48 : fullSpec.id === "F140-V12" ? .96 : fullSpec.id === "1LR-V10" ? .92 : isDsg ? .8 : isAt6_3d ? .74 : .68 : 1;
 		const creepCapMs = isReverse ? 2 : 2.5;
 		const fwdSpeed = isReverse ? -vx : vx;
-		const creepNm = !isManual && sim.throttle < .02 && fwdSpeed < creepCapMs && sim.brake < .05 && !sim.brakeHold && !sim.parkingBrake ? (fullSpec.isV8 ? 78 : 44) * Math.max(0, 1 - fwdSpeed / (creepCapMs + .3)) : 0;
-		const thrFactor = Math.pow(Math.max(0, limitedThrottle), isManual ? .82 : .68);
+		const creepNm = !isManual && !isBike && !isSemiMultiAt && sim.throttle < .02 && fwdSpeed < creepCapMs && sim.brake < .05 && !sim.brakeHold && !sim.parkingBrake ? (fullSpec.isV8 ? 78 : 44) * Math.max(0, 1 - fwdSpeed / (creepCapMs + .3)) : 0;
+		const thrFactor = Math.pow(Math.max(0, limitedThrottle), isManual || isBike ? .82 : .68);
 		const revLimiterCut = sim.actualGear > 0 && sim.rpm >= specs.fuelCutRpm - 30 ? Math.max(0, (specs.fuelCutRpm + 20 - sim.rpm) / 70) : 1;
 		const launchShock3dNm = sim.launchShockNm ?? 0;
 		const wheelTq = (Math.max(creepNm, thrFactor * wotNm * healthPenalty * airCap * fuelCap * misfireCut * shiftTrim * revLimiterCut) * clutchCoupling + launchShock3dNm) * transSlipLoss * tcMult * Math.abs(activeRatio) * specs.finalDrive * transferRangeMult * drivetrainEff;
 		requestedDriveForceN = (isReverse ? -1 : 1) * (wheelTq / wheelRadiusM);
 		if (sim.throttle < .02 && Math.abs(vx) > 2) {
 			const dieselEb = fullSpec.id === "POWERSTROKE-V8" && sim.brandModeActive ? 2.6 : 1;
+			const semiJakeMult = isSemi && (sim.brandModeActive || (sim.retarderStage || 0) >= 2) && Math.abs(vx) > 3.3 ? 2.35 : 1;
 			const cvtEb = isCvt && sim.gearSelector === "B" ? 3.4 : 1;
 			const lowSelBoost = sim.gearSelector === "L" || sim.gearSelector === "1" ? 1.55 : sim.gearSelector === "2" ? 1.32 : sim.gearSelector === "3" ? 1.12 : 1;
 			const gearLeverage = Math.pow(Math.max(.32, Math.abs(activeRatio) / 1.45), 1.75);
-			engineBrakeForceN = clutchCoupling * (145 + Math.max(0, sim.rpm - 820) * .28) * gearLeverage * dieselEb * cvtEb * lowSelBoost;
+			const ebMassScale = isBike ? Math.max(.14, massKg / 1400) : isSemi ? Math.min(2.6, Math.max(1, fullSpec.vehicleMassKg / 3200)) : 1;
+			engineBrakeForceN = clutchCoupling * (145 + Math.max(0, sim.rpm - 820) * .28) * gearLeverage * dieselEb * semiJakeMult * cvtEb * lowSelBoost * ebMassScale;
 		}
+	}
+	if (fullSpec.hasRetarder && (sim.retarderStage || 0) > 0 && sim.throttle < .03 && Math.abs(vx) > 1.7) {
+		const speedKmhCur = Math.abs(vx) * 3.6;
+		const retarderTapering = Math.min(1, (speedKmhCur - 5) / 18) * (.55 + .45 * Math.min(1, sim.rpm / Math.max(1200, specs.redlineRpm)));
+		engineBrakeForceN += (sim.retarderStage || 0) * 6800 * retarderTapering;
 	}
 	const parkActive = sim.gearSelector === "P";
 	const roadMuBase = settings.roadSurface === "SNOW" ? .36 : settings.roadSurface === "WET" ? .68 : 1.04;
@@ -79568,13 +85366,14 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 		const wfTotal = Math.max(weightN * .16, weightN * chassis.frontWeightBias - clampedLongShift);
 		const wrTotal = Math.max(weightN * .16, weightN - wfTotal);
 		frontLoadFrac = wfTotal / weightN;
-		const dWLatTotal = massKg * azMs2 * chassis.cgHeightM / chassis.trackWidthM;
+		const dWLatTotal = isBike ? 0 : massKg * azMs2 * chassis.cgHeightM / chassis.trackWidthM;
 		const dWLatFront = Math.max(-wfTotal * .42, Math.min(wfTotal * .42, dWLatTotal * chassis.frontRollStiffnessFrac));
 		const dWLatRear = Math.max(-wrTotal * .42, Math.min(wrTotal * .42, dWLatTotal * (1 - chassis.frontRollStiffnessFrac)));
-		const wFL = Math.max(200, wfTotal * .5 + dWLatFront);
-		const wFR = Math.max(200, wfTotal * .5 - dWLatFront);
-		const wRL = Math.max(200, wrTotal * .5 + dWLatRear);
-		const wRR = Math.max(200, wrTotal * .5 - dWLatRear);
+		const minCornerN = Math.max(18, weightN * .035);
+		const wFL = Math.max(minCornerN, wfTotal * .5 + dWLatFront);
+		const wFR = Math.max(minCornerN, wfTotal * .5 - dWLatFront);
+		const wRL = Math.max(minCornerN, wrTotal * .5 + dWLatRear);
+		const wRR = Math.max(minCornerN, wrTotal * .5 - dWLatRear);
 		wheelLoadsN = [
 			wFL,
 			wFR,
@@ -79589,24 +85388,25 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 		let frontSlipSum = 0;
 		let rearSlipSum = 0;
 		const speedMag = Math.hypot(vx, vz);
-		const brakeInput = isLineLock ? .95 : sim.brakeHold ? Math.max(.85, sim.brake) : sim.brake;
-		const isBrakeHeld = parkActive || sim.parkingBrake || sim.brakeHold || brakeInput > .05;
+		const springBrakeLocked = isSemi && Boolean(sim.springBrakeApplied);
+		const brakeInput = isLineLock ? .95 : springBrakeLocked ? 1 : sim.brakeHold ? Math.max(.85, sim.brake) : sim.brake;
+		const isBrakeHeld = parkActive || springBrakeLocked || sim.parkingBrake || sim.brakeHold || brakeInput > .05;
 		brakeFadeFactor = brakeTempC <= 360 ? 0 : Math.min(.66, (brakeTempC - 360) / 320 * .66);
 		const thermalBiteMult = 1 - brakeFadeFactor;
-		const parkPawlN = parkActive && speedMag > .05 ? 12500 : 0;
-		const totalServiceBrakeN = parkPawlN + (speedMag > .03 ? brakeInput * fullSpec.maxBrakeN * thermalBiteMult : 0);
-		const handbrakeRearN = sim.parkingBrake && speedMag > .04 ? 7200 * Math.max(.55, thermalBiteMult) : 0;
+		const parkPawlN = parkActive && speedMag > .05 ? Math.max(3e3, weightN * .85) : 0;
+		const totalServiceBrakeN = parkPawlN + (speedMag > .03 ? brakeInput * effectiveMaxBrakeN * thermalBiteMult : 0);
+		const handbrakeRearN = sim.parkingBrake && speedMag > .04 ? (isBike ? Math.max(950, effectiveMaxBrakeN * .65) : isSemi ? Math.max(24e3, effectiveMaxBrakeN * .42) : 7200) * Math.max(.55, thermalBiteMult) : 0;
 		const absLimitN = weightN * mu * .95;
 		let effectiveServiceBrakeN = totalServiceBrakeN;
-		if (fullSpec.hasAbs && !isLineLock && totalServiceBrakeN > absLimitN * .88 && speedMag > 2.8) {
+		if (fullSpec.hasAbs && !isLineLock && !springBrakeLocked && totalServiceBrakeN > absLimitN * .88 && speedMag > 2.8) {
 			absActive = true;
 			effectiveServiceBrakeN = absLimitN * (.86 + .13 * Math.sin(performance.now() * .088));
 			brakeLockRatio = Math.max(brakeLockRatio, .18);
 		}
 		const brakeHeatPowerW = (Math.max(0, effectiveServiceBrakeN - parkPawlN) + handbrakeRearN * .4) * Math.abs(vx) * .82;
 		const tempAboveAmbient = Math.max(0, brakeTempC - ambientTempC);
-		const brakeCoolingW = (18 + speedMag * 2.2) * tempAboveAmbient + 12e-6 * tempAboveAmbient * tempAboveAmbient * tempAboveAmbient;
-		const rotorThermalMassJPerC = chassis.isTruck ? 8400 : 5400;
+		const brakeCoolingW = (isBike ? 12 + speedMag * 1.8 : 18 + speedMag * 2.2) * tempAboveAmbient + 12e-6 * tempAboveAmbient * tempAboveAmbient * tempAboveAmbient;
+		const rotorThermalMassJPerC = isBike ? 1400 : isSemi ? 24e3 : chassis.isTruck ? 8400 : 5400;
 		brakeTempC = Math.max(ambientTempC, Math.min(820, brakeTempC + (brakeHeatPowerW - brakeCoolingW) / rotorThermalMassJPerC * subDt));
 		const maxDrivenGrip = (frontDriveFrac * (wFL + wFR) + rearDriveFrac * (wRL + wRR)) * mu;
 		let effectiveDriveForceN = requestedDriveForceN;
@@ -79648,7 +85448,7 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 			let wheelBrakeN = effectiveServiceBrakeN * (isLineLock ? isFront ? .5 : 0 : isFront ? .325 : .175);
 			if (!isFront && handbrakeRearN > 0) wheelBrakeN += handbrakeRearN * .5;
 			if (Math.abs(uLong) > .08) fWheelLong -= Math.sign(uLong) * wheelBrakeN;
-			else if (wheelBrakeN > 50 || parkActive) fWheelLong = -uLong * massKg * 12;
+			else if (wheelBrakeN > Math.max(12, weightN * .004) || parkActive || springBrakeLocked) fWheelLong = -uLong * massKg * 12;
 			const rearHandbrakeLocked = !isFront && sim.parkingBrake && speedMag > 2.2;
 			if (rearHandbrakeLocked) brakeLockRatio = Math.max(brakeLockRatio, .85);
 			const effMu = rearHandbrakeLocked ? mu * .24 : mu;
@@ -79657,7 +85457,7 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 			const slipAngleRad = Math.abs(uLong) > .6 || Math.abs(uLat) > .3 ? Math.atan2(uLat, Math.max(1.2, Math.abs(uLong))) : 0;
 			wheelSlipAngles[i] = slipAngleRad;
 			const corneringStiffness = normalLoadN * (isFront ? 21.5 : 25.5);
-			const peakLateralN = Math.max(100, maxTireForceN);
+			const peakLateralN = Math.max(25, maxTireForceN);
 			const rawLatForce = -Math.tanh(corneringStiffness * slipAngleRad / peakLateralN) * peakLateralN;
 			const isOpenDiffCorner = !fullSpec.hasLsd && !fullSpec.hasDiffLock && !isAwd;
 			const prevSlip3d = sim.wheelSlipRatio ?? 0;
@@ -79667,7 +85467,7 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 				stepReqSumN += Math.max(0, fWheelLong);
 			}
 			const fLongClamped = Math.max(-maxTireForceN * 1.05, Math.min(driveTireCapN * 1.04, fWheelLong));
-			const excessLongRatio = driveShare > 0 && Math.abs(fWheelLong) > driveTireCapN ? Math.min(1, (Math.abs(fWheelLong) - driveTireCapN) / Math.max(950, driveTireCapN * .85)) : Math.abs(fWheelLong) > maxTireForceN ? Math.min(1, (Math.abs(fWheelLong) - maxTireForceN) / Math.max(1200, maxTireForceN)) : 0;
+			const excessLongRatio = driveShare > 0 && Math.abs(fWheelLong) > driveTireCapN ? Math.min(1, (Math.abs(fWheelLong) - driveTireCapN) / Math.max(180, driveTireCapN * .85)) : Math.abs(fWheelLong) > maxTireForceN ? Math.min(1, (Math.abs(fWheelLong) - maxTireForceN) / Math.max(220, maxTireForceN)) : 0;
 			if (driveShare > 0 && excessLongRatio > .02) drivenSlipRatio = Math.max(drivenSlipRatio, excessLongRatio);
 			const longCouple = rearHandbrakeLocked ? .92 : .52;
 			const latCapacityN = Math.sqrt(Math.max(0, maxTireForceN * maxTireForceN - fLongClamped * fLongClamped * longCouple));
@@ -79684,7 +85484,7 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 			sumFz += fChasLat;
 			sumYawTq += -fChasLat * fy + fChasLongLimited * rx;
 		}
-		const aeroDragN = .6125 * fullSpec.aeroCdA * vx * Math.abs(vx);
+		const aeroDragN = .6125 * totalAeroCdA * vx * Math.abs(vx);
 		const speedKmhMag = Math.abs(vx) * 3.6;
 		const rollingC = trackRes.offRoad ? .065 : trackRes.onCurb ? .022 : .012 + speedKmhMag * 45e-6;
 		const rollingDragN = Math.abs(vx) < .15 ? vx * (weightN * rollingC / .15) : Math.sign(vx) * (weightN * rollingC);
@@ -79694,9 +85494,9 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 		const totalFx = sumFx - aeroDragN - rollingDragN + slopeGravityN;
 		const totalFz = sumFz + espLatDampN + lowSpeedLatDampN;
 		const izz = massKg * (chassis.wheelbaseM * chassis.wheelbaseM + chassis.bodyWidthM * chassis.bodyWidthM) * .115;
-		const yawAeroDamp = -yawRate * (260 + speedMag * 32);
+		const yawAeroDamp = -yawRate * (massKg * .18 + speedMag * Math.max(6, massKg * .022));
 		const totalYawTq = sumYawTq + espYawTorque + yawAeroDamp;
-		const axChassis = totalFx / (brakeInput > .12 || parkActive || sim.parkingBrake ? brakeEffMass3dKg : effectiveLongMassKg);
+		const axChassis = totalFx / (brakeInput > .12 || parkActive || sim.parkingBrake || springBrakeLocked ? brakeEffMass3dKg : effectiveLongMassKg);
 		const azChassis = totalFz / massKg;
 		const dvx = axChassis - vz * yawRate;
 		const dvz = azChassis + vx * yawRate;
@@ -79707,13 +85507,13 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 		const nextSpeedMag = Math.hypot(vx, vz);
 		const onSteepHill = Math.abs(trackRes.slopeSin) >= .014;
 		if (isBrakeHeld) {
-			const holdCapacityN = parkActive || sim.parkingBrake || sim.brakeHold ? weightN * .55 : Math.max(weightN * .12, brakeInput * fullSpec.maxBrakeN * .85);
+			const holdCapacityN = parkActive || springBrakeLocked || sim.parkingBrake || sim.brakeHold ? weightN * .55 : Math.max(weightN * .12, brakeInput * effectiveMaxBrakeN * .85);
 			if (nextSpeedMag < .45 && Math.abs(requestedDriveForceN + slopeGravityN) < holdCapacityN) {
 				vx = 0;
 				vz = 0;
 				yawRate = 0;
 			}
-		} else if (nextSpeedMag < .24 && Math.abs(requestedDriveForceN) < 120 && !onSteepHill) {
+		} else if (nextSpeedMag < .24 && Math.abs(requestedDriveForceN) < Math.max(25, weightN * .008) && !onSteepHill) {
 			vx = 0;
 			vz = 0;
 			yawRate = 0;
@@ -79884,8 +85684,9 @@ function stepDrive3DPhysics(prev3d, sim, settings, steerInputRaw, dtSec, traffic
 	}
 	const curbRumble = trackRes.onCurb && Math.abs(vx) > 2 ? Math.sin(distDriven * 5.2) * .016 : trackRes.offRoad && Math.abs(vx) > 2 ? Math.sin(distDriven * 2.8) * .024 + Math.cos(distDriven * 6.1) * .012 : 0;
 	const suspMult = fullSpec.tuning.suspStiffnessMult || 1;
-	const targetPitch = Math.max(-.08, Math.min(.08, longG * chassis.pitchStiffness * suspMult + sim.shiftShock * .024 + curbRumble * .35));
-	const targetRoll = Math.max(-.065, Math.min(.065, latG * chassis.rollStiffness * suspMult * .65));
+	const targetPitch = Math.max(-.08, Math.min(.08, longG * chassis.pitchStiffness * suspMult * (isBike ? 1.15 : 1) + sim.shiftShock * .024 + curbRumble * .35));
+	const bikeMaxLeanRad = fullSpec.id === "CD70-SINGLE" || fullSpec.id === "HARLEY-VTWIN" ? .48 : .72;
+	const targetRoll = isBike ? Math.max(-bikeMaxLeanRad, Math.min(bikeMaxLeanRad, -Math.atan(latG * .85))) : Math.max(-.065, Math.min(.065, latG * chassis.rollStiffness * suspMult * .65));
 	const targetHeave = curbRumble + Math.abs(sim.shiftShock) * .01;
 	const suspFollow = Math.min(1, 12 * clampedDt);
 	pitchRad += (targetPitch - pitchRad) * suspFollow;
@@ -80681,12 +86482,19 @@ function stepTrafficVehicles(vehicles, playerX, playerZ, dtSec, mapId = "CIRCUIT
 function getEngineBayLayout(variant) {
 	switch (variant) {
 		case "2JZ-GTE":
-		case "S54-I6": return "I6";
+		case "S54-I6":
+		case "ACTROS-OM471":
+		case "VOLVO-D16":
+		case "CUMMINS-ISX":
+		case "MAN-TGX-D26": return "I6";
 		case "COYOTE-V8":
 		case "M156-V8":
 		case "POWERSTROKE-V8":
 		case "1LR-V10":
-		case "F140-V12": return "V8";
+		case "F140-V12":
+		case "SCANIA-V8":
+		case "DUCATI-V4":
+		case "HARLEY-VTWIN": return "V8";
 		case "VR38-V6TT": return "V6TT";
 		case "EJ257-BOXER": return "BOXER";
 		case "13B-ROTARY": return "ROTARY";
@@ -80853,6 +86661,94 @@ function getValveCoverConfig(variant) {
 			metalness: .65,
 			roughness: .4
 		};
+		case "ACTROS-OM471": return {
+			label: "OM471 12.8L",
+			baseHex: "#1e293b",
+			textHex: "#e2e8f0",
+			stripeHex: "#38bdf8",
+			metalness: .62,
+			roughness: .46
+		};
+		case "VOLVO-D16": return {
+			label: "VOLVO D16K 750",
+			baseHex: "#1e3a5f",
+			textHex: "#f8fafc",
+			stripeHex: "#94a3b8",
+			metalness: .55,
+			roughness: .44
+		};
+		case "SCANIA-V8": return {
+			label: "SCANIA DC16 V8",
+			baseHex: "#7f1d1d",
+			textHex: "#fde047",
+			stripeHex: "#f59e0b",
+			metalness: .58,
+			roughness: .42
+		};
+		case "CUMMINS-ISX": return {
+			label: "CUMMINS ISX15",
+			baseHex: "#b91c1c",
+			textHex: "#fef08a",
+			stripeHex: "#cbd5e1",
+			metalness: .52,
+			roughness: .48
+		};
+		case "MAN-TGX-D26": return {
+			label: "MAN D2676 I6",
+			baseHex: "#0f766e",
+			textHex: "#f8fafc",
+			stripeHex: "#facc15",
+			metalness: .55,
+			roughness: .46
+		};
+		case "CD70-SINGLE": return {
+			label: "HONDA 72CC",
+			baseHex: "#94a3b8",
+			textHex: "#0f172a",
+			stripeHex: "#dc2626",
+			metalness: .85,
+			roughness: .28
+		};
+		case "HARLEY-VTWIN": return {
+			label: "MILWAUKEE 114",
+			baseHex: "#18181b",
+			textHex: "#f8fafc",
+			stripeHex: "#d4d4d8",
+			metalness: .78,
+			roughness: .24
+		};
+		case "HAYABUSA-1340": return {
+			label: "GSX-R 1340",
+			baseHex: "#334155",
+			textHex: "#fb923c",
+			stripeHex: "#ea580c",
+			metalness: .68,
+			roughness: .36
+		};
+		case "R1-CROSSPLANE": return {
+			label: "CP4 YZF-R1",
+			baseHex: "#1e3a8a",
+			textHex: "#f8fafc",
+			stripeHex: "#38bdf8",
+			metalness: .68,
+			roughness: .35
+		};
+		case "NINJA-ZX10R": return {
+			label: "KAWASAKI ZX-10R",
+			baseHex: "#365314",
+			textHex: "#bef264",
+			stripeHex: "#65a30d",
+			metalness: .64,
+			roughness: .38
+		};
+		case "DUCATI-V4": return {
+			label: "DESMOSEDICI V4",
+			baseHex: "#991b1b",
+			textHex: "#f8fafc",
+			stripeHex: "#cbd5e1",
+			metalness: .65,
+			roughness: .36
+		};
 		default: return {
 			label: "VVT-i 16V",
 			baseHex: "#64748b",
@@ -80876,13 +86772,17 @@ function buildEngineBayAssembly(variant, profile, anisotropy) {
 		materials.push(m);
 		return m;
 	};
+	const spec = getEngineSpec(variant);
+	const isBike = spec.vehicleKind === "BIKE";
 	const L = profile.bodyLengthM;
 	const W = profile.bodyWidthM;
 	const H = profile.bodyHeightM;
-	const groundClear = profile.isTruck ? .38 : .22;
-	const hoodZCenter = -.96 - L * .36 * .5;
+	const groundClear = isBike ? .24 : profile.isTruck ? .44 : .22;
+	const bayRearZ = isBike ? .28 : profile.isTruck ? -L * .14 : -.98;
+	const bayLen = isBike ? .56 : L * .33;
+	const hoodZCenter = bayRearZ - bayLen * .5;
 	const bayFloorY = groundClear + .04;
-	const hoodRimY = groundClear + H * .42;
+	const hoodRimY = isBike ? groundClear + .42 : groundClear + (profile.isTruck ? H * .32 : H * .42);
 	const bayGroup = new Group();
 	bayGroup.position.set(0, 0, 0);
 	const bayWallMat = regMat(new MeshStandardMaterial({
@@ -80940,36 +86840,35 @@ function buildEngineBayAssembly(variant, profile, anisotropy) {
 		roughness: .72,
 		metalness: .12
 	}));
-	const bayInnerW = W * .68;
-	const bayLen = L * .33;
-	const bayRearZ = -.98;
+	const bayInnerW = isBike ? .34 : W * .68;
 	const bayFrontZ = bayRearZ - bayLen;
-	const pan = new Mesh(regGeo(new BoxGeometry(bayInnerW, .04, bayLen)), bayWallMat);
-	pan.position.set(0, bayFloorY, hoodZCenter);
-	bayGroup.add(pan);
-	const firewall = new Mesh(regGeo(new BoxGeometry(bayInnerW + .08, hoodRimY - bayFloorY, .06)), bayWallMat);
-	firewall.position.set(0, (bayFloorY + hoodRimY) * .5, bayRearZ);
-	bayGroup.add(firewall);
-	const sideWallGeo = regGeo(new BoxGeometry(.05, hoodRimY - bayFloorY, bayLen));
-	const leftWall = new Mesh(sideWallGeo, bayWallMat);
-	leftWall.position.set(-bayInnerW * .5, (bayFloorY + hoodRimY) * .5, hoodZCenter);
-	const rightWall = new Mesh(sideWallGeo, bayWallMat);
-	rightWall.position.set(bayInnerW * .5, (bayFloorY + hoodRimY) * .5, hoodZCenter);
-	bayGroup.add(leftWall, rightWall);
-	const towerGeo = regGeo(new CylinderGeometry(.11, .13, .24, 14));
-	const towerL = new Mesh(towerGeo, castBlockMat);
-	towerL.position.set(-bayInnerW * .43, hoodRimY - .14, -1.26);
-	const towerR = new Mesh(towerGeo, castBlockMat);
-	towerR.position.set(bayInnerW * .43, hoodRimY - .14, -1.26);
-	bayGroup.add(towerL, towerR);
-	const spec = getEngineSpec(variant);
-	if (spec.redlineRpm >= 6800 || spec.hasTurbo) {
-		const braceBar = new Mesh(regGeo(new BoxGeometry(bayInnerW * .86, .024, .04)), chromeMat);
-		braceBar.position.set(0, hoodRimY - .01, -1.26);
-		bayGroup.add(braceBar);
+	if (!isBike) {
+		const pan = new Mesh(regGeo(new BoxGeometry(bayInnerW, .04, bayLen)), bayWallMat);
+		pan.position.set(0, bayFloorY, hoodZCenter);
+		bayGroup.add(pan);
+		const firewall = new Mesh(regGeo(new BoxGeometry(bayInnerW + .08, hoodRimY - bayFloorY, .06)), bayWallMat);
+		firewall.position.set(0, (bayFloorY + hoodRimY) * .5, bayRearZ);
+		bayGroup.add(firewall);
+		const sideWallGeo = regGeo(new BoxGeometry(.05, hoodRimY - bayFloorY, bayLen));
+		const leftWall = new Mesh(sideWallGeo, bayWallMat);
+		leftWall.position.set(-bayInnerW * .5, (bayFloorY + hoodRimY) * .5, hoodZCenter);
+		const rightWall = new Mesh(sideWallGeo, bayWallMat);
+		rightWall.position.set(bayInnerW * .5, (bayFloorY + hoodRimY) * .5, hoodZCenter);
+		bayGroup.add(leftWall, rightWall);
+		const towerGeo = regGeo(new CylinderGeometry(.11, .13, .24, 14));
+		const towerL = new Mesh(towerGeo, castBlockMat);
+		towerL.position.set(-bayInnerW * .43, hoodRimY - .14, bayRearZ - .28);
+		const towerR = new Mesh(towerGeo, castBlockMat);
+		towerR.position.set(bayInnerW * .43, hoodRimY - .14, bayRearZ - .28);
+		bayGroup.add(towerL, towerR);
+		if (spec.redlineRpm >= 6800 || spec.hasTurbo) {
+			const braceBar = new Mesh(regGeo(new BoxGeometry(bayInnerW * .86, .024, .04)), chromeMat);
+			braceBar.position.set(0, hoodRimY - .01, bayRearZ - .28);
+			bayGroup.add(braceBar);
+		}
 	}
 	const radZ = bayFrontZ + .09;
-	const radHeight = (hoodRimY - bayFloorY) * .82;
+	const radHeight = (hoodRimY - bayFloorY) * (isBike ? .65 : .82);
 	const radCenterY = bayFloorY + radHeight * .5 + .03;
 	const radCore = new Mesh(regGeo(new BoxGeometry(bayInnerW * .74, radHeight, .065)), chromeMat);
 	radCore.position.set(0, radCenterY, radZ);
@@ -80977,56 +86876,60 @@ function buildEngineBayAssembly(variant, profile, anisotropy) {
 	radTopTank.position.set(0, radCenterY + radHeight * .5, radZ);
 	const radCap = new Mesh(regGeo(new CylinderGeometry(.032, .032, .025, 12)), chromeMat);
 	radCap.position.set(bayInnerW * .26, radCenterY + radHeight * .5 + .032, radZ);
-	bayGroup.add(radCore, radTopTank, radCap);
+	if (!spec.hasCarbChoke) bayGroup.add(radCore, radTopTank, radCap);
 	const createCoolingFan = (offsetX) => {
-		const shroud = new Mesh(regGeo(new TorusGeometry(.145, .016, 8, 20)), darkMetalMat);
+		const shroud = new Mesh(regGeo(new TorusGeometry(isBike ? .095 : .145, .016, 8, 20)), darkMetalMat);
 		shroud.position.set(offsetX, radCenterY, radZ + .048);
-		bayGroup.add(shroud);
+		if (!spec.hasCarbChoke) bayGroup.add(shroud);
 		const fanRotor = new Group();
 		fanRotor.position.set(offsetX, radCenterY, radZ + .052);
 		const hub = new Mesh(regGeo(new CylinderGeometry(.04, .04, .03, 12)), darkMetalMat);
 		hub.rotation.x = Math.PI / 2;
 		fanRotor.add(hub);
-		const bladeGeo = regGeo(new BoxGeometry(.036, .115, .008));
+		const bladeGeo = regGeo(new BoxGeometry(.036, isBike ? .075 : .115, .008));
 		for (let b = 0; b < 7; b++) {
 			const ang = b * Math.PI * 2 / 7;
 			const bladeWrap = new Group();
 			bladeWrap.rotation.z = ang;
 			const blade = new Mesh(bladeGeo, darkMetalMat);
-			blade.position.y = .075;
+			blade.position.y = isBike ? .05 : .075;
 			blade.rotation.y = .48;
 			bladeWrap.add(blade);
 			fanRotor.add(bladeWrap);
 		}
+		fanRotor.visible = !spec.hasCarbChoke;
 		bayGroup.add(fanRotor);
 		return fanRotor;
 	};
-	const fanLeft = createCoolingFan(-.165);
-	const fanRight = createCoolingFan(.165);
-	const battery = new Mesh(regGeo(new BoxGeometry(.22, .18, .16)), darkMetalMat);
-	battery.position.set(-bayInnerW * .36, bayFloorY + .11, -1.12);
-	const redTerm = new Mesh(regGeo(new BoxGeometry(.05, .03, .05)), redAccentMat);
-	redTerm.position.set(-bayInnerW * .32, bayFloorY + .21, -1.1);
-	const coolantTank = new Mesh(regGeo(new BoxGeometry(.13, .14, .15)), regMat(new MeshStandardMaterial({
-		color: 14870768,
-		roughness: .4,
-		transparent: true,
-		opacity: .78
-	})));
-	coolantTank.position.set(bayInnerW * .37, bayFloorY + .12, radZ + .22);
-	const tankCap = new Mesh(regGeo(new CylinderGeometry(.025, .025, .02, 10)), blueCapMat);
-	tankCap.position.set(bayInnerW * .37, bayFloorY + .2, radZ + .22);
-	bayGroup.add(battery, redTerm, coolantTank, tankCap);
-	const upperHose = new Mesh(regGeo(new CylinderGeometry(.022, .022, .34, 10)), hoseMat);
-	upperHose.rotation.x = Math.PI / 2.2;
-	upperHose.rotation.z = -.25;
-	upperHose.position.set(.12, radCenterY + radHeight * .34, radZ + .22);
-	bayGroup.add(upperHose);
+	const fanLeft = createCoolingFan(isBike ? -.075 : -.165);
+	const fanRight = createCoolingFan(isBike ? .075 : .165);
+	if (!isBike) {
+		const battery = new Mesh(regGeo(new BoxGeometry(.22, .18, .16)), darkMetalMat);
+		battery.position.set(-bayInnerW * .36, bayFloorY + .11, bayRearZ - .14);
+		const redTerm = new Mesh(regGeo(new BoxGeometry(.05, .03, .05)), redAccentMat);
+		redTerm.position.set(-bayInnerW * .32, bayFloorY + .21, bayRearZ - .12);
+		const coolantTank = new Mesh(regGeo(new BoxGeometry(.13, .14, .15)), regMat(new MeshStandardMaterial({
+			color: 14870768,
+			roughness: .4,
+			transparent: true,
+			opacity: .78
+		})));
+		coolantTank.position.set(bayInnerW * .37, bayFloorY + .12, radZ + .22);
+		const tankCap = new Mesh(regGeo(new CylinderGeometry(.025, .025, .02, 10)), blueCapMat);
+		tankCap.position.set(bayInnerW * .37, bayFloorY + .2, radZ + .22);
+		bayGroup.add(battery, redTerm, coolantTank, tankCap);
+		const upperHose = new Mesh(regGeo(new CylinderGeometry(.022, .022, .34, 10)), hoseMat);
+		upperHose.rotation.x = Math.PI / 2.2;
+		upperHose.rotation.z = -.25;
+		upperHose.position.set(.12, radCenterY + radHeight * .34, radZ + .22);
+		bayGroup.add(upperHose);
+	}
 	const layout = getEngineBayLayout(variant);
 	const engineMountPivot = new Group();
-	const engineCenterZ = hoodZCenter + .04;
-	const engineMountY = bayFloorY + .12;
+	const engineCenterZ = isBike ? .02 : hoodZCenter + .04;
+	const engineMountY = bayFloorY + (isBike ? .06 : .12);
 	engineMountPivot.position.set(0, engineMountY, engineCenterZ);
+	if (isBike) engineMountPivot.scale.setScalar(.62);
 	bayGroup.add(engineMountPivot);
 	const createOilCap = (px, py, pz) => {
 		const cap = new Mesh(regGeo(new CylinderGeometry(.028, .028, .022, 12)), darkMetalMat);
@@ -82345,7 +88248,7 @@ function createSkyTexture(timeOfDay) {
 	return tex;
 }
 var Drive3DScene = class {
-	constructor(container, initialVariant, roadSurface, timeOfDay, onContextStatusChange, initialMapId = "CIRCUIT") {
+	constructor(container, initialVariant, roadSurface, timeOfDay, onContextStatusChange, initialMapId = "CIRCUIT", initialCargoLoad = "BOBTAIL") {
 		this.disposed = false;
 		this.roadSurfaceCached = "DRY";
 		this.timeOfDayCached = "DAY";
@@ -82362,6 +88265,11 @@ var Drive3DScene = class {
 		this.hoodOpenFrac = 0;
 		this.smoothedRoadPitchRad = 0;
 		this.engineBayHandle = null;
+		this.variantCached = "1ZZ-FE";
+		this.cargoCached = "BOBTAIL";
+		this.isBikeCached = false;
+		this.isSemiCached = false;
+		this.extraSpinWheels = [];
 		this.wheelSteerPivots = [];
 		this.wheelSpinGroups = [];
 		this.wheelBasePositions = [];
@@ -82406,6 +88314,8 @@ var Drive3DScene = class {
 		this.shadowIdleSkip = 0;
 		this.container = container;
 		this.profile = getChassisProfile(initialVariant);
+		this.variantCached = initialVariant;
+		this.cargoCached = initialCargoLoad;
 		this.roadSurfaceCached = roadSurface;
 		this.timeOfDayCached = timeOfDay;
 		this.mapIdCached = initialMapId;
@@ -82484,7 +88394,7 @@ var Drive3DScene = class {
 		this.chassisGroup.add(this.exteriorShellGroup, this.hoodViewGroup);
 		this.carRoot.add(this.chassisGroup);
 		this.scene.add(this.carRoot);
-		this.rebuildVehicle(initialVariant);
+		this.rebuildVehicle(initialVariant, initialCargoLoad);
 		this.trafficGroup = new Group();
 		this.scene.add(this.trafficGroup);
 		this.buildTrafficPool();
@@ -83201,10 +89111,16 @@ var Drive3DScene = class {
 		this.trafficEntries = this.trafficPool.entries;
 		for (let i = 0; i < this.trafficEntries.length; i++) this.trafficGroup.add(this.trafficEntries[i].root);
 	}
-	rebuildVehicle(variant) {
+	rebuildVehicle(variant, truckCargoLoad = this.cargoCached) {
+		this.variantCached = variant;
+		this.cargoCached = truckCargoLoad;
 		this.profile = getChassisProfile(variant);
 		this.shadowDirty = true;
 		const p = this.profile;
+		const isBike = getEngineSpec(variant).vehicleKind === "BIKE";
+		const isSemi = isSemiTruckVariant(variant);
+		this.isBikeCached = isBike;
+		this.isSemiCached = isSemi;
 		if (this.engineBayHandle) {
 			this.chassisGroup.remove(this.engineBayHandle.bayGroup);
 			this.engineBayHandle.geometries.forEach((g) => g.dispose());
@@ -83217,9 +89133,18 @@ var Drive3DScene = class {
 			this.exhaustFlameMat = null;
 		}
 		this.exhaustFlameMeshes = [];
+		this.extraSpinWheels = [];
+		this.hoodPivot = void 0;
+		this.hoodStrutL = void 0;
+		this.hoodStrutR = void 0;
+		this.wiperLeftPivot = void 0;
+		this.wiperRightPivot = void 0;
 		this.exteriorShellGroup.clear();
 		this.hoodViewGroup.clear();
-		this.wheelSteerPivots.forEach((w) => this.carRoot.remove(w));
+		this.wheelSteerPivots.forEach((w) => {
+			this.carRoot.remove(w);
+			this.chassisGroup.remove(w);
+		});
 		this.wheelSteerPivots = [];
 		this.wheelSpinGroups = [];
 		this.wheelBasePositions = [];
@@ -83234,6 +89159,13 @@ var Drive3DScene = class {
 			color: 1448224,
 			roughness: .65,
 			metalness: .18
+		});
+		const glassMat = new MeshPhysicalMaterial({
+			color: 988970,
+			metalness: .15,
+			roughness: .1,
+			transparent: true,
+			opacity: .56
 		});
 		const alloyMat = new MeshStandardMaterial({
 			color: variant === "EJ257-BOXER" ? 14264370 : 13751771,
@@ -83273,126 +89205,8 @@ var Drive3DScene = class {
 		const L = p.bodyLengthM;
 		const W = p.bodyWidthM;
 		const H = p.bodyHeightM;
-		const groundClear = p.isTruck ? .38 : .22;
-		const cowlZ = -.96;
-		const rearTubLen = L * .5 - .96;
-		const rearTubMesh = new Mesh(new BoxGeometry(W, H * .42, rearTubLen), paintMat);
-		rearTubMesh.position.set(0, groundClear + H * .21, cowlZ + rearTubLen * .5);
-		rearTubMesh.castShadow = true;
-		rearTubMesh.receiveShadow = true;
-		this.exteriorShellGroup.add(rearTubMesh);
-		const frontWingLen = Math.max(.6, L * .5 + cowlZ - .14);
-		const fenderWingGeo = new BoxGeometry(W * .16, H * .42, frontWingLen);
-		const fenderWingL = new Mesh(fenderWingGeo, paintMat);
-		fenderWingL.position.set(-W * .42, groundClear + H * .21, cowlZ - frontWingLen * .5);
-		fenderWingL.castShadow = true;
-		const fenderWingR = new Mesh(fenderWingGeo, paintMat);
-		fenderWingR.position.set(W * .42, groundClear + H * .21, cowlZ - frontWingLen * .5);
-		fenderWingR.castShadow = true;
-		this.exteriorShellGroup.add(fenderWingL, fenderWingR);
-		const frontNoseMesh = new Mesh(new BoxGeometry(W, H * .38, .18), paintMat);
-		frontNoseMesh.position.set(0, groundClear + H * .19, -L * .5 + .08);
-		frontNoseMesh.castShadow = true;
-		this.exteriorShellGroup.add(frontNoseMesh);
-		const grilleMesh = new Mesh(new BoxGeometry(W * .64, H * .18, .12), darkTrimMat);
-		grilleMesh.position.set(0, groundClear + H * .17, -L * .5 - .02);
-		this.exteriorShellGroup.add(grilleMesh);
-		const diffMesh = new Mesh(new BoxGeometry(W * .88, H * .15, .14), darkTrimMat);
-		diffMesh.position.set(0, groundClear + H * .09, L * .5 + .02);
-		this.exteriorShellGroup.add(diffMesh);
-		const pipeGeo = new CylinderGeometry(.055, .055, .22, 10);
-		pipeGeo.rotateX(Math.PI / 2);
-		const pipeL = new Mesh(pipeGeo, alloyMat);
-		pipeL.position.set(-W * .3, groundClear + .08, L * .5 + .06);
-		const pipeR = new Mesh(pipeGeo, alloyMat);
-		pipeR.position.set(W * .3, groundClear + .08, L * .5 + .06);
-		this.exteriorShellGroup.add(pipeL, pipeR);
-		const flameGeo = new ConeGeometry(.065, .44, 10);
-		flameGeo.rotateX(Math.PI / 2);
-		flameGeo.translate(0, 0, .22);
-		this.exhaustFlameMat = new MeshBasicMaterial({
-			color: 16747546,
-			transparent: true,
-			opacity: .9,
-			blending: 2,
-			depthWrite: false
-		});
-		const flameL = new Mesh(flameGeo, this.exhaustFlameMat);
-		flameL.position.set(-W * .3, groundClear + .08, L * .5 + .15);
-		flameL.visible = false;
-		const flameR = new Mesh(flameGeo, this.exhaustFlameMat);
-		flameR.position.set(W * .3, groundClear + .08, L * .5 + .15);
-		flameR.visible = false;
-		this.exteriorShellGroup.add(flameL, flameR);
-		this.exhaustFlameMeshes = [flameL, flameR];
-		if (p.isTruck) {
-			const cabMesh = new Mesh(new BoxGeometry(W * .92, H * .42, L * .44), paintMat);
-			cabMesh.position.set(0, groundClear + H * .62, -L * .08);
-			cabMesh.castShadow = true;
-			this.exteriorShellGroup.add(cabMesh);
-			const bedMesh = new Mesh(new BoxGeometry(W * .95, H * .24, L * .34), paintMat);
-			bedMesh.position.set(0, groundClear + H * .45, L * .31);
-			bedMesh.castShadow = true;
-			this.exteriorShellGroup.add(bedMesh);
-		} else {
-			const roofLen = p.isCoupe ? L * .42 : L * .48;
-			const roofMesh = new Mesh(new BoxGeometry(W * .86, H * .34, roofLen), paintMat);
-			roofMesh.position.set(0, groundClear + H * .58, L * .05);
-			roofMesh.castShadow = true;
-			this.exteriorShellGroup.add(roofMesh);
-		}
-		if (p.hasRearWing) {
-			const wingBlade = new Mesh(new BoxGeometry(W * .88, .05, .24), paintMat);
-			wingBlade.position.set(0, groundClear + H * .58, L * .46);
-			const stL = new Mesh(new BoxGeometry(.05, .22, .16), darkTrimMat);
-			stL.position.set(-W * .28, groundClear + H * .48, L * .46);
-			const stR = stL.clone();
-			stR.position.x = W * .28;
-			this.exteriorShellGroup.add(wingBlade, stL, stR);
-		}
-		const hlGeo = new BoxGeometry(.32, .14, .08);
-		const hlL = new Mesh(hlGeo, this.headlightLensMat);
-		hlL.position.set(-W * .36, groundClear + H * .28, -L * .495);
-		const hlR = new Mesh(hlGeo, this.headlightLensMat);
-		hlR.position.set(W * .36, groundClear + H * .28, -L * .495);
-		this.exteriorShellGroup.add(hlL, hlR);
-		const tlGeo = new BoxGeometry(.34, .14, .08);
-		const tlL = new Mesh(tlGeo, this.brakeLightMat);
-		tlL.position.set(-W * .36, groundClear + H * .3, L * .495);
-		const tlR = new Mesh(tlGeo, this.brakeLightMat);
-		tlR.position.set(W * .36, groundClear + H * .3, L * .495);
-		this.exteriorShellGroup.add(tlL, tlR);
-		const revL = new Mesh(new BoxGeometry(.16, .09, .08), this.reverseLightMat);
-		revL.position.set(-W * .2, groundClear + H * .29, L * .496);
-		const revR = revL.clone();
-		revR.position.x = W * .2;
-		this.exteriorShellGroup.add(revL, revR);
-		const sigGeo = new BoxGeometry(.11, .11, .09);
-		const sigL = new Mesh(sigGeo, this.turnLeftMat);
-		sigL.position.set(-W * .44, groundClear + H * .28, L * .496);
-		const sigR = new Mesh(sigGeo, this.turnRightMat);
-		sigR.position.set(W * .44, groundClear + H * .28, L * .496);
-		this.exteriorShellGroup.add(sigL, sigR);
-		this.headlightSpotL = new SpotLight(16774880, 0, 125, Math.PI / 5.5, .48, 1.4);
-		this.headlightSpotL.position.set(-W * .34, groundClear + H * .28, -L * .48);
-		this.headlightSpotL.target.position.set(-W * .28, .1, -L * .5 - 32);
-		this.chassisGroup.add(this.headlightSpotL, this.headlightSpotL.target);
-		this.headlightSpotR = new SpotLight(16774880, 0, 125, Math.PI / 5.5, .48, 1.4);
-		this.headlightSpotR.position.set(W * .34, groundClear + H * .28, -L * .48);
-		this.headlightSpotR.target.position.set(W * .28, .1, -L * .5 - 32);
-		this.chassisGroup.add(this.headlightSpotR, this.headlightSpotR.target);
-		const lf = p.wheelbaseM * (1 - p.frontWeightBias);
-		const lr = p.wheelbaseM * p.frontWeightBias;
-		const halfT = p.trackWidthM * .5;
 		const wR = p.wheelRadiusM;
 		const wW = p.wheelWidthM;
-		const tireGeo = new CylinderGeometry(wR, wR, wW, 24);
-		tireGeo.rotateZ(Math.PI / 2);
-		const rimGeo = new CylinderGeometry(wR * .68, wR * .68, wW + .015, 16);
-		rimGeo.rotateZ(Math.PI / 2);
-		const spokeGeo = new BoxGeometry(wW + .025, wR * 1.18, .055);
-		const discGeo = new CylinderGeometry(wR * .54, wR * .54, .035, 16);
-		discGeo.rotateZ(Math.PI / 2);
 		const tireMat = new MeshStandardMaterial({
 			color: 1118999,
 			roughness: .86
@@ -83402,115 +89216,579 @@ var Drive3DScene = class {
 			metalness: .9,
 			roughness: .28
 		});
-		const caliperMat = new MeshStandardMaterial({
-			color: p.accentHex === 15680580 || p.accentHex === 14427686 ? 14427686 : 4674921,
-			roughness: .35,
-			metalness: .4
-		});
-		const caliperGeo = new BoxGeometry(.08, .14, .11);
-		[
-			[
-				-halfT,
-				wR,
-				-lf
-			],
-			[
-				halfT,
-				wR,
-				-lf
-			],
-			[
-				-halfT,
-				wR,
-				lr
-			],
-			[
-				halfT,
-				wR,
-				lr
-			]
-		].forEach(([cx, cy, cz], idx) => {
-			const steerPivot = new Group();
-			steerPivot.position.set(cx, cy, cz);
-			const spinGroup = new Group();
-			const tireMesh = new Mesh(tireGeo, tireMat);
-			tireMesh.castShadow = true;
-			const rimMesh = new Mesh(rimGeo, alloyMat);
-			const discMesh = new Mesh(discGeo, discMat);
-			spinGroup.add(tireMesh, rimMesh, discMesh);
-			for (let sp = 0; sp < 5; sp++) {
-				const spoke = new Mesh(spokeGeo, alloyMat);
-				spoke.rotation.x = sp * Math.PI / 5;
-				spinGroup.add(spoke);
+		if (isBike) {
+			const lf = p.wheelbaseM * (1 - p.frontWeightBias);
+			const lr = p.wheelbaseM * p.frontWeightBias;
+			const isCruiser = variant === "HARLEY-VTWIN";
+			const isCommuter = variant === "CD70-SINGLE";
+			const frameBeam = new Mesh(new BoxGeometry(.16, .26, p.wheelbaseM * .72), darkTrimMat);
+			frameBeam.position.set(0, .56, .02);
+			frameBeam.castShadow = true;
+			this.exteriorShellGroup.add(frameBeam);
+			const tankMesh = new Mesh(new BoxGeometry(isCruiser ? .34 : isCommuter ? .22 : .32, isCommuter ? .18 : .22, isCruiser ? .58 : isCommuter ? .48 : .52), paintMat);
+			tankMesh.position.set(0, isCommuter ? .78 : .82, -.18);
+			tankMesh.rotation.x = isCommuter ? .04 : .12;
+			tankMesh.castShadow = true;
+			this.hoodViewGroup.add(tankMesh);
+			const seatMesh = new Mesh(new BoxGeometry(isCruiser ? .34 : .26, .12, isCommuter ? .62 : .52), darkTrimMat);
+			seatMesh.position.set(0, isCruiser ? .68 : .76, .36);
+			seatMesh.castShadow = true;
+			this.exteriorShellGroup.add(seatMesh);
+			if (!isCommuter && !isCruiser) {
+				const fairingNose = new Mesh(new BoxGeometry(.42, .36, .44), paintMat);
+				fairingNose.position.set(0, .82, -lf * .72);
+				fairingNose.rotation.x = .25;
+				fairingNose.castShadow = true;
+				const windscreen = new Mesh(new BoxGeometry(.34, .24, .04), glassMat);
+				windscreen.position.set(0, 1.03, -lf * .68);
+				windscreen.rotation.x = -.68;
+				const sideFairL = new Mesh(new BoxGeometry(.06, .34, .58), paintMat);
+				sideFairL.position.set(-.2, .6, -.26);
+				const sideFairR = sideFairL.clone();
+				sideFairR.position.x = .2;
+				this.hoodViewGroup.add(fairingNose, windscreen);
+				this.exteriorShellGroup.add(sideFairL, sideFairR);
+				const tailCowl = new Mesh(new BoxGeometry(.28, .18, .52), paintMat);
+				tailCowl.position.set(0, .84, lr * .72);
+				tailCowl.rotation.x = -.18;
+				this.exteriorShellGroup.add(tailCowl);
+			} else {
+				const fenderF = new Mesh(new BoxGeometry(isCruiser ? .2 : .12, .05, .38), alloyMat);
+				fenderF.position.set(0, wR * 1.95, -lf);
+				const fenderR = new Mesh(new BoxGeometry(isCruiser ? .26 : .14, .06, .48), isCruiser ? paintMat : alloyMat);
+				fenderR.position.set(0, wR * 1.95, lr);
+				this.exteriorShellGroup.add(fenderF, fenderR);
 			}
-			const caliper = new Mesh(caliperGeo, caliperMat);
-			caliper.position.set(idx % 2 === 0 ? .04 : -.04, .04, .14);
-			steerPivot.add(spinGroup, caliper);
-			this.carRoot.add(steerPivot);
-			this.wheelSteerPivots.push(steerPivot);
-			this.wheelSpinGroups.push(spinGroup);
-			this.wheelBasePositions.push(new Vector3(cx, cy, cz));
-		});
-		const hoodLen = L * .36;
-		const hoodHingeY = groundClear + H * .455;
-		const hoodHingeZ = -.96;
-		this.hoodPivot = new Group();
-		this.hoodPivot.position.set(0, hoodHingeY, hoodHingeZ);
-		this.hoodViewGroup.add(this.hoodPivot);
-		const hoodMesh = new Mesh(new BoxGeometry(W * .9, .055, hoodLen), paintMat);
-		hoodMesh.position.set(0, -.025, -hoodLen * .5);
-		hoodMesh.castShadow = true;
-		hoodMesh.receiveShadow = true;
-		this.hoodPivot.add(hoodMesh);
-		const underPad = new Mesh(new BoxGeometry(W * .78, .016, hoodLen * .84), darkTrimMat);
-		underPad.position.set(0, -.056, -hoodLen * .5);
-		this.hoodPivot.add(underPad);
-		const ridgeL = new Mesh(new BoxGeometry(.055, .036, hoodLen * .94), paintMat);
-		ridgeL.position.set(-W * .42, -.005, -hoodLen * .5);
-		const ridgeR = ridgeL.clone();
-		ridgeR.position.x = W * .42;
-		this.hoodPivot.add(ridgeL, ridgeR);
-		if (p.hasHoodScoop) {
-			const scoop = new Mesh(new BoxGeometry(.42, .085, .48), paintMat);
-			scoop.position.set(0, .032, -hoodLen * .4);
-			const scoopMouth = new Mesh(new BoxGeometry(.36, .055, .06), darkTrimMat);
-			scoopMouth.position.set(0, .042, -hoodLen * .4 - .23);
-			this.hoodPivot.add(scoop, scoopMouth);
-		} else if (p.hasHoodVents) {
-			const ventL = new Mesh(new BoxGeometry(.24, .02, .28), darkTrimMat);
-			ventL.position.set(-.34, .008, -hoodLen * .45);
-			const ventR = ventL.clone();
-			ventR.position.x = .34;
-			this.hoodPivot.add(ventL, ventR);
+			const barWidth = isCruiser ? .84 : isCommuter ? .68 : .62;
+			const handlebarGroup = new Group();
+			const forkL = new Mesh(new CylinderGeometry(.022, .022, .68, 10), alloyMat);
+			forkL.position.set(-.1, .32, .08);
+			forkL.rotation.x = -.36;
+			const forkR = forkL.clone();
+			forkR.position.x = .1;
+			const barTube = new Mesh(new CylinderGeometry(.016, .016, barWidth, 10), isCommuter || isCruiser ? alloyMat : darkTrimMat);
+			barTube.rotation.z = Math.PI / 2;
+			barTube.position.set(0, .64, .18);
+			const gripGeo = new CylinderGeometry(.022, .022, .14, 10);
+			gripGeo.rotateZ(Math.PI / 2);
+			const gripL = new Mesh(gripGeo, darkTrimMat);
+			gripL.position.set(-barWidth * .44, .64, .18);
+			const gripR = new Mesh(gripGeo, darkTrimMat);
+			gripR.position.set(barWidth * .44, .64, .18);
+			const dashPod = new Mesh(new BoxGeometry(isCommuter ? .12 : .18, .06, .09), darkTrimMat);
+			dashPod.position.set(0, .66, .07);
+			handlebarGroup.add(forkL, forkR, barTube, gripL, gripR, dashPod);
+			this.hoodViewGroup.add(handlebarGroup);
+			const exhLen = isCruiser ? .92 : isCommuter ? .78 : .48;
+			const muffGeo = new CylinderGeometry(.048, .042, exhLen, 12);
+			muffGeo.rotateX(Math.PI / 2);
+			const muffR = new Mesh(muffGeo, alloyMat);
+			muffR.position.set(isCommuter ? .14 : .19, .34, lr * .52);
+			this.exteriorShellGroup.add(muffR);
+			if (isCruiser || variant === "HAYABUSA-1340") {
+				const muffL = muffR.clone();
+				muffL.position.x = -.19;
+				this.exteriorShellGroup.add(muffL);
+			}
+			const flameGeo = new ConeGeometry(.045, .34, 10);
+			flameGeo.rotateX(Math.PI / 2);
+			flameGeo.translate(0, 0, .17);
+			this.exhaustFlameMat = new MeshBasicMaterial({
+				color: 16747546,
+				transparent: true,
+				opacity: .9,
+				blending: 2,
+				depthWrite: false
+			});
+			const flameR = new Mesh(flameGeo, this.exhaustFlameMat);
+			flameR.position.set(isCommuter ? .14 : .19, .34, lr * .52 + exhLen * .5);
+			flameR.visible = false;
+			this.exteriorShellGroup.add(flameR);
+			this.exhaustFlameMeshes = [flameR];
+			const hlLens = new Mesh(isCommuter || isCruiser ? new CylinderGeometry(.09, .09, .06, 14) : new BoxGeometry(.28, .09, .06), this.headlightLensMat);
+			if (isCommuter || isCruiser) hlLens.rotation.x = Math.PI / 2;
+			hlLens.position.set(0, .78, -lf * .92);
+			const tlLens = new Mesh(new BoxGeometry(.16, .08, .06), this.brakeLightMat);
+			tlLens.position.set(0, .78, lr + .14);
+			const sigGeo = new BoxGeometry(.07, .05, .06);
+			const sigL = new Mesh(sigGeo, this.turnLeftMat);
+			sigL.position.set(-.18, .76, lr + .1);
+			const sigR = new Mesh(sigGeo, this.turnRightMat);
+			sigR.position.set(.18, .76, lr + .1);
+			this.exteriorShellGroup.add(hlLens, tlLens, sigL, sigR);
+			this.headlightSpotL = new SpotLight(16774880, 0, 125, Math.PI / 5, .48, 1.4);
+			this.headlightSpotL.position.set(0, .78, -lf * .9);
+			this.headlightSpotL.target.position.set(0, .1, -lf - 30);
+			this.chassisGroup.add(this.headlightSpotL, this.headlightSpotL.target);
+			this.headlightSpotR = new SpotLight(16774880, 0, 1, Math.PI / 8, .5, 1.4);
+			this.headlightSpotR.position.set(0, .78, -lf * .9);
+			this.headlightSpotR.target.position.set(0, .1, -lf - 30);
+			this.chassisGroup.add(this.headlightSpotR, this.headlightSpotR.target);
+			const tireGeo = new CylinderGeometry(wR, wR, wW, 24);
+			tireGeo.rotateZ(Math.PI / 2);
+			const rimGeo = new CylinderGeometry(wR * .68, wR * .68, wW + .012, 16);
+			rimGeo.rotateZ(Math.PI / 2);
+			const spokeGeo = new BoxGeometry(wW + .02, wR * 1.18, .04);
+			[[
+				0,
+				wR,
+				-lf
+			], [
+				0,
+				wR,
+				lr
+			]].forEach(([cx, cy, cz]) => {
+				const steerPivot = new Group();
+				steerPivot.position.set(cx, cy, cz);
+				const spinGroup = new Group();
+				const tireMesh = new Mesh(tireGeo, tireMat);
+				tireMesh.castShadow = true;
+				const rimMesh = new Mesh(rimGeo, alloyMat);
+				spinGroup.add(tireMesh, rimMesh);
+				for (let sp = 0; sp < 5; sp++) {
+					const spoke = new Mesh(spokeGeo, alloyMat);
+					spoke.rotation.x = sp * Math.PI / 5;
+					spinGroup.add(spoke);
+				}
+				steerPivot.add(spinGroup);
+				this.chassisGroup.add(steerPivot);
+				this.wheelSteerPivots.push(steerPivot);
+				this.wheelSpinGroups.push(spinGroup);
+				this.wheelBasePositions.push(new Vector3(cx, cy, cz));
+			});
+		} else if (isSemi) {
+			const groundClear = .44;
+			const isLongNose = variant === "CUMMINS-ISX";
+			const cabLen = isLongNose ? 2.8 : 2.55;
+			const cabZ = isLongNose ? -.45 : -L * .5 + cabLen * .5 + .15;
+			const frameLen = L * .94;
+			const frameMesh = new Mesh(new BoxGeometry(W * .46, .24, frameLen), darkTrimMat);
+			frameMesh.position.set(0, .72, .1);
+			frameMesh.castShadow = true;
+			this.exteriorShellGroup.add(frameMesh);
+			const tankGeo = new CylinderGeometry(.28, .28, 1.5, 14);
+			tankGeo.rotateX(Math.PI / 2);
+			const tankL = new Mesh(tankGeo, alloyMat);
+			tankL.position.set(-W * .38, .6799999999999999, .3);
+			const tankR = tankL.clone();
+			tankR.position.x = W * .38;
+			this.exteriorShellGroup.add(tankL, tankR);
+			const cabH = H - groundClear - .35;
+			const cabMesh = new Mesh(new BoxGeometry(W * .96, cabH, cabLen), paintMat);
+			cabMesh.position.set(0, .79 + cabH * .5, cabZ);
+			cabMesh.castShadow = true;
+			cabMesh.receiveShadow = true;
+			this.exteriorShellGroup.add(cabMesh);
+			const winGlass = new Mesh(new BoxGeometry(W * .88, cabH * .36, .08), glassMat);
+			winGlass.position.set(0, .79 + cabH * .64, cabZ - cabLen * .5 - .01);
+			const visor = new Mesh(new BoxGeometry(W * .94, .18, .26), paintMat);
+			visor.position.set(0, .79 + cabH * .88, cabZ - cabLen * .5 - .1);
+			this.exteriorShellGroup.add(winGlass, visor);
+			if (isLongNose) {
+				const noseLen = 2.15;
+				const noseMesh = new Mesh(new BoxGeometry(W * .66, 1.38, noseLen), paintMat);
+				noseMesh.position.set(0, 1.49, cabZ - cabLen * .5 - noseLen * .5);
+				noseMesh.castShadow = true;
+				this.hoodViewGroup.add(noseMesh);
+				const chromeGrille = new Mesh(new BoxGeometry(W * .58, 1.15, .1), alloyMat);
+				chromeGrille.position.set(0, 1.46, cabZ - cabLen * .5 - noseLen - .03);
+				this.exteriorShellGroup.add(chromeGrille);
+			} else {
+				const coeGrille = new Mesh(new BoxGeometry(W * .72, cabH * .34, .08), darkTrimMat);
+				coeGrille.position.set(0, 1.32, cabZ - cabLen * .5 - .03);
+				const bumper = new Mesh(new BoxGeometry(W * .98, .44, .24), darkTrimMat);
+				bumper.position.set(0, .66, -L * .5 + .05);
+				this.exteriorShellGroup.add(coeGrille, bumper);
+			}
+			const stackL = new Mesh(new CylinderGeometry(.085, .095, cabH * .92, 12), alloyMat);
+			stackL.position.set(-W * .44, groundClear + cabH * .55, cabZ + cabLen * .5 + .16);
+			const stackR = stackL.clone();
+			stackR.position.x = W * .44;
+			this.exteriorShellGroup.add(stackL, stackR);
+			const flameGeo = new ConeGeometry(.08, .36, 10);
+			this.exhaustFlameMat = new MeshBasicMaterial({
+				color: 16747546,
+				transparent: true,
+				opacity: .7,
+				blending: 2,
+				depthWrite: false
+			});
+			const flameL = new Mesh(flameGeo, this.exhaustFlameMat);
+			flameL.position.set(-W * .44, groundClear + cabH * 1.05, cabZ + cabLen * .5 + .16);
+			flameL.visible = false;
+			this.exteriorShellGroup.add(flameL);
+			this.exhaustFlameMeshes = [flameL];
+			const fifthWheel = new Mesh(new CylinderGeometry(.55, .55, .12, 16), darkTrimMat);
+			fifthWheel.position.set(0, .9199999999999999, L * .25);
+			this.exteriorShellGroup.add(fifthWheel);
+			const frontZ = -L * .5;
+			const rearZ = L * .5;
+			const hlGeo = new BoxGeometry(.36, .16, .08);
+			const hlL = new Mesh(hlGeo, this.headlightLensMat);
+			hlL.position.set(-W * .36, .76, frontZ);
+			const hlR = new Mesh(hlGeo, this.headlightLensMat);
+			hlR.position.set(W * .36, .76, frontZ);
+			const tlGeo = new BoxGeometry(.32, .14, .08);
+			const tlL = new Mesh(tlGeo, this.brakeLightMat);
+			tlL.position.set(-W * .34, .7, rearZ);
+			const tlR = new Mesh(tlGeo, this.brakeLightMat);
+			tlR.position.set(W * .34, .7, rearZ);
+			const sigGeo = new BoxGeometry(.14, .12, .09);
+			const sigL = new Mesh(sigGeo, this.turnLeftMat);
+			sigL.position.set(-W * .45, .7, rearZ);
+			const sigR = new Mesh(sigGeo, this.turnRightMat);
+			sigR.position.set(W * .45, .7, rearZ);
+			this.exteriorShellGroup.add(hlL, hlR, tlL, tlR, sigL, sigR);
+			this.headlightSpotL = new SpotLight(16774880, 0, 140, Math.PI / 5.2, .48, 1.4);
+			this.headlightSpotL.position.set(-W * .36, .76, frontZ);
+			this.headlightSpotL.target.position.set(-W * .28, .1, frontZ - 36);
+			this.chassisGroup.add(this.headlightSpotL, this.headlightSpotL.target);
+			this.headlightSpotR = new SpotLight(16774880, 0, 140, Math.PI / 5.2, .48, 1.4);
+			this.headlightSpotR.position.set(W * .36, .76, frontZ);
+			this.headlightSpotR.target.position.set(W * .28, .1, frontZ - 36);
+			this.chassisGroup.add(this.headlightSpotR, this.headlightSpotR.target);
+			if (truckCargoLoad !== "BOBTAIL") {
+				const trailerLen = truckCargoLoad === "CONTAINER_20FT" ? 8.2 : 12.2;
+				const trailerStartZ = L * .12;
+				const trailerCenterZ = trailerStartZ + trailerLen * .5;
+				const deckY = 1.06;
+				const trailerDeck = new Mesh(new BoxGeometry(2.44, .22, trailerLen), darkTrimMat);
+				trailerDeck.position.set(0, deckY, trailerCenterZ);
+				trailerDeck.castShadow = true;
+				trailerDeck.receiveShadow = true;
+				this.exteriorShellGroup.add(trailerDeck);
+				const trWheelGeo = new CylinderGeometry(.51, .51, .42, 20);
+				trWheelGeo.rotateZ(Math.PI / 2);
+				const trRimGeo = new CylinderGeometry(.32, .32, .44, 14);
+				trRimGeo.rotateZ(Math.PI / 2);
+				const axleOffsets = [trailerStartZ + trailerLen - 2.6, trailerStartZ + trailerLen - 1.3];
+				for (const az of axleOffsets) for (const side of [-1, 1]) {
+					const wGrp = new Group();
+					wGrp.position.set(side * 1.04, .51, az);
+					const tMesh = new Mesh(trWheelGeo, tireMat);
+					tMesh.castShadow = true;
+					const rMesh = new Mesh(trRimGeo, alloyMat);
+					wGrp.add(tMesh, rMesh);
+					this.exteriorShellGroup.add(wGrp);
+					this.extraSpinWheels.push(wGrp);
+				}
+				const trailerRearZ = trailerStartZ + trailerLen;
+				const iccBumper = new Mesh(new BoxGeometry(2.4, .18, .12), alloyMat);
+				iccBumper.position.set(0, .56, trailerRearZ - .06);
+				const trBrkL = new Mesh(tlGeo, this.brakeLightMat);
+				trBrkL.position.set(-.88, deckY, trailerRearZ + .02);
+				const trBrkR = new Mesh(tlGeo, this.brakeLightMat);
+				trBrkR.position.set(.88, deckY, trailerRearZ + .02);
+				const trSigL = new Mesh(sigGeo, this.turnLeftMat);
+				trSigL.position.set(-1.12, deckY, trailerRearZ + .02);
+				const trSigR = new Mesh(sigGeo, this.turnRightMat);
+				trSigR.position.set(1.12, deckY, trailerRearZ + .02);
+				this.exteriorShellGroup.add(iccBumper, trBrkL, trBrkR, trSigL, trSigR);
+				if (truckCargoLoad !== "EMPTY_TRAILER") {
+					const boxLen = truckCargoLoad === "CONTAINER_20FT" ? 6.1 : 11.75;
+					const boxH = 2.68;
+					const boxMat = new MeshStandardMaterial({
+						color: truckCargoLoad === "CONTAINER_20FT" ? 1920728 : truckCargoLoad === "CONTAINER_40FT" ? 14251782 : 8330525,
+						roughness: .48,
+						metalness: .25
+					});
+					const boxMesh = new Mesh(new BoxGeometry(2.44, boxH, boxLen), boxMat);
+					boxMesh.position.set(0, 2.5100000000000002, trailerStartZ + trailerLen - boxLen * .5 - .15);
+					boxMesh.castShadow = true;
+					boxMesh.receiveShadow = true;
+					this.exteriorShellGroup.add(boxMesh);
+					const ribMat = new MeshStandardMaterial({
+						color: 988970,
+						roughness: .65
+					});
+					const ribGeo = new BoxGeometry(2.47, boxH * .88, .08);
+					const numRibs = truckCargoLoad === "CONTAINER_20FT" ? 6 : 11;
+					const boxStartZ = boxMesh.position.z - boxLen * .44;
+					const boxStepZ = boxLen * .88 / Math.max(1, numRibs - 1);
+					for (let ri = 0; ri < numRibs; ri++) {
+						const rib = new Mesh(ribGeo, ribMat);
+						rib.position.set(0, boxMesh.position.y, boxStartZ + ri * boxStepZ);
+						this.exteriorShellGroup.add(rib);
+					}
+				}
+			}
+			const lf = p.wheelbaseM * (1 - p.frontWeightBias);
+			const lr = p.wheelbaseM * p.frontWeightBias;
+			const halfT = p.trackWidthM * .5;
+			const tireGeo = new CylinderGeometry(wR, wR, wW, 24);
+			tireGeo.rotateZ(Math.PI / 2);
+			const rimGeo = new CylinderGeometry(wR * .64, wR * .64, wW + .015, 16);
+			rimGeo.rotateZ(Math.PI / 2);
+			const spokeGeo = new BoxGeometry(wW + .025, wR * 1.1, .065);
+			[
+				[
+					-halfT,
+					wR,
+					-lf
+				],
+				[
+					halfT,
+					wR,
+					-lf
+				],
+				[
+					-halfT,
+					wR,
+					lr
+				],
+				[
+					halfT,
+					wR,
+					lr
+				]
+			].forEach(([cx, cy, cz]) => {
+				const steerPivot = new Group();
+				steerPivot.position.set(cx, cy, cz);
+				const spinGroup = new Group();
+				const tireMesh = new Mesh(tireGeo, tireMat);
+				tireMesh.castShadow = true;
+				const rimMesh = new Mesh(rimGeo, alloyMat);
+				spinGroup.add(tireMesh, rimMesh);
+				for (let sp = 0; sp < 5; sp++) {
+					const spoke = new Mesh(spokeGeo, alloyMat);
+					spoke.rotation.x = sp * Math.PI / 5;
+					spinGroup.add(spoke);
+				}
+				steerPivot.add(spinGroup);
+				this.carRoot.add(steerPivot);
+				this.wheelSteerPivots.push(steerPivot);
+				this.wheelSpinGroups.push(spinGroup);
+				this.wheelBasePositions.push(new Vector3(cx, cy, cz));
+			});
+		} else {
+			const groundClear = p.isTruck ? .38 : .22;
+			const cowlZ = -.96;
+			const rearTubLen = Math.max(1.2, L * .5 - .96);
+			const rearTubMesh = new Mesh(new BoxGeometry(W, H * .42, rearTubLen), paintMat);
+			rearTubMesh.position.set(0, groundClear + H * .21, cowlZ + rearTubLen * .5);
+			rearTubMesh.castShadow = true;
+			rearTubMesh.receiveShadow = true;
+			this.exteriorShellGroup.add(rearTubMesh);
+			const frontWingLen = Math.max(.6, L * .5 + cowlZ - .14);
+			const fenderWingGeo = new BoxGeometry(W * .16, H * .42, frontWingLen);
+			const fenderWingL = new Mesh(fenderWingGeo, paintMat);
+			fenderWingL.position.set(-W * .42, groundClear + H * .21, cowlZ - frontWingLen * .5);
+			fenderWingL.castShadow = true;
+			const fenderWingR = new Mesh(fenderWingGeo, paintMat);
+			fenderWingR.position.set(W * .42, groundClear + H * .21, cowlZ - frontWingLen * .5);
+			fenderWingR.castShadow = true;
+			this.exteriorShellGroup.add(fenderWingL, fenderWingR);
+			const frontNoseMesh = new Mesh(new BoxGeometry(W, H * .38, .18), paintMat);
+			frontNoseMesh.position.set(0, groundClear + H * .19, -L * .5 + .08);
+			frontNoseMesh.castShadow = true;
+			this.exteriorShellGroup.add(frontNoseMesh);
+			const grilleMesh = new Mesh(new BoxGeometry(W * .64, H * .18, .12), darkTrimMat);
+			grilleMesh.position.set(0, groundClear + H * .17, -L * .5 - .02);
+			this.exteriorShellGroup.add(grilleMesh);
+			const diffMesh = new Mesh(new BoxGeometry(W * .88, H * .15, .14), darkTrimMat);
+			diffMesh.position.set(0, groundClear + H * .09, L * .5 + .02);
+			this.exteriorShellGroup.add(diffMesh);
+			const pipeGeo = new CylinderGeometry(.055, .055, .22, 10);
+			pipeGeo.rotateX(Math.PI / 2);
+			const pipeL = new Mesh(pipeGeo, alloyMat);
+			pipeL.position.set(-W * .3, groundClear + .08, L * .5 + .06);
+			const pipeR = new Mesh(pipeGeo, alloyMat);
+			pipeR.position.set(W * .3, groundClear + .08, L * .5 + .06);
+			this.exteriorShellGroup.add(pipeL, pipeR);
+			const flameGeo = new ConeGeometry(.065, .44, 10);
+			flameGeo.rotateX(Math.PI / 2);
+			flameGeo.translate(0, 0, .22);
+			this.exhaustFlameMat = new MeshBasicMaterial({
+				color: 16747546,
+				transparent: true,
+				opacity: .9,
+				blending: 2,
+				depthWrite: false
+			});
+			const flameL = new Mesh(flameGeo, this.exhaustFlameMat);
+			flameL.position.set(-W * .3, groundClear + .08, L * .5 + .15);
+			flameL.visible = false;
+			const flameR = new Mesh(flameGeo, this.exhaustFlameMat);
+			flameR.position.set(W * .3, groundClear + .08, L * .5 + .15);
+			flameR.visible = false;
+			this.exteriorShellGroup.add(flameL, flameR);
+			this.exhaustFlameMeshes = [flameL, flameR];
+			if (p.isTruck) {
+				const cabMesh = new Mesh(new BoxGeometry(W * .92, H * .42, L * .44), paintMat);
+				cabMesh.position.set(0, groundClear + H * .62, -L * .08);
+				cabMesh.castShadow = true;
+				this.exteriorShellGroup.add(cabMesh);
+				const bedMesh = new Mesh(new BoxGeometry(W * .95, H * .24, L * .34), paintMat);
+				bedMesh.position.set(0, groundClear + H * .45, L * .31);
+				bedMesh.castShadow = true;
+				this.exteriorShellGroup.add(bedMesh);
+			} else {
+				const roofLen = p.isCoupe ? L * .42 : L * .48;
+				const roofMesh = new Mesh(new BoxGeometry(W * .86, H * .34, roofLen), paintMat);
+				roofMesh.position.set(0, groundClear + H * .58, L * .05);
+				roofMesh.castShadow = true;
+				this.exteriorShellGroup.add(roofMesh);
+			}
+			if (p.hasRearWing) {
+				const wingBlade = new Mesh(new BoxGeometry(W * .88, .05, .24), paintMat);
+				wingBlade.position.set(0, groundClear + H * .58, L * .46);
+				const stL = new Mesh(new BoxGeometry(.05, .22, .16), darkTrimMat);
+				stL.position.set(-W * .28, groundClear + H * .48, L * .46);
+				const stR = stL.clone();
+				stR.position.x = W * .28;
+				this.exteriorShellGroup.add(wingBlade, stL, stR);
+			}
+			const hlGeo = new BoxGeometry(.32, .14, .08);
+			const hlL = new Mesh(hlGeo, this.headlightLensMat);
+			hlL.position.set(-W * .36, groundClear + H * .28, -L * .495);
+			const hlR = new Mesh(hlGeo, this.headlightLensMat);
+			hlR.position.set(W * .36, groundClear + H * .28, -L * .495);
+			this.exteriorShellGroup.add(hlL, hlR);
+			const tlGeo = new BoxGeometry(.34, .14, .08);
+			const tlL = new Mesh(tlGeo, this.brakeLightMat);
+			tlL.position.set(-W * .36, groundClear + H * .3, L * .495);
+			const tlR = new Mesh(tlGeo, this.brakeLightMat);
+			tlR.position.set(W * .36, groundClear + H * .3, L * .495);
+			this.exteriorShellGroup.add(tlL, tlR);
+			const revL = new Mesh(new BoxGeometry(.16, .09, .08), this.reverseLightMat);
+			revL.position.set(-W * .2, groundClear + H * .29, L * .496);
+			const revR = revL.clone();
+			revR.position.x = W * .2;
+			this.exteriorShellGroup.add(revL, revR);
+			const sigGeo = new BoxGeometry(.11, .11, .09);
+			const sigL = new Mesh(sigGeo, this.turnLeftMat);
+			sigL.position.set(-W * .44, groundClear + H * .28, L * .496);
+			const sigR = new Mesh(sigGeo, this.turnRightMat);
+			sigR.position.set(W * .44, groundClear + H * .28, L * .496);
+			this.exteriorShellGroup.add(sigL, sigR);
+			this.headlightSpotL = new SpotLight(16774880, 0, 125, Math.PI / 5.5, .48, 1.4);
+			this.headlightSpotL.position.set(-W * .34, groundClear + H * .28, -L * .48);
+			this.headlightSpotL.target.position.set(-W * .28, .1, -L * .5 - 32);
+			this.chassisGroup.add(this.headlightSpotL, this.headlightSpotL.target);
+			this.headlightSpotR = new SpotLight(16774880, 0, 125, Math.PI / 5.5, .48, 1.4);
+			this.headlightSpotR.position.set(W * .34, groundClear + H * .28, -L * .48);
+			this.headlightSpotR.target.position.set(W * .28, .1, -L * .5 - 32);
+			this.chassisGroup.add(this.headlightSpotR, this.headlightSpotR.target);
+			const lf = p.wheelbaseM * (1 - p.frontWeightBias);
+			const lr = p.wheelbaseM * p.frontWeightBias;
+			const halfT = p.trackWidthM * .5;
+			const tireGeo = new CylinderGeometry(wR, wR, wW, 24);
+			tireGeo.rotateZ(Math.PI / 2);
+			const rimGeo = new CylinderGeometry(wR * .68, wR * .68, wW + .015, 16);
+			rimGeo.rotateZ(Math.PI / 2);
+			const spokeGeo = new BoxGeometry(wW + .025, wR * 1.18, .055);
+			const discGeo = new CylinderGeometry(wR * .54, wR * .54, .035, 16);
+			discGeo.rotateZ(Math.PI / 2);
+			const caliperMat = new MeshStandardMaterial({
+				color: p.accentHex === 15680580 || p.accentHex === 14427686 ? 14427686 : 4674921,
+				roughness: .35,
+				metalness: .4
+			});
+			const caliperGeo = new BoxGeometry(.08, .14, .11);
+			[
+				[
+					-halfT,
+					wR,
+					-lf
+				],
+				[
+					halfT,
+					wR,
+					-lf
+				],
+				[
+					-halfT,
+					wR,
+					lr
+				],
+				[
+					halfT,
+					wR,
+					lr
+				]
+			].forEach(([cx, cy, cz], idx) => {
+				const steerPivot = new Group();
+				steerPivot.position.set(cx, cy, cz);
+				const spinGroup = new Group();
+				const tireMesh = new Mesh(tireGeo, tireMat);
+				tireMesh.castShadow = true;
+				const rimMesh = new Mesh(rimGeo, alloyMat);
+				const discMesh = new Mesh(discGeo, discMat);
+				spinGroup.add(tireMesh, rimMesh, discMesh);
+				for (let sp = 0; sp < 5; sp++) {
+					const spoke = new Mesh(spokeGeo, alloyMat);
+					spoke.rotation.x = sp * Math.PI / 5;
+					spinGroup.add(spoke);
+				}
+				const caliper = new Mesh(caliperGeo, caliperMat);
+				caliper.position.set(idx % 2 === 0 ? .04 : -.04, .04, .14);
+				steerPivot.add(spinGroup, caliper);
+				this.carRoot.add(steerPivot);
+				this.wheelSteerPivots.push(steerPivot);
+				this.wheelSpinGroups.push(spinGroup);
+				this.wheelBasePositions.push(new Vector3(cx, cy, cz));
+			});
+			const hoodLen = L * .36;
+			const hoodHingeY = groundClear + H * .455;
+			const hoodHingeZ = -.96;
+			this.hoodPivot = new Group();
+			this.hoodPivot.position.set(0, hoodHingeY, hoodHingeZ);
+			this.hoodViewGroup.add(this.hoodPivot);
+			const hoodMesh = new Mesh(new BoxGeometry(W * .9, .055, hoodLen), paintMat);
+			hoodMesh.position.set(0, -.025, -hoodLen * .5);
+			hoodMesh.castShadow = true;
+			hoodMesh.receiveShadow = true;
+			this.hoodPivot.add(hoodMesh);
+			const underPad = new Mesh(new BoxGeometry(W * .78, .016, hoodLen * .84), darkTrimMat);
+			underPad.position.set(0, -.056, -hoodLen * .5);
+			this.hoodPivot.add(underPad);
+			const ridgeL = new Mesh(new BoxGeometry(.055, .036, hoodLen * .94), paintMat);
+			ridgeL.position.set(-W * .42, -.005, -hoodLen * .5);
+			const ridgeR = ridgeL.clone();
+			ridgeR.position.x = W * .42;
+			this.hoodPivot.add(ridgeL, ridgeR);
+			if (p.hasHoodScoop) {
+				const scoop = new Mesh(new BoxGeometry(.42, .085, .48), paintMat);
+				scoop.position.set(0, .032, -hoodLen * .4);
+				const scoopMouth = new Mesh(new BoxGeometry(.36, .055, .06), darkTrimMat);
+				scoopMouth.position.set(0, .042, -hoodLen * .4 - .23);
+				this.hoodPivot.add(scoop, scoopMouth);
+			} else if (p.hasHoodVents) {
+				const ventL = new Mesh(new BoxGeometry(.24, .02, .28), darkTrimMat);
+				ventL.position.set(-.34, .008, -hoodLen * .45);
+				const ventR = ventL.clone();
+				ventR.position.x = .34;
+				this.hoodPivot.add(ventL, ventR);
+			}
+			const strutGeo = new CylinderGeometry(.014, .014, .56, 8);
+			const strutMat = new MeshStandardMaterial({
+				color: 1976635,
+				metalness: .75,
+				roughness: .3
+			});
+			this.hoodStrutL = new Mesh(strutGeo, strutMat);
+			this.hoodStrutL.position.set(-W * .36, hoodHingeY + .18, -1.3);
+			this.hoodStrutL.rotation.x = .42;
+			this.hoodStrutL.visible = false;
+			this.hoodStrutR = this.hoodStrutL.clone();
+			this.hoodStrutR.position.x = W * .36;
+			this.hoodStrutR.visible = false;
+			this.hoodViewGroup.add(this.hoodStrutL, this.hoodStrutR);
+			const cowlPanel = new Mesh(new BoxGeometry(W * .92, .035, .14), darkTrimMat);
+			cowlPanel.position.set(0, hoodHingeY + .015, -.92);
+			const wiperBladeGeo = new BoxGeometry(.54, .014, .016);
+			this.wiperLeftPivot = new Group();
+			this.wiperLeftPivot.position.set(-.34, hoodHingeY + .038, -.9);
+			const wL = new Mesh(wiperBladeGeo, darkTrimMat);
+			wL.position.x = .27;
+			this.wiperLeftPivot.add(wL);
+			this.wiperRightPivot = new Group();
+			this.wiperRightPivot.position.set(.06, hoodHingeY + .038, -.9);
+			const wRBlade = new Mesh(wiperBladeGeo, darkTrimMat);
+			wRBlade.position.x = .27;
+			this.wiperRightPivot.add(wRBlade);
+			this.hoodViewGroup.add(cowlPanel, this.wiperLeftPivot, this.wiperRightPivot);
 		}
-		const strutGeo = new CylinderGeometry(.014, .014, .56, 8);
-		const strutMat = new MeshStandardMaterial({
-			color: 1976635,
-			metalness: .75,
-			roughness: .3
-		});
-		this.hoodStrutL = new Mesh(strutGeo, strutMat);
-		this.hoodStrutL.position.set(-W * .36, hoodHingeY + .18, -1.3);
-		this.hoodStrutL.rotation.x = .42;
-		this.hoodStrutL.visible = false;
-		this.hoodStrutR = this.hoodStrutL.clone();
-		this.hoodStrutR.position.x = W * .36;
-		this.hoodStrutR.visible = false;
-		this.hoodViewGroup.add(this.hoodStrutL, this.hoodStrutR);
-		const cowlPanel = new Mesh(new BoxGeometry(W * .92, .035, .14), darkTrimMat);
-		cowlPanel.position.set(0, hoodHingeY + .015, -.92);
-		const wiperBladeGeo = new BoxGeometry(.54, .014, .016);
-		this.wiperLeftPivot = new Group();
-		this.wiperLeftPivot.position.set(-.34, hoodHingeY + .038, -.9);
-		const wL = new Mesh(wiperBladeGeo, darkTrimMat);
-		wL.position.x = .27;
-		this.wiperLeftPivot.add(wL);
-		this.wiperRightPivot = new Group();
-		this.wiperRightPivot.position.set(.06, hoodHingeY + .038, -.9);
-		const wRBlade = new Mesh(wiperBladeGeo, darkTrimMat);
-		wRBlade.position.x = .27;
-		this.wiperRightPivot.add(wRBlade);
-		this.hoodViewGroup.add(cowlPanel, this.wiperLeftPivot, this.wiperRightPivot);
 		this.engineBayHandle = buildEngineBayAssembly(variant, p, this.anisotropy);
 		this.chassisGroup.add(this.engineBayHandle.bayGroup);
 	}
@@ -83545,7 +89823,7 @@ var Drive3DScene = class {
 		const safeHoodDt = Math.max(.001, Math.min(.05, dt));
 		this.hoodOpenFrac += (targetHoodOpen - this.hoodOpenFrac) * (1 - Math.exp(-8.5 * safeHoodDt));
 		if (this.hoodOpenFrac < .002 && targetHoodOpen === 0) this.hoodOpenFrac = 0;
-		if (this.hoodPivot) {
+		if (this.hoodPivot && this.hoodStrutL && this.hoodStrutR) {
 			this.hoodPivot.rotation.x = -.075 + this.hoodOpenFrac * .835;
 			const showStruts = this.hoodOpenFrac > .08;
 			this.hoodStrutL.visible = showStruts;
@@ -83559,7 +89837,7 @@ var Drive3DScene = class {
 			}
 		}
 		if (this.engineBayHandle) {
-			this.engineBayHandle.bayGroup.visible = cameraMode === "ENGINE_BAY" || this.hoodOpenFrac > .03;
+			this.engineBayHandle.bayGroup.visible = this.isBikeCached || cameraMode === "ENGINE_BAY" || this.hoodOpenFrac > .03;
 			if (this.engineBayHandle.bayGroup.visible) updateEngineBayPhysics(this.engineBayHandle, sim, drive3d, dt);
 		}
 		this.trafficGroup.visible = trafficEnabled && Boolean(trafficVehicles && trafficVehicles.length > 0);
@@ -83608,24 +89886,45 @@ var Drive3DScene = class {
 			this.shadowDirty = false;
 			this.shadowIdleSkip = 0;
 		}
-		for (let i = 0; i < 4; i++) {
-			const steerPivot = this.wheelSteerPivots[i];
-			const spinGroup = this.wheelSpinGroups[i];
-			const basePos = this.wheelBasePositions[i];
-			if (!steerPivot || !spinGroup || !basePos) continue;
-			steerPivot.position.y = basePos.y + drive3d.wheelCompressionM[i];
-			if (i < 2) steerPivot.rotation.y = -drive3d.steerAngleRad;
-			spinGroup.rotation.x = -drive3d.wheelSpinRad;
+		if (this.isBikeCached) {
+			const fSteer = this.wheelSteerPivots[0];
+			const fSpin = this.wheelSpinGroups[0];
+			const fBase = this.wheelBasePositions[0];
+			if (fSteer && fSpin && fBase) {
+				fSteer.position.y = fBase.y + drive3d.wheelCompressionM[0];
+				fSteer.rotation.y = -drive3d.steerAngleRad;
+				fSpin.rotation.x = -drive3d.wheelSpinRad;
+			}
+			const rSteer = this.wheelSteerPivots[1];
+			const rSpin = this.wheelSpinGroups[1];
+			const rBase = this.wheelBasePositions[1];
+			if (rSteer && rSpin && rBase) {
+				rSteer.position.y = rBase.y + drive3d.wheelCompressionM[2];
+				rSpin.rotation.x = -drive3d.wheelSpinRad;
+			}
+		} else {
+			for (let i = 0; i < 4; i++) {
+				const steerPivot = this.wheelSteerPivots[i];
+				const spinGroup = this.wheelSpinGroups[i];
+				const basePos = this.wheelBasePositions[i];
+				if (!steerPivot || !spinGroup || !basePos) continue;
+				steerPivot.position.y = basePos.y + drive3d.wheelCompressionM[i];
+				if (i < 2) steerPivot.rotation.y = -drive3d.steerAngleRad;
+				spinGroup.rotation.x = -drive3d.wheelSpinRad;
+			}
+			for (let ei = 0; ei < this.extraSpinWheels.length; ei++) this.extraSpinWheels[ei].rotation.x = -drive3d.wheelSpinRad;
 		}
 		const isIgnOn = sim.ignition === "ON" || sim.ignition === "START";
-		if (roadSurface !== "DRY" && isIgnOn) {
-			this.wiperPhase = (this.wiperPhase + dt * (roadSurface === "WET" ? 3.8 : 2.6)) % (Math.PI * 2);
-			const wipeAngle = (Math.sin(this.wiperPhase) * .5 + .5) * 1.12;
-			this.wiperLeftPivot.rotation.z = wipeAngle;
-			this.wiperRightPivot.rotation.z = wipeAngle;
-		} else {
-			this.wiperLeftPivot.rotation.z = 0;
-			this.wiperRightPivot.rotation.z = 0;
+		if (this.wiperLeftPivot && this.wiperRightPivot) {
+			if (roadSurface !== "DRY" && isIgnOn) {
+				this.wiperPhase = (this.wiperPhase + dt * (roadSurface === "WET" ? 3.8 : 2.6)) % (Math.PI * 2);
+				const wipeAngle = (Math.sin(this.wiperPhase) * .5 + .5) * 1.12;
+				this.wiperLeftPivot.rotation.z = wipeAngle;
+				this.wiperRightPivot.rotation.z = wipeAngle;
+			} else {
+				this.wiperLeftPivot.rotation.z = 0;
+				this.wiperRightPivot.rotation.z = 0;
+			}
 		}
 		const lowLit = sim.headlightMode === "LOW" || sim.headlightMode === "AUTO" && isIgnOn;
 		const highLit = flashActive || lowLit && isIgnOn && sim.highBeam;
@@ -83633,15 +89932,15 @@ var Drive3DScene = class {
 		const beamIntensity = flashActive ? 130 : highLit ? 95 : lowLit ? 55 : parkLit ? 14 : 0;
 		const beamDist = highLit ? 205 : 120;
 		this.headlightSpotL.intensity = beamIntensity;
-		this.headlightSpotR.intensity = beamIntensity;
+		this.headlightSpotR.intensity = this.isBikeCached ? 0 : beamIntensity;
 		this.headlightSpotL.distance = beamDist;
 		this.headlightSpotR.distance = beamDist;
 		this.headlightSpotL.angle = highLit ? Math.PI / 4 : Math.PI / 5.5;
 		this.headlightSpotR.angle = highLit ? Math.PI / 4 : Math.PI / 5.5;
 		this.headlightLensMat.emissiveIntensity = flashActive ? 5.6 : highLit ? 4.8 : lowLit ? 3.2 : parkLit ? 1.4 : .08;
-		const brakingNow = sim.brake > .08 || sim.brakeHold || sim.parkingBrake;
+		const brakingNow = sim.brake > .08 || sim.brakeHold || sim.parkingBrake || Boolean(sim.springBrakeApplied);
 		this.brakeLightMat.emissiveIntensity = brakingNow ? 4 : parkLit ? 1.35 : .08;
-		this.reverseLightMat.emissiveIntensity = isIgnOn && sim.gearSelector === "R" ? 3.4 : 0;
+		this.reverseLightMat.emissiveIntensity = !this.isBikeCached && isIgnOn && sim.gearSelector === "R" ? 3.4 : 0;
 		this.turnLeftMat.emissiveIntensity = sim.flasherPhaseOn && (sim.hazardOn || isIgnOn && sim.turnSignal === "LEFT") ? 3.8 : 0;
 		this.turnRightMat.emissiveIntensity = sim.flasherPhaseOn && (sim.hazardOn || isIgnOn && sim.turnSignal === "RIGHT") ? 3.8 : 0;
 		if (sim.engineSteamIntensity > .06 && Math.random() < Math.min(.85, sim.engineSteamIntensity * .72)) {
@@ -83663,8 +89962,8 @@ var Drive3DScene = class {
 			const hotBrakeSmoke = (drive3d.brakeTempC ?? 25) > 460 && sim.brake > .08;
 			const spawnProb = Math.min(1, (drive3d.tireSquealLevel + sim.tireSmokeAmount + (hotBrakeSmoke ? .55 : 0)) * .75);
 			if (Math.random() < spawnProb) {
-				const startIdx = !hotBrakeSmoke && (sim.wheelSlipRatio > .08 || drive3d.rearOversteerRatio > drive3d.frontUndersteerRatio) ? 2 : 0;
-				const corner = this.wheelBasePositions[startIdx + (Math.random() > .5 ? 1 : 0)];
+				const isRearSpin = !hotBrakeSmoke && (sim.wheelSlipRatio > .08 || drive3d.rearOversteerRatio > drive3d.frontUndersteerRatio);
+				const corner = this.isBikeCached ? this.wheelBasePositions[isRearSpin ? 1 : 0] : this.wheelBasePositions[(isRearSpin ? 2 : 0) + (Math.random() > .5 ? 1 : 0)];
 				if (corner) {
 					_v1.copy(corner);
 					_v1.y = hotBrakeSmoke ? .34 : .18;
@@ -83679,7 +89978,7 @@ var Drive3DScene = class {
 					p.vz = (Math.random() - .5) * 1.4;
 					p.life = .001;
 					p.maxLife = hotBrakeSmoke ? .72 + Math.random() * .45 : .55 + Math.random() * .45;
-					p.scale = hotBrakeSmoke ? .28 : .35;
+					p.scale = this.isBikeCached ? .22 : hotBrakeSmoke ? .28 : .35;
 				}
 			}
 		}
@@ -83707,7 +90006,7 @@ var Drive3DScene = class {
 		}
 		this.smokeInstancedMesh.instanceMatrix.needsUpdate = true;
 		const p = this.profile;
-		const groundClear = p.isTruck ? .38 : .22;
+		const groundClear = this.isBikeCached ? .24 : this.isSemiCached ? .44 : p.isTruck ? .38 : .22;
 		const camCfg = cameraSettings ?? {
 			fovOffset: 0,
 			seatZOffset: 0,
@@ -83722,9 +90021,9 @@ var Drive3DScene = class {
 			this.hoodViewGroup.visible = true;
 			const aspect = Math.max(.45, this.camera.aspect || 1.6);
 			const isNarrow = aspect < 1.15;
-			const camX = (p.isRhd ? 1 : -1) * .14;
-			const camY = groundClear + (p.isTruck ? 1.28 : 1.06) + camCfg.seatYOffset;
-			const camZ = -.18 + camCfg.seatZOffset;
+			const camX = this.isBikeCached ? 0 : (p.isRhd ? 1 : -1) * (this.isSemiCached ? .56 : .14);
+			const camY = groundClear + (this.isBikeCached ? 1.04 : this.isSemiCached ? 2.15 : p.isTruck ? 1.28 : 1.06) + camCfg.seatYOffset;
+			const camZ = (this.isBikeCached ? .12 : this.isSemiCached ? -1.45 : -.18) + camCfg.seatZOffset;
 			_v1.set(camX, camY, camZ);
 			this.chassisGroup.localToWorld(_v1);
 			this.camera.position.copy(_v1);
@@ -83742,11 +90041,13 @@ var Drive3DScene = class {
 		} else if (cameraMode === "HOOD") {
 			this.exteriorShellGroup.visible = false;
 			this.hoodViewGroup.visible = true;
-			_v1.set(0, groundClear + p.bodyHeightM * .62 + camCfg.seatYOffset * .5, -.78);
+			const hoodCamY = this.isBikeCached ? groundClear + .85 : this.isSemiCached ? groundClear + 1.85 : groundClear + p.bodyHeightM * .62;
+			const hoodCamZ = this.isBikeCached ? -.25 : this.isSemiCached ? -p.bodyLengthM * .36 : -.78;
+			_v1.set(0, hoodCamY + camCfg.seatYOffset * .5, hoodCamZ);
 			this.chassisGroup.localToWorld(_v1);
 			this.camera.position.copy(_v1);
 			const pitchOffsetY = Math.tan(camCfg.lookPitchDeg * Math.PI / 180) * 28;
-			_v2.set(0, groundClear + p.bodyHeightM * .34 + pitchOffsetY, -28);
+			_v2.set(0, (this.isBikeCached ? .68 : groundClear + p.bodyHeightM * .34) + pitchOffsetY, -28);
 			this.chassisGroup.localToWorld(_v2);
 			this.camera.lookAt(_v2);
 			const targetFov = Math.max(50, Math.min(108, 72 + camCfg.fovOffset + Math.min(10, drive3d.worldSpeedKmh / 240 * 10)));
@@ -83757,15 +90058,16 @@ var Drive3DScene = class {
 		} else if (cameraMode === "ENGINE_BAY") {
 			this.exteriorShellGroup.visible = true;
 			this.hoodViewGroup.visible = true;
-			const bayCenterZ = -.96 - p.bodyLengthM * .18;
-			const bayCenterY = groundClear + p.bodyHeightM * .28;
+			const bayCenterZ = this.isBikeCached ? .02 : this.isSemiCached ? -p.bodyLengthM * .25 : -.96 - p.bodyLengthM * .18;
+			const bayCenterY = this.isBikeCached ? .45 : groundClear + p.bodyHeightM * .28;
+			const zoomDist = this.isBikeCached ? this.bayZoomDist * .68 : this.isSemiCached ? this.bayZoomDist * 1.45 : this.bayZoomDist;
 			_v2.set(0, bayCenterY, bayCenterZ);
 			this.chassisGroup.localToWorld(_v2);
 			const cosP = Math.cos(this.bayOrbitPitch);
 			const sinP = Math.sin(this.bayOrbitPitch);
-			const localCamX = Math.sin(this.bayOrbitYaw) * cosP * this.bayZoomDist;
-			const localCamY = bayCenterY + sinP * this.bayZoomDist;
-			const localCamZ = bayCenterZ - Math.cos(this.bayOrbitYaw) * cosP * this.bayZoomDist;
+			const localCamX = Math.sin(this.bayOrbitYaw) * cosP * zoomDist;
+			const localCamY = bayCenterY + sinP * zoomDist;
+			const localCamZ = bayCenterZ - Math.cos(this.bayOrbitYaw) * cosP * zoomDist;
 			_v1.set(localCamX, localCamY, localCamZ);
 			this.carRoot.localToWorld(_v1);
 			if (!this.bayCamInitialized) {
@@ -83788,12 +90090,14 @@ var Drive3DScene = class {
 		} else {
 			this.exteriorShellGroup.visible = true;
 			this.hoodViewGroup.visible = true;
-			const camDist = (p.isTruck ? 6.8 : 5.6) * camCfg.chaseDistScale;
-			const camHeight = (p.isTruck ? 2.6 : 1.95) + camCfg.seatYOffset * 2.5;
+			const baseChaseDist = this.isBikeCached ? 3.75 : this.isSemiCached ? this.cargoCached === "BOBTAIL" ? 8.8 : this.cargoCached === "CONTAINER_20FT" ? 14.5 : 17.5 : p.isTruck ? 6.8 : 5.6;
+			const baseChaseHeight = this.isBikeCached ? 1.48 : this.isSemiCached ? this.cargoCached === "BOBTAIL" ? 3.6 : 4.8 : p.isTruck ? 2.6 : 1.95;
+			const camDist = baseChaseDist * camCfg.chaseDistScale;
+			const camHeight = baseChaseHeight + camCfg.seatYOffset * 2.5;
 			_v1.set(0, camHeight, camDist);
 			this.carRoot.localToWorld(_v1);
 			const pitchOffsetY = Math.tan(camCfg.lookPitchDeg * Math.PI / 180) * 8;
-			_v2.set(0, (p.isTruck ? 1.3 : .92) + pitchOffsetY, -6);
+			_v2.set(0, (this.isBikeCached ? .78 : this.isSemiCached ? 2.1 : p.isTruck ? 1.3 : .92) + pitchOffsetY, -6);
 			this.carRoot.localToWorld(_v2);
 			if (!this.chaseInitialized) {
 				this.chaseCamPos.copy(_v1);
@@ -83945,7 +90249,7 @@ function formatLapTime(sec) {
 	const rem = sec % 60;
 	return `${mins}:${rem < 10 ? "0" : ""}${rem.toFixed(1)}`;
 }
-var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, roadSurface, speedUnit, ambientTempC, removeSpeedLimiter, windowCrack, mods, onOpenGarage, cameraMode, timeOfDay, mapId, steerStyle, gyroSensitivity = 1, cameraSettings, steerInput, trafficVehicles, trafficEnabled, trafficIntensity, trafficManiacs, registerRenderCallback, onSteerChange, onSteerActiveChange, onCameraModeChange, onTimeOfDayChange, onMapChange, onTurnOffAllLights, onSteerStyleChange, onGyroSensitivityChange, onUpdateCameraSettings, onResetCameraSettings, onRoadSurfaceChange, onToggleTraffic, onTrafficIntensityChange, onTrafficManiacsChange, onResetTrack, onThrottleChange, onBrakeChange, onClutchChange, onSelectGear, onPaddleShift, onToggleParkingBrake, onToggleBrakeHold, onInsertKey, onRemoveKey, onSetIgnition, onCrankStart, onCrankEnd, onToggleTurn, onToggleHazard, onSetHeadlightMode, onToggleHighBeam, onToggleFogLights, onJumpStart, onRebuildEngine, onRefuel, onColdSoak, onStepWindow, onOpenTripComputer, onOpenAc, onToggleOdoMode, onResetTrip, onToggleSeatbelt, onToggleDoor, onResetFuelAvg, onToggleTcs, onToggleEsp, onSetTransferCaseMode, onToggleDiffLock, onToggleBrandMode, onToggleZeroToHundred, bloomIntensity = 1.25, motionBlurIntensity = 1.3, flashActive = false, hornActive = false, onFlashStart, onFlashEnd, onHornStart, onHornEnd, onUpdateSettings }) => {
+var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, roadSurface, speedUnit, ambientTempC, removeSpeedLimiter, windowCrack, mods, onOpenGarage, cameraMode, timeOfDay, mapId, steerStyle, gyroSensitivity = 1, cameraSettings, steerInput, trafficVehicles, trafficEnabled, trafficIntensity, trafficManiacs, registerRenderCallback, onSteerChange, onSteerActiveChange, onCameraModeChange, onTimeOfDayChange, onMapChange, onTurnOffAllLights, onSteerStyleChange, onGyroSensitivityChange, onUpdateCameraSettings, onResetCameraSettings, onRoadSurfaceChange, onToggleTraffic, onTrafficIntensityChange, onTrafficManiacsChange, onResetTrack, onThrottleChange, onBrakeChange, onClutchChange, onSelectGear, onPaddleShift, onToggleParkingBrake, onToggleBrakeHold, onInsertKey, onRemoveKey, onSetIgnition, onCrankStart, onCrankEnd, onToggleTurn, onToggleHazard, onSetHeadlightMode, onToggleHighBeam, onToggleFogLights, onJumpStart, onKickStroke, onKickLeverPos, onSetChoke, truckCargoLoad = "BOBTAIL", onSetTruckCargo, onSetTruckDriveMode, onSetRetarderStage, onRebuildEngine, onRefuel, onColdSoak, onStepWindow, onOpenTripComputer, onOpenAc, onToggleOdoMode, onResetTrip, onToggleSeatbelt, onToggleDoor, onResetFuelAvg, onToggleTcs, onToggleEsp, onSetTransferCaseMode, onToggleDiffLock, onToggleBrandMode, onToggleZeroToHundred, bloomIntensity = 1.25, motionBlurIntensity = 1.3, flashActive = false, hornActive = false, onFlashStart, onFlashEnd, onHornStart, onHornEnd, onUpdateSettings }) => {
 	const mountRef = (0, import_react.useRef)(null);
 	const sceneRef = (0, import_react.useRef)(null);
 	const isPhoneLandscape = usePhoneLandscape();
@@ -84039,7 +90343,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 	(0, import_react.useEffect)(() => {
 		const container = mountRef.current;
 		if (!container) return;
-		const scene = new Drive3DScene(container, engineVariant, roadSurfaceRef.current, timeOfDayRef.current, (lost) => setContextLost(lost), mapId);
+		const scene = new Drive3DScene(container, engineVariant, roadSurfaceRef.current, timeOfDayRef.current, (lost) => setContextLost(lost), mapId, truckCargoLoad);
 		sceneRef.current = scene;
 		scene.updateAndRender(drive3dState, simState, cameraModeRef.current, timeOfDayRef.current, roadSurfaceRef.current, speedUnitRef.current, .016, trafficVehiclesRef.current, trafficEnabledRef.current, cameraSettingsRef.current, hoodOpenRef.current, bloomIntensityRef.current, motionBlurIntensityRef.current, flashActiveRef.current, bottomDockFracRef.current);
 		registerRenderCallback((next3d, nextSim, dt) => {
@@ -84052,12 +90356,14 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 		};
 	}, [registerRenderCallback]);
 	const prevVariantRef = (0, import_react.useRef)(engineVariant);
+	const prevCargoRef = (0, import_react.useRef)(truckCargoLoad);
 	(0, import_react.useEffect)(() => {
-		if (prevVariantRef.current !== engineVariant) {
+		if (prevVariantRef.current !== engineVariant || prevCargoRef.current !== truckCargoLoad) {
 			prevVariantRef.current = engineVariant;
-			sceneRef.current?.rebuildVehicle(engineVariant);
+			prevCargoRef.current = truckCargoLoad;
+			sceneRef.current?.rebuildVehicle(engineVariant, truckCargoLoad);
 		}
-	}, [engineVariant]);
+	}, [engineVariant, truckCargoLoad]);
 	const prevMapIdRef = (0, import_react.useRef)(mapId);
 	(0, import_react.useEffect)(() => {
 		if (prevMapIdRef.current !== mapId) {
@@ -84287,7 +90593,9 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 	const spec = getEngineSpec(engineVariant);
 	const tunedSpec = getTunedEngineSpec(engineVariant, "STOCK", mods);
 	const isModdedCar = !areGarageModsStock(mods);
-	const isManual = simState.transmissionType === "5MT" || simState.transmissionType === "6MT";
+	const isBike = spec.vehicleKind === "BIKE";
+	const isSemi = isSemiTruckVariant(engineVariant);
+	const isManual = simState.transmissionType === "4MT" || simState.transmissionType === "5MT" || simState.transmissionType === "6MT" || simState.transmissionType === "16MT";
 	const showClutchPedal = isManual && manualControlMode === "CLUTCH";
 	const redlineRpm = tunedSpec.redlineRpm;
 	const rpmPct = Math.min(100, simState.rpm / (redlineRpm * 1.08) * 100);
@@ -84341,7 +90649,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 	};
 	const wheelDisplayDeg = steerInput * 450;
 	const roundedWheelDeg = Math.round(wheelDisplayDeg);
-	const fanStatusText = isPowered && (simState.acCompressorEngaged || simState.coolantTempC >= 86) ? "Fan On" : drive3dState.worldSpeedKmh > 25 ? "Ram Air" : "Fan Idle";
+	const fanStatusText = isPowered && (!isBike && simState.acCompressorEngaged || simState.coolantTempC >= 86) ? "Fan On" : drive3dState.worldSpeedKmh > 25 ? "Ram Air" : "Fan Idle";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "relative flex-1 w-full min-h-0 overflow-hidden bg-[#06090f] select-none flex flex-col touch-none overscroll-none",
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -84428,7 +90736,13 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 							className: `touch-pan-x min-h-[28px] px-2 rounded border text-[10px] font-bold shrink-0 whitespace-nowrap cursor-pointer ${isPowered ? "bg-sky-500/25 border-sky-400/55 text-sky-200" : "bg-white/[0.06] border-white/12 text-slate-300"}`,
 							children: isPowered ? "IGN ON" : "OFF"
 						}),
-						!simState.isRunning && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						!simState.isRunning && (spec.hasKickStarter ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							...scrollSafePointerButton(() => setDrawerOpen(true)),
+							title: "Open Kick Starter & Choke Lever",
+							className: "touch-pan-x min-h-[28px] px-2 rounded border text-[10px] font-bold shrink-0 whitespace-nowrap cursor-pointer bg-amber-500/25 border-amber-400/60 text-amber-200",
+							children: "Kick Lever"
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
 							onPointerDown: (e) => {
 								if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -84475,8 +90789,8 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 							},
 							className: `touch-pan-x min-h-[28px] px-2 rounded border text-[10px] font-bold shrink-0 whitespace-nowrap cursor-pointer ${simState.isCranking ? "bg-red-500/35 border-red-400 text-red-100" : "bg-emerald-500/25 border-emerald-400/60 text-emerald-200"}`,
 							children: simState.isCranking ? "CRANK" : "START"
-						}),
-						simState.batteryTooLow && simState.jumpStartTimer <= 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						})),
+						simState.batteryTooLow && simState.jumpStartTimer <= 0 && !spec.hasKickStarter && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							...scrollSafePointerButton(onJumpStart),
 							title: "Jump Start Battery",
@@ -84490,11 +90804,11 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 						children: [
 							{
 								id: "CABIN",
-								label: "Dash"
+								label: isBike ? "Rider" : "Dash"
 							},
 							{
 								id: "HOOD",
-								label: "Hood"
+								label: isBike ? "Tank" : "Hood"
 							},
 							{
 								id: "CHASE",
@@ -84502,7 +90816,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 							},
 							{
 								id: "ENGINE_BAY",
-								label: "Engine Bay"
+								label: isBike ? "Engine" : "Engine Bay"
 							}
 						].map((cam) => {
 							const active = cameraMode === cam.id;
@@ -84514,7 +90828,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 							}, cam.id);
 						})
 					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					!isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 						type: "button",
 						...scrollSafePointerButton(() => setHoodOpen((h) => !h)),
 						title: hoodOpen ? "Close Engine Hood" : "Open Engine Hood",
@@ -84592,7 +90906,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 							className: `touch-pan-x min-h-[28px] px-2 rounded border text-[10px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${isModdedCar ? "bg-amber-500/25 border-amber-400/60 text-amber-100" : "bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-amber-300"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wrench, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Garage" })]
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						!isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
 							...scrollSafePointerButton(onOpenAc),
 							className: "touch-pan-x min-h-[28px] px-2 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] font-semibold text-emerald-300 shrink-0 whitespace-nowrap cursor-pointer",
@@ -84723,7 +91037,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 							className: "touch-none px-1.5 py-0.5 rounded bg-white/[0.07] hover:bg-white/[0.14] text-[9.5px] text-slate-300 cursor-pointer whitespace-nowrap",
 							children: "Reset Angle"
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						!isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
 							...instantPointerButton(() => setHoodOpen((h) => !h)),
 							className: `touch-none px-2 py-0.5 rounded border text-[9.5px] font-semibold cursor-pointer whitespace-nowrap ${hoodOpen ? "bg-amber-500/25 hover:bg-amber-500/35 border-amber-400/60 text-amber-100" : "bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/55 text-emerald-100"}`,
@@ -84765,7 +91079,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 						});
 					})()]
 				}),
-				hoodOpen && cameraMode !== "ENGINE_BAY" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+				!isBike && hoodOpen && cameraMode !== "ENGINE_BAY" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 					type: "button",
 					...instantPointerButton(() => setHoodOpen(false)),
 					className: `touch-none pointer-events-auto absolute z-10 flex items-center gap-1.5 rounded-lg bg-amber-500/90 hover:bg-amber-400 border border-amber-200/70 px-2.5 py-1 text-[10.5px] font-bold text-slate-950 font-mono-tabular shadow-lg cursor-pointer ${mapId === "DRAG_STRIP" ? "top-[58px]" : "top-2"} ${isPhoneLandscape ? "left-[132px]" : "left-[160px]"}`,
@@ -85511,7 +91825,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "w-4 h-4" })
 								})
 							]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						}), !isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "flex items-center gap-1.5",
 							children: [
 								simState.transmissionType !== "CVT" && manualControlMode !== "PADDLES" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -85544,6 +91858,66 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 							]
 						})]
 					});
+					const truckFleetCargoOrder = [
+						"BOBTAIL",
+						"EMPTY_TRAILER",
+						"CONTAINER_20FT",
+						"CONTAINER_40FT",
+						"HEAVY_44T"
+					];
+					const truckAirPsi = Math.round(simState.airPressurePsi ?? 116);
+					const truckCargo = TRUCK_CARGO_PRESETS[truckCargoLoad] ?? TRUCK_CARGO_PRESETS.BOBTAIL;
+					const truckDriveMode = simState.truckDriveMode ?? "STANDARD";
+					const truckRetarder = simState.retarderStage ?? 0;
+					const truckFleetStripBlock = isSemi ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "mb-1 pb-1 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-1 text-[9.5px] font-mono-tabular",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: `px-1.5 py-0.5 rounded font-bold border ${simState.springBrakeApplied ? "bg-red-600/35 text-red-100 border-red-400/75" : simState.lowAirWarning ? "bg-red-500/25 text-red-200 border-red-400/55" : "bg-emerald-500/15 text-emerald-300 border-emerald-500/35"}`,
+								children: simState.springBrakeApplied ? `SPRING LOCK ${truckAirPsi} PSI` : simState.lowAirWarning ? `LOW AIR ${truckAirPsi} PSI` : `AIR ${truckAirPsi} PSI`
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								...instantPointerButton(() => {
+									const idx = truckFleetCargoOrder.indexOf(truckCargoLoad);
+									onSetTruckCargo?.(truckFleetCargoOrder[(idx + 1) % truckFleetCargoOrder.length]);
+								}),
+								title: "Tap to cycle trailer / container weight",
+								className: "touch-none min-h-[24px] px-2 rounded border border-sky-400/45 bg-sky-500/15 text-sky-200 font-semibold cursor-pointer whitespace-nowrap",
+								children: ["Load: ", truckCargo.shortLabel]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "flex items-center gap-0.5 rounded bg-black/45 border border-white/10 p-0.5",
+								children: [
+									"ECO",
+									"STANDARD",
+									"POWER"
+								].map((m) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									...instantPointerButton(() => onSetTruckDriveMode?.(m)),
+									className: `touch-none min-h-[22px] px-1.5 rounded text-[9px] font-bold cursor-pointer ${truckDriveMode === m ? m === "POWER" ? "bg-orange-500/30 text-orange-200 border border-orange-400/60" : m === "ECO" ? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/60" : "bg-sky-500/25 text-sky-100 border border-sky-400/60" : "text-slate-400 hover:text-white border border-transparent"}`,
+									children: m === "STANDARD" ? "STD" : m === "POWER" ? "PWR" : "ECO"
+								}, m))
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-0.5 rounded bg-black/45 border border-white/10 p-0.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-[9px] font-bold text-amber-300 px-1",
+									children: spec.hasJakeBrake ? "JAKE" : "RET"
+								}), [
+									0,
+									1,
+									2,
+									3
+								].map((stg) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									...instantPointerButton(() => onSetRetarderStage?.(stg)),
+									className: `touch-none min-h-[22px] min-w-[22px] px-1 rounded text-[9px] font-bold cursor-pointer ${truckRetarder === stg ? stg === 0 ? "bg-slate-600/50 text-white border border-white/25" : "bg-amber-500/30 text-amber-200 border border-amber-400/70" : "text-slate-400 hover:text-white border border-transparent"}`,
+									children: stg === 0 ? "OFF" : stg
+								}, stg))]
+							})
+						]
+					}) : null;
 					const mainDockShifterBlock = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: `shrink-0 flex ${isPhoneLandscape ? "w-[86px] h-[98px]" : "w-[98px] h-[112px] sm:w-[106px] sm:h-[120px] md:w-[116px] md:h-[130px]"}`,
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PremioGatedShifter, {
@@ -85858,16 +92232,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 														children: simState.vtecEngaged ? "VTEC" : "LowCam"
 													})] }),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "·" }),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-														"Out ",
-														ambientTempC,
-														"° · Cab ",
-														simState.cabinTempC.toFixed(0),
-														"° · Cool",
-														" ",
-														Math.round(simState.coolantTempC),
-														"°C"
-													] }),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isBike ? `Out ${ambientTempC}° · Cool ${Math.round(simState.coolantTempC)}°C` : `Out ${ambientTempC}° · Cab ${simState.cabinTempC.toFixed(0)}° · Cool ${Math.round(simState.coolantTempC)}°C` }),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "·" }),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 														className: simState.batteryTooLow || simState.batteryVoltage < 10.9 ? "text-red-400 font-bold" : simState.batteryVoltage >= 13.5 ? "text-emerald-400" : "text-amber-300",
@@ -85913,15 +92278,20 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 											className: "rounded-xl bg-[#0d121b] border border-white/10 p-2 flex flex-col gap-2",
 											children: [
 												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: "w-full max-w-[310px]",
+													className: "w-full max-w-[360px]",
 													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(IgnitionKeyModule, {
 														state: simState,
 														compact: true,
+														hasKickStarter: spec.hasKickStarter,
+														hasCarbChoke: spec.hasCarbChoke,
 														onInsertKey,
 														onRemoveKey,
 														onSetIgnition,
 														onCrankStart,
-														onCrankEnd
+														onCrankEnd,
+														onKickStroke,
+														onKickLeverPos,
+														onSetChoke
 													})
 												}),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -85941,7 +92311,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 																children: m
 															}, m))
 														}),
-														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														!isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 															type: "button",
 															...scrollSafePointerButton(onToggleFogLights),
 															className: `touch-pan-y min-h-[30px] px-2 rounded-lg border text-[10px] font-semibold cursor-pointer whitespace-nowrap ${simState.fogLights ? "bg-amber-500/25 border-amber-400/60 text-amber-100" : "bg-black/40 border-white/12 text-slate-300"}`,
@@ -85956,7 +92326,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 													]
 												}),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "grid grid-cols-5 gap-1",
+													className: `grid gap-1 ${isBike ? "grid-cols-4" : "grid-cols-5"}`,
 													children: [
 														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 															type: "button",
@@ -85976,7 +92346,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 															className: `touch-pan-y min-h-[30px] rounded-lg border text-[10px] font-semibold flex items-center justify-center gap-0.5 cursor-pointer ${simState.turnSignal === "RIGHT" ? "bg-emerald-500/25 border-emerald-400 text-emerald-200" : "bg-black/40 border-white/12 text-slate-300"}`,
 															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "R" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-3.5 h-3.5" })]
 														}),
-														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														!isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 															type: "button",
 															...scrollSafePointerButton(onToggleParkingBrake),
 															className: `touch-pan-y min-h-[30px] rounded-lg border text-[10px] font-bold cursor-pointer whitespace-nowrap ${simState.parkingBrake ? "bg-red-500/30 border-red-400 text-red-100" : "bg-black/40 border-white/12 text-slate-300"}`,
@@ -85990,7 +92360,7 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 														})
 													]
 												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												!isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 													className: "flex flex-wrap gap-1",
 													children: [
 														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
@@ -86075,7 +92445,13 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 														}),
 														simState.transmissionType !== "CVT" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 															className: "flex items-center rounded-lg bg-black/50 border border-white/10 p-0.5 gap-0.5",
-															children: (isManual ? [
+															children: (isBike ? [{
+																id: "H_GATE",
+																label: "Foot"
+															}, {
+																id: "CLUTCH",
+																label: "Clutch"
+															}] : isManual ? [
 																{
 																	id: "H_GATE",
 																	label: "H-Gate"
@@ -86224,9 +92600,10 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 											type: "button",
 											...instantPointerButton(() => setDrawerOpen((o) => !o)),
 											className: `touch-none px-3.5 rounded-t-xl border-t border-x text-[10px] font-mono-tabular font-bold flex items-center gap-1.5 cursor-pointer shadow-md whitespace-nowrap transition-colors ${isPhoneLandscape ? "min-h-[22px]" : "min-h-[26px]"} ${drawerOpen ? "bg-[#0a0f17] border-sky-400/55 text-sky-200" : "bg-[#151b26] hover:bg-[#1b2331] border-white/20 text-slate-200"}`,
-											children: [drawerOpen ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronDown, { className: "w-3.5 h-3.5 text-sky-400" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronUp, { className: "w-3.5 h-3.5 text-sky-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: drawerOpen ? "Close Car Systems" : "Key, Lights & Car Systems" })]
+											children: [drawerOpen ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronDown, { className: "w-3.5 h-3.5 text-sky-400" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronUp, { className: "w-3.5 h-3.5 text-sky-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: drawerOpen ? isBike ? "Close Bike Systems" : isSemi ? "Close Truck Systems" : "Close Car Systems" : isBike ? spec.hasKickStarter ? "Key, Kick, Choke & Lights" : "Key, Lights & Bike Systems" : isSemi ? "Key, Air, Lights & Truck Systems" : "Key, Lights & Car Systems" })]
 										})
 									}),
+									truckFleetStripBlock,
 									isPhoneLandscape && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "mb-1.5 pb-1 border-b border-white/[0.08]",
 										children: quickDockControlsBlock
@@ -86250,7 +92627,8 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 													onToggleSeatbelt,
 													onToggleDoor,
 													onToggleTurn,
-													onResetFuelAvg
+													onResetFuelAvg,
+													flashActive
 												})
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -86263,14 +92641,22 @@ var Drive3DView = ({ simState, drive3dState, engineVariant, manualControlMode, r
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: `order-3 flex items-end ${isPhoneLandscape ? "gap-2.5 shrink-0" : "gap-2 sm:gap-2.5 shrink-0"}`,
-												children: [
-													mainDockShifterBlock,
-													!isPhoneLandscape && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-														className: "hidden sm:flex items-end",
-														children: quickDockControlsBlock
-													}),
-													pedalsBlock
-												]
+												children: [!isPhoneLandscape && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "hidden sm:flex items-end",
+													children: quickDockControlsBlock
+												}), isBike ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BikeControls, {
+													variant: "drive3d",
+													compact: true,
+													state: simState,
+													engineVariant,
+													manualControlMode,
+													onSelectGear,
+													onPaddleShift,
+													onThrottleChange,
+													onBrakeChange,
+													onClutchChange,
+													onToggleBrakeHold
+												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [mainDockShifterBlock, pedalsBlock] })]
 											})
 										]
 									})
@@ -86302,9 +92688,18 @@ var HEADLIGHT_MODES = [
 		label: "LOW"
 	}
 ];
-var DrivingControls = ({ state, engineVariant, manualControlMode, onInsertKey, onRemoveKey, onSetIgnition, onCrankStart, onCrankEnd, onSelectGear, onPaddleShift, onThrottleChange, onBrakeChange, onClutchChange, onToggleBrakeHold, onToggleParkingBrake, onToggleDoor, onSetHeadlightMode, onToggleHighBeam, onToggleFogLights, onToggleTurn, onToggleHazard, onJumpStart, isPhoneLandscape = false }) => {
+var CARGO_ORDER = [
+	"BOBTAIL",
+	"EMPTY_TRAILER",
+	"CONTAINER_20FT",
+	"CONTAINER_40FT",
+	"HEAVY_44T"
+];
+var DrivingControls = ({ state, engineVariant, manualControlMode, truckCargoLoad = "BOBTAIL", onInsertKey, onRemoveKey, onSetIgnition, onCrankStart, onCrankEnd, onKickStroke, onKickLeverPos, onSetChoke, onSelectGear, onPaddleShift, onThrottleChange, onBrakeChange, onClutchChange, onToggleBrakeHold, onToggleParkingBrake, onToggleDoor, onSetHeadlightMode, onToggleHighBeam, onToggleFogLights, onToggleTurn, onToggleHazard, onJumpStart, onSetTruckCargo, onSetTruckDriveMode, onSetRetarderStage, isPhoneLandscape = false }) => {
 	const spec = getEngineSpec(engineVariant);
-	const isManual = state.transmissionType === "6MT" || state.transmissionType === "5MT";
+	const isBike = spec.vehicleKind === "BIKE";
+	const isSemi = isSemiTruckVariant(engineVariant);
+	const isManual = state.transmissionType === "6MT" || state.transmissionType === "5MT" || state.transmissionType === "4MT" || state.transmissionType === "16MT";
 	const showClutchPedal = isManual && manualControlMode === "CLUTCH";
 	const isPremioTrim = engineVariant === "1ZZ-FE" || engineVariant === "1ZZ-FE-4WD" || engineVariant === "1NZ-FE" || engineVariant === "1AZ-FSE";
 	const throttlePadRef = (0, import_react.useRef)(null);
@@ -86453,259 +92848,393 @@ var DrivingControls = ({ state, engineVariant, manualControlMode, onInsertKey, o
 	const rightLit = state.flasherPhaseOn && (state.hazardOn || isPowered && state.turnSignal === "RIGHT");
 	const highBeamCanLit = state.highBeam && (state.headlightMode === "LOW" || state.headlightMode === "AUTO" && isPowered);
 	const fogCanLit = state.fogLights && (state.headlightMode === "PARK" || state.headlightMode === "LOW" || state.headlightMode === "AUTO" && isPowered);
-	const gearboxHeaderLabel = isManual ? `${spec.modelLabel} ${state.transmissionType} ${manualControlMode === "PADDLES" ? "Paddles" : manualControlMode === "CLUTCH" ? "Clutch" : "H-Gate"}` : state.transmissionType === "DSG6" ? engineVariant === "VR38-V6TT" ? "GT-R GR6 6-DCT" : "VW Golf 6-DSG" : state.transmissionType === "6AT" ? `${spec.modelLabel} 6AT` : state.transmissionType === "CVT" ? "2.0G Super CVT-i" : "Premio X 4AT";
-	const gearboxStatusLabel = state.actualGear === -1 ? "Reverse" : state.actualGear === 0 ? isManual ? "Neutral" : "Park/Neutral" : isManual ? `Gear ${state.actualGear}${showClutchPedal ? state.clutch > .42 ? " · Clutch In" : " · Engaged" : state.torqueConverterLockup ? " · Engaged" : " · Slip"}` : state.manualLockGear !== null ? `M${state.manualLockGear} · Manual` : state.transmissionType === "DSG6" ? `${state.gearSelector}${state.actualGear}${state.torqueConverterLockup ? " · Locked" : " · Clutch"}` : state.transmissionType === "CVT" ? `${state.gearSelector === "S" ? "Sport " : state.gearSelector === "B" ? "Brake " : ""}${state.cvtRatio.toFixed(2)}:1${state.torqueConverterLockup ? " · Lockup" : ""}` : `Gear ${state.actualGear}${state.torqueConverterLockup ? " · Lockup" : ""}`;
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: `${isPhoneLandscape ? "w-full h-full flex-1" : "md:hidden w-full shrink-0"} flex flex-col gap-1 min-h-0`,
-		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IgnitionKeyModule, {
-				state,
-				compact: true,
-				onInsertKey,
-				onRemoveKey,
-				onSetIgnition,
-				onCrankStart,
-				onCrankEnd
-			}),
-			(state.batteryTooLow || state.batteryVoltage < 11.4 || state.jumpStartTimer > 0) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: `flex items-center justify-between gap-2 px-2 py-1 rounded-lg border text-[10.5px] ${state.jumpStartTimer > 0 ? "bg-emerald-500/15 border-emerald-400/50 text-emerald-200" : "bg-red-500/15 border-red-400/55 text-red-200"}`,
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-					className: "font-mono-tabular font-semibold",
-					children: state.jumpStartTimer > 0 ? `Jumper Boost: ${state.batteryVoltage.toFixed(1)}V (${Math.ceil(state.jumpStartTimer)}s)` : `Battery Weak: ${state.batteryVoltage.toFixed(1)}V`
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+	const gearboxHeaderLabel = isBike ? `${spec.modelLabel} ${state.transmissionType} Foot Shift` : state.transmissionType === "16MT" ? "Kenworth Eaton 16-Spd" : state.transmissionType === "12AT" ? engineVariant === "ACTROS-OM471" ? "Actros PowerShift 12" : engineVariant === "VOLVO-D16" ? "Volvo I-Shift 12" : "Scania Opticruise 12" : state.transmissionType === "16AT" ? "MAN TipMatic 16" : isManual ? `${spec.modelLabel} ${state.transmissionType} ${manualControlMode === "PADDLES" ? "Paddles" : manualControlMode === "CLUTCH" ? "Clutch" : "H-Gate"}` : state.transmissionType === "DSG6" ? engineVariant === "VR38-V6TT" ? "GT-R GR6 6-DCT" : engineVariant === "F140-V12" ? "Ferrari F1 6-DCT" : engineVariant === "1LR-V10" ? "Lexus LFA 6-ASG" : "VW Golf 6-DSG" : state.transmissionType === "6AT" ? `${spec.modelLabel} 6AT` : state.transmissionType === "CVT" ? "2.0G Super CVT-i" : "Premio X 4AT";
+	const gearboxStatusLabel = state.actualGear === -1 ? "Reverse" : state.actualGear === 0 ? isManual ? "Neutral" : "Park/Neutral" : state.transmissionType === "16MT" ? `Gear ${state.actualGear}/16${showClutchPedal ? state.clutch > .42 ? " · Clutch In" : " · Engaged" : ""}` : isManual ? `Gear ${state.actualGear}${showClutchPedal ? state.clutch > .42 ? " · Clutch In" : " · Engaged" : state.torqueConverterLockup ? " · Engaged" : " · Slip"}` : state.manualLockGear !== null ? `M${state.manualLockGear} · Manual` : state.transmissionType === "DSG6" || state.transmissionType === "12AT" || state.transmissionType === "16AT" ? `${state.gearSelector}${state.actualGear}${state.torqueConverterLockup ? " · Locked" : " · Clutch"}` : state.transmissionType === "CVT" ? `${state.gearSelector === "S" ? "Sport " : state.gearSelector === "B" ? "Brake " : ""}${state.cvtRatio.toFixed(2)}:1${state.torqueConverterLockup ? " · Lockup" : ""}` : `Gear ${state.actualGear}${state.torqueConverterLockup ? " · Lockup" : ""}`;
+	const renderTruckFleetBar = (isCompactBar = false) => {
+		if (!isSemi) return null;
+		const psi = Math.round(state.airPressurePsi ?? 116);
+		const cargo = TRUCK_CARGO_PRESETS[truckCargoLoad] ?? TRUCK_CARGO_PRESETS.BOBTAIL;
+		const driveMode = state.truckDriveMode ?? "STANDARD";
+		const retarder = state.retarderStage ?? 0;
+		const nextCargo = () => {
+			const idx = CARGO_ORDER.indexOf(truckCargoLoad);
+			onSetTruckCargo?.(CARGO_ORDER[(idx + 1) % CARGO_ORDER.length]);
+		};
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: `w-full max-w-[1040px] mx-auto rounded-lg sm:rounded-xl tex-console-panel border ${state.lowAirWarning ? "border-red-500/65" : "border-white/[0.08]"} ${isCompactBar ? "px-1.5 py-1 gap-1" : "px-3 py-1.5 gap-2"} flex flex-wrap items-center justify-between text-[9.5px] sm:text-xs font-mono-tabular shrink-0`,
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "flex items-center gap-1.5 shrink-0",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: `px-1.5 py-0.5 rounded font-bold ${state.springBrakeApplied ? "bg-red-600/35 text-red-200 border border-red-400/70" : state.lowAirWarning ? "bg-red-500/25 text-red-300 border border-red-400/50" : "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"}`,
+						children: state.springBrakeApplied ? `SPRING LOCK ${psi} PSI` : state.lowAirWarning ? `LOW AIR ${psi} PSI` : `AIR ${psi} PSI`
+					})
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
-					...instantPointerButton(onJumpStart),
-					className: "touch-none min-h-[24px] px-2 rounded-md bg-amber-500/25 border border-amber-400/65 text-amber-100 font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Zap, { className: "w-3 h-3 text-amber-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: state.jumpStartTimer > 0 ? "Re-Boost" : "Jump Start" })]
-				})]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "grid grid-cols-12 gap-1 items-stretch shrink-0",
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					...instantPointerButton(nextCargo),
+					title: "Tap to cycle semi-truck trailer & container weight",
+					className: "min-h-[24px] sm:min-h-[28px] px-2 rounded-md border border-sky-400/40 bg-sky-500/15 text-sky-200 font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Cargo: ", cargo.shortLabel] })
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "flex items-center gap-0.5 bg-black/45 border border-white/[0.08] rounded-md p-0.5",
+					children: [
+						"ECO",
+						"STANDARD",
+						"POWER"
+					].map((m) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
-						...instantPointerButton(() => onToggleTurn("LEFT")),
-						"aria-label": "Left turn signal",
-						className: `touch-none col-span-2 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${state.turnSignal === "LEFT" ? leftLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-400"}`,
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-3.5 h-3.5" })
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						...instantPointerButton(() => onSetTruckDriveMode?.(m)),
+						className: `min-h-[22px] sm:min-h-[26px] px-1.5 rounded text-[9px] sm:text-[10.5px] font-bold transition-colors cursor-pointer ${driveMode === m ? m === "POWER" ? "bg-orange-500/30 text-orange-200 border border-orange-400/60" : m === "ECO" ? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/60" : "bg-sky-500/25 text-sky-100 border border-sky-400/60" : "text-slate-400 hover:text-white border border-transparent"}`,
+						children: m === "STANDARD" ? "STD" : m === "POWER" ? "PWR" : "ECO"
+					}, m))
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-0.5 bg-black/45 border border-white/[0.08] rounded-md p-0.5",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "text-[9px] sm:text-[10px] text-amber-300 font-semibold px-1",
+						children: spec.hasJakeBrake ? "JAKE" : "RET"
+					}), [
+						0,
+						1,
+						2,
+						3
+					].map((stg) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
-						...instantPointerButton(onToggleHazard),
-						"aria-label": "Hazard lights",
-						className: `touch-none col-span-2 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${state.hazardOn ? state.flasherPhaseOn ? "bg-red-600/35 border-red-400/80 text-red-100" : "bg-red-500/15 border-red-500/45 text-red-300" : "tex-abs-switch border-red-500/20 text-slate-300"}`,
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 text-red-400" })
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						...instantPointerButton(() => onSetRetarderStage?.(stg)),
+						className: `min-h-[22px] sm:min-h-[26px] min-w-[22px] px-1 rounded text-[9px] sm:text-[10.5px] font-bold transition-colors cursor-pointer ${retarder === stg ? stg === 0 ? "bg-slate-600/45 text-white border border-white/25" : "bg-amber-500/30 text-amber-200 border border-amber-400/70" : "text-slate-400 hover:text-white border border-transparent"}`,
+						children: stg === 0 ? "OFF" : stg
+					}, stg))]
+				})
+			]
+		});
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: `${isPhoneLandscape ? "w-full h-full flex-1" : "md:hidden w-full shrink-0"} flex flex-col gap-1 min-h-0`,
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IgnitionKeyModule, {
+					state,
+					compact: true,
+					hasKickStarter: spec.hasKickStarter,
+					hasCarbChoke: spec.hasCarbChoke,
+					onInsertKey,
+					onRemoveKey,
+					onSetIgnition,
+					onCrankStart,
+					onCrankEnd,
+					onKickStroke,
+					onKickLeverPos,
+					onSetChoke
+				}),
+				renderTruckFleetBar(true),
+				(state.batteryTooLow || state.batteryVoltage < 11.4 || state.jumpStartTimer > 0) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: `flex items-center justify-between gap-2 px-2 py-1 rounded-lg border text-[10.5px] ${state.jumpStartTimer > 0 ? "bg-emerald-500/15 border-emerald-400/50 text-emerald-200" : "bg-red-500/15 border-red-400/55 text-red-200"}`,
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "font-mono-tabular font-semibold",
+						children: state.jumpStartTimer > 0 ? `Jumper Boost: ${state.batteryVoltage.toFixed(1)}V (${Math.ceil(state.jumpStartTimer)}s)` : `Battery Weak: ${state.batteryVoltage.toFixed(1)}V`
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 						type: "button",
-						...instantPointerButton(() => onToggleTurn("RIGHT")),
-						"aria-label": "Right turn signal",
-						className: `touch-none col-span-2 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${state.turnSignal === "RIGHT" ? rightLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-400"}`,
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-3.5 h-3.5" })
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						...instantPointerButton(onToggleDoor),
-						className: `touch-none col-span-3 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${state.doorOpen ? "bg-red-500/20 border-red-400/60 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-300"}`,
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorOpen, { className: "w-3 h-3 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: state.doorOpen ? "Open" : "Door" })]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-						type: "button",
-						...instantPointerButton(onToggleParkingBrake),
-						className: `touch-none col-span-3 min-h-[28px] rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${state.parkingBrake ? "bg-red-500/20 border-red-400/55 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-400"}`,
-						children: state.parkingBrake ? "P-Brk On" : "P-Brk"
-					})
-				]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex items-stretch gap-1 shrink-0",
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "flex-1 min-w-0 grid grid-cols-4 gap-0.5 tex-console-panel p-0.5 rounded-lg border border-white/[0.08]",
-						children: HEADLIGHT_MODES.map((m) => {
-							const active = state.headlightMode === m.id;
-							return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								...instantPointerButton(() => onSetHeadlightMode(m.id)),
-								className: `touch-none min-h-[25px] rounded-md text-[9.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${active ? m.id === "OFF" ? "tex-brushed-alloy text-white border border-white/20" : "bg-emerald-500/20 text-emerald-200 border border-emerald-400/60" : "text-slate-400 hover:text-slate-200"}`,
-								children: m.label
-							}, m.id);
-						})
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						...instantPointerButton(onToggleFogLights),
-						className: `touch-none min-h-[28px] px-2 rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${fogCanLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : state.fogLights ? "bg-emerald-500/10 border-emerald-400/35 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-400"}`,
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
-							viewBox: "0 0 20 18",
-							className: "w-3 h-3 shrink-0",
-							"aria-hidden": "true",
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-									d: "M11 3.5 C15.5 3.5 18.5 6 18.5 9 C18.5 12 15.5 14.5 11 14.5 Z",
-									fill: "currentColor"
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
-									x1: "2",
-									y1: "6.8",
-									x2: "9",
-									y2: "5",
-									stroke: "currentColor",
-									strokeWidth: "1.5",
-									strokeLinecap: "round"
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
-									x1: "2",
-									y1: "10.2",
-									x2: "9",
-									y2: "8.4",
-									stroke: "currentColor",
-									strokeWidth: "1.5",
-									strokeLinecap: "round"
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
-									x1: "2",
-									y1: "13.6",
-									x2: "9",
-									y2: "11.8",
-									stroke: "currentColor",
-									strokeWidth: "1.5",
-									strokeLinecap: "round"
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-									d: "M5.5 3.8 Q3.8 6.5 5.5 9.1 Q7.2 11.7 5.5 14.5",
-									fill: "none",
-									stroke: "currentColor",
-									strokeWidth: "1.5",
-									strokeLinecap: "round"
-								})
-							]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Fog" })]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						...instantPointerButton(onToggleHighBeam),
-						className: `touch-none min-h-[28px] px-2 rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${highBeamCanLit ? "bg-sky-500/25 border-sky-400/70 text-sky-200" : state.highBeam ? "bg-sky-500/10 border-sky-400/35 text-sky-300" : "tex-abs-switch border-white/[0.08] text-slate-400"}`,
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sun, { className: "w-3 h-3 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "High" })]
-					})
-				]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: `grid grid-rows-[minmax(0,1fr)] gap-1 overflow-hidden ${isPhoneLandscape ? "flex-1 min-h-0" : "h-[144px] shrink-0"} ${showClutchPedal ? "grid-cols-[minmax(0,22fr)_minmax(0,36fr)_minmax(0,42fr)]" : "grid-cols-12"}`,
-				children: [
-					showClutchPedal && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex flex-col gap-1 h-full min-h-0 min-w-0 overflow-hidden",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						...instantPointerButton(onJumpStart),
+						className: "touch-none min-h-[24px] px-2 rounded-md bg-amber-500/25 border border-amber-400/65 text-amber-100 font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Zap, { className: "w-3 h-3 text-amber-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: state.jumpStartTimer > 0 ? "Re-Boost" : "Jump Start" })]
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid grid-cols-12 gap-1 items-stretch shrink-0",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
-							...instantPointerButton(toggleClutchHold),
-							className: `touch-none min-h-[22px] shrink-0 px-1 rounded-md text-[9px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${clutchHold ? "bg-amber-500/25 border-amber-400/60 text-amber-200" : "tex-abs-switch border-white/[0.08] text-slate-400"}`,
-							title: "Lock clutch pedal down for easy 1-thumb gear shifts",
-							children: clutchHold ? "Cl: In" : "Cl:Hold"
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							ref: mobileClutchPadRef,
-							...makeClutchHandlers(mobileClutchPadRef),
-							onContextMenu: (e) => e.preventDefault(),
-							role: "slider",
-							"aria-label": "Clutch pedal",
-							"aria-valuemin": 0,
-							"aria-valuemax": 100,
-							"aria-valuenow": Math.round(state.clutch * 100),
-							tabIndex: 0,
-							style: clutchShakeStyle,
-							className: `motion-shake flex-1 min-h-0 relative rounded-lg tex-rubber-pedal border-2 overflow-hidden touch-none select-none flex flex-col justify-between p-1 ${state.clutch > .42 ? "border-amber-400/80" : "border-[#333945]"}`,
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "absolute inset-x-0 bottom-0 transition-none pointer-events-none bg-gradient-to-t from-amber-500/40 to-amber-300/15",
-									style: { height: `${Math.round(state.clutch * 100)}%` }
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "relative z-10 flex items-center justify-between border-b border-dashed border-amber-400/40 pb-0.5",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "text-[8px] font-medium text-amber-300/85",
-										children: "In"
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										className: "font-mono-tabular text-[9px] font-semibold text-amber-200",
-										children: [Math.round(state.clutch * 100), "%"]
-									})]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "relative z-10 my-auto flex flex-col items-center pointer-events-none",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-5 h-0.5 rounded-full bg-slate-400/45 mb-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "font-display text-[11px] font-semibold text-slate-100 leading-none",
-										children: "Clutch"
-									})]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "relative z-10 flex items-center justify-center border-t border-white/[0.06] pt-0.5",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "text-[8px] text-slate-400 whitespace-nowrap leading-none",
-										children: state.clutch >= .42 ? "Shift OK" : "Bite"
-									})
-								})
-							]
-						})]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: `${showClutchPedal ? "min-w-0" : "col-span-5"} h-full min-h-0 overflow-hidden`,
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PremioGatedShifter, {
-							state,
-							engineVariant,
-							manualControlMode,
-							onSelectGear,
-							onPaddleShift,
-							compact: true
+							...instantPointerButton(() => onToggleTurn("LEFT")),
+							"aria-label": "Left turn signal",
+							className: `touch-none ${isBike ? "col-span-3" : "col-span-2"} min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${state.turnSignal === "LEFT" ? leftLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-400"}`,
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-3.5 h-3.5" })
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							...instantPointerButton(onToggleHazard),
+							"aria-label": "Hazard lights",
+							className: `touch-none col-span-2 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${state.hazardOn ? state.flasherPhaseOn ? "bg-red-600/35 border-red-400/80 text-red-100" : "bg-red-500/15 border-red-500/45 text-red-300" : "tex-abs-switch border-red-500/20 text-slate-300"}`,
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 text-red-400" })
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							...instantPointerButton(() => onToggleTurn("RIGHT")),
+							"aria-label": "Right turn signal",
+							className: `touch-none ${isBike ? "col-span-3" : "col-span-2"} min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center transition-colors cursor-pointer ${state.turnSignal === "RIGHT" ? rightLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-400"}`,
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-3.5 h-3.5" })
+						}),
+						!isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							...instantPointerButton(onToggleDoor),
+							className: `touch-none col-span-3 min-h-[28px] rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${state.doorOpen ? "bg-red-500/20 border-red-400/60 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-300"}`,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorOpen, { className: "w-3 h-3 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: state.doorOpen ? "Open" : "Door" })]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							...instantPointerButton(onToggleParkingBrake),
+							className: `touch-none ${isBike ? "col-span-4" : "col-span-3"} min-h-[28px] rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${state.parkingBrake ? "bg-red-500/20 border-red-400/55 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-400"}`,
+							children: isBike ? state.parkingBrake ? "Stand Down" : "Side Stand" : state.parkingBrake ? "P-Brk On" : "P-Brk"
 						})
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: `${showClutchPedal ? "min-w-0" : "col-span-7"} h-full min-h-0 overflow-hidden grid grid-cols-2 grid-rows-[minmax(0,1fr)] gap-1`,
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-stretch gap-1 shrink-0",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "flex-1 min-w-0 grid grid-cols-4 gap-0.5 tex-console-panel p-0.5 rounded-lg border border-white/[0.08]",
+							children: HEADLIGHT_MODES.map((m) => {
+								const active = state.headlightMode === m.id;
+								return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									...instantPointerButton(() => onSetHeadlightMode(m.id)),
+									className: `touch-none min-h-[25px] rounded-md text-[9.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${active ? m.id === "OFF" ? "tex-brushed-alloy text-white border border-white/20" : "bg-emerald-500/20 text-emerald-200 border border-emerald-400/60" : "text-slate-400 hover:text-slate-200"}`,
+									children: m.label
+								}, m.id);
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							...instantPointerButton(onToggleFogLights),
+							className: `touch-none min-h-[28px] px-2 rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${fogCanLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : state.fogLights ? "bg-emerald-500/10 border-emerald-400/35 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-400"}`,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+								viewBox: "0 0 20 18",
+								className: "w-3 h-3 shrink-0",
+								"aria-hidden": "true",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+										d: "M11 3.5 C15.5 3.5 18.5 6 18.5 9 C18.5 12 15.5 14.5 11 14.5 Z",
+										fill: "currentColor"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+										x1: "2",
+										y1: "6.8",
+										x2: "9",
+										y2: "5",
+										stroke: "currentColor",
+										strokeWidth: "1.5",
+										strokeLinecap: "round"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+										x1: "2",
+										y1: "10.2",
+										x2: "9",
+										y2: "8.4",
+										stroke: "currentColor",
+										strokeWidth: "1.5",
+										strokeLinecap: "round"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+										x1: "2",
+										y1: "13.6",
+										x2: "9",
+										y2: "11.8",
+										stroke: "currentColor",
+										strokeWidth: "1.5",
+										strokeLinecap: "round"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+										d: "M5.5 3.8 Q3.8 6.5 5.5 9.1 Q7.2 11.7 5.5 14.5",
+										fill: "none",
+										stroke: "currentColor",
+										strokeWidth: "1.5",
+										strokeLinecap: "round"
+									})
+								]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Fog" })]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							...instantPointerButton(onToggleHighBeam),
+							className: `touch-none min-h-[28px] px-2 rounded-lg text-[10px] font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${highBeamCanLit ? "bg-sky-500/25 border-sky-400/70 text-sky-200" : state.highBeam ? "bg-sky-500/10 border-sky-400/35 text-sky-300" : "tex-abs-switch border-white/[0.08] text-slate-400"}`,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sun, { className: "w-3 h-3 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "High" })]
+						})
+					]
+				}),
+				isBike ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: `${isPhoneLandscape ? "flex-1 min-h-0" : "h-[154px] shrink-0"} overflow-hidden`,
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BikeControls, {
+						state,
+						engineVariant,
+						manualControlMode,
+						onSelectGear,
+						onPaddleShift,
+						onThrottleChange,
+						onBrakeChange,
+						onClutchChange,
+						onToggleBrakeHold,
+						variant: "cockpit",
+						compact: true
+					})
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: `grid grid-rows-[minmax(0,1fr)] gap-1 overflow-hidden ${isPhoneLandscape ? "flex-1 min-h-0" : "h-[144px] shrink-0"} ${showClutchPedal ? "grid-cols-[minmax(0,22fr)_minmax(0,36fr)_minmax(0,42fr)]" : "grid-cols-12"}`,
+					children: [
+						showClutchPedal && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "flex flex-col gap-1 h-full min-h-0 min-w-0 overflow-hidden",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
-								...instantPointerButton(onToggleBrakeHold),
-								className: `touch-none min-h-[22px] shrink-0 rounded-md text-[9px] font-semibold border transition-colors cursor-pointer whitespace-nowrap px-1 ${state.brakeHold ? "bg-amber-500/20 border-amber-400/50 text-amber-200" : "tex-abs-switch border-white/[0.08] text-slate-300"}`,
-								children: showClutchPedal ? state.brakeHold ? "Hold:On" : "Hold" : state.brakeHold ? "Hold: On" : "Brake Hold"
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								ref: mobileBrakePadRef,
-								...makeBrakeHandlers(mobileBrakePadRef),
+								...instantPointerButton(toggleClutchHold),
+								className: `touch-none min-h-[22px] shrink-0 px-1 rounded-md text-[9px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${clutchHold ? "bg-amber-500/25 border-amber-400/60 text-amber-200" : "tex-abs-switch border-white/[0.08] text-slate-400"}`,
+								title: "Lock clutch pedal down for easy 1-thumb gear shifts",
+								children: clutchHold ? "Cl: In" : "Cl:Hold"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								ref: mobileClutchPadRef,
+								...makeClutchHandlers(mobileClutchPadRef),
 								onContextMenu: (e) => e.preventDefault(),
 								role: "slider",
-								"aria-label": "Brake pedal",
+								"aria-label": "Clutch pedal",
 								"aria-valuemin": 0,
 								"aria-valuemax": 100,
-								"aria-valuenow": Math.round(state.brake * 100),
+								"aria-valuenow": Math.round(state.clutch * 100),
 								tabIndex: 0,
-								className: "flex-1 min-h-0 relative touch-none select-none",
+								style: clutchShakeStyle,
+								className: `motion-shake flex-1 min-h-0 relative rounded-lg tex-rubber-pedal border-2 overflow-hidden touch-none select-none flex flex-col justify-between p-1 ${state.clutch > .42 ? "border-amber-400/80" : "border-[#333945]"}`,
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "absolute inset-x-0 bottom-0 transition-none pointer-events-none bg-gradient-to-t from-amber-500/40 to-amber-300/15",
+										style: { height: `${Math.round(state.clutch * 100)}%` }
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "relative z-10 flex items-center justify-between border-b border-dashed border-amber-400/40 pb-0.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-[8px] font-medium text-amber-300/85",
+											children: "In"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "font-mono-tabular text-[9px] font-semibold text-amber-200",
+											children: [Math.round(state.clutch * 100), "%"]
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "relative z-10 my-auto flex flex-col items-center pointer-events-none",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-5 h-0.5 rounded-full bg-slate-400/45 mb-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "font-display text-[11px] font-semibold text-slate-100 leading-none",
+											children: "Clutch"
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "relative z-10 flex items-center justify-center border-t border-white/[0.06] pt-0.5",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-[8px] text-slate-400 whitespace-nowrap leading-none",
+											children: state.clutch >= .42 ? "Shift OK" : "Bite"
+										})
+									})
+								]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: `${showClutchPedal ? "min-w-0" : "col-span-5"} h-full min-h-0 overflow-hidden`,
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PremioGatedShifter, {
+								state,
+								engineVariant,
+								manualControlMode,
+								onSelectGear,
+								onPaddleShift,
+								compact: true
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: `${showClutchPedal ? "min-w-0" : "col-span-7"} h-full min-h-0 overflow-hidden grid grid-cols-2 grid-rows-[minmax(0,1fr)] gap-1`,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-col gap-1 h-full min-h-0 min-w-0 overflow-hidden",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									...instantPointerButton(onToggleBrakeHold),
+									className: `touch-none min-h-[22px] shrink-0 rounded-md text-[9px] font-semibold border transition-colors cursor-pointer whitespace-nowrap px-1 ${state.brakeHold ? "bg-amber-500/20 border-amber-400/50 text-amber-200" : "tex-abs-switch border-white/[0.08] text-slate-300"}`,
+									children: showClutchPedal ? state.brakeHold ? "Hold:On" : "Hold" : state.brakeHold ? "Hold: On" : "Brake Hold"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									ref: mobileBrakePadRef,
+									...makeBrakeHandlers(mobileBrakePadRef),
+									onContextMenu: (e) => e.preventDefault(),
+									role: "slider",
+									"aria-label": "Brake pedal",
+									"aria-valuemin": 0,
+									"aria-valuemax": 100,
+									"aria-valuenow": Math.round(state.brake * 100),
+									tabIndex: 0,
+									className: "flex-1 min-h-0 relative touch-none select-none",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										style: brakeShakeStyle,
+										className: `w-full h-full relative rounded-lg tex-rubber-pedal border-2 overflow-hidden flex flex-col justify-between p-1 ${state.brake > .1 ? "border-red-500/75" : "border-[#333945]"}`,
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: `absolute inset-x-0 bottom-0 transition-none pointer-events-none ${state.brake > .8 ? "bg-gradient-to-t from-red-600/45 via-red-500/30 to-rose-500/35" : "bg-gradient-to-t from-red-500/35 to-red-400/15"}`,
+												style: { height: `${Math.round(state.brake * 100)}%` }
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "relative z-10 flex items-center justify-between border-b border-dashed border-red-400/40 pb-0.5",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[8px] font-medium text-red-300/85",
+													children: "Max"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "font-mono-tabular text-[9px] font-semibold text-red-300",
+													children: [Math.round(state.brake * 100), "%"]
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "relative z-10 my-auto flex flex-col items-center gap-0.5 pointer-events-none",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-5 h-0.5 rounded-full bg-slate-400/45" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: `font-display font-semibold text-slate-100 leading-none ${showClutchPedal ? "text-[11px]" : "text-xs"}`,
+													children: "Brake"
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "relative z-10 flex items-center justify-between border-t border-white/[0.06] pt-0.5",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[8px] text-slate-400 leading-none",
+													children: "Off"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "font-mono-tabular text-[8px] text-slate-400 leading-none",
+													children: "0%"
+												})]
+											})
+										]
+									})
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								ref: mobileThrottlePadRef,
+								...makeThrottleHandlers(mobileThrottlePadRef),
+								onContextMenu: (e) => e.preventDefault(),
+								role: "slider",
+								"aria-label": "Accelerator throttle pedal",
+								"aria-valuemin": 0,
+								"aria-valuemax": 100,
+								"aria-valuenow": Math.round(state.throttle * 100),
+								tabIndex: 0,
+								className: "h-full min-h-0 min-w-0 relative touch-none select-none",
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									style: brakeShakeStyle,
-									className: `w-full h-full relative rounded-lg tex-rubber-pedal border-2 overflow-hidden flex flex-col justify-between p-1 ${state.brake > .1 ? "border-red-500/75" : "border-[#333945]"}`,
+									style: throttleShakeStyle,
+									className: `w-full h-full relative rounded-lg tex-rubber-pedal border-2 overflow-hidden flex flex-col justify-between p-1 ${state.throttle > .05 ? "border-sky-400/60" : "border-[#333945]"}`,
 									children: [
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: `absolute inset-x-0 bottom-0 transition-none pointer-events-none ${state.brake > .8 ? "bg-gradient-to-t from-red-600/45 via-red-500/30 to-rose-500/35" : "bg-gradient-to-t from-red-500/35 to-red-400/15"}`,
-											style: { height: `${Math.round(state.brake * 100)}%` }
+											className: `absolute inset-x-0 bottom-0 transition-none pointer-events-none ${state.throttle > .85 ? "bg-gradient-to-t from-sky-500/35 via-amber-500/25 to-red-500/30" : "bg-gradient-to-t from-sky-500/30 to-sky-400/15"}`,
+											style: { height: `${Math.round(state.throttle * 100)}%` }
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "relative z-10 flex items-center justify-between border-b border-dashed border-red-400/40 pb-0.5",
+											className: "relative z-10 flex items-center justify-between border-b border-dashed border-amber-400/40 pb-0.5",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "text-[8px] font-medium text-red-300/85",
-												children: "Max"
+												className: "text-[8px] font-medium text-amber-300/85",
+												children: "WOT"
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-												className: "font-mono-tabular text-[9px] font-semibold text-red-300",
-												children: [Math.round(state.brake * 100), "%"]
+												className: "font-mono-tabular text-[9px] font-semibold text-sky-300",
+												children: [Math.round(state.throttle * 100), "%"]
 											})]
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											className: "relative z-10 my-auto flex flex-col items-center gap-0.5 pointer-events-none",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-5 h-0.5 rounded-full bg-slate-400/45" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex flex-col gap-0.5 opacity-45",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-6 h-0.5 rounded-full bg-slate-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-6 h-0.5 rounded-full bg-slate-400" })]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 												className: `font-display font-semibold text-slate-100 leading-none ${showClutchPedal ? "text-[11px]" : "text-xs"}`,
-												children: "Brake"
+												children: "Gas"
 											})]
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											className: "relative z-10 flex items-center justify-between border-t border-white/[0.06] pt-0.5",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 												className: "text-[8px] text-slate-400 leading-none",
-												children: "Off"
+												children: "Idle"
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 												className: "font-mono-tabular text-[8px] text-slate-400 leading-none",
 												children: "0%"
@@ -86714,284 +93243,691 @@ var DrivingControls = ({ state, engineVariant, manualControlMode, onInsertKey, o
 									]
 								})
 							})]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							ref: mobileThrottlePadRef,
-							...makeThrottleHandlers(mobileThrottlePadRef),
-							onContextMenu: (e) => e.preventDefault(),
-							role: "slider",
-							"aria-label": "Accelerator throttle pedal",
-							"aria-valuemin": 0,
-							"aria-valuemax": 100,
-							"aria-valuenow": Math.round(state.throttle * 100),
-							tabIndex: 0,
-							className: "h-full min-h-0 min-w-0 relative touch-none select-none",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								style: throttleShakeStyle,
-								className: `w-full h-full relative rounded-lg tex-rubber-pedal border-2 overflow-hidden flex flex-col justify-between p-1 ${state.throttle > .05 ? "border-sky-400/60" : "border-[#333945]"}`,
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: `absolute inset-x-0 bottom-0 transition-none pointer-events-none ${state.throttle > .85 ? "bg-gradient-to-t from-sky-500/35 via-amber-500/25 to-red-500/30" : "bg-gradient-to-t from-sky-500/30 to-sky-400/15"}`,
-										style: { height: `${Math.round(state.throttle * 100)}%` }
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "relative z-10 flex items-center justify-between border-b border-dashed border-amber-400/40 pb-0.5",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[8px] font-medium text-amber-300/85",
-											children: "WOT"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "font-mono-tabular text-[9px] font-semibold text-sky-300",
-											children: [Math.round(state.throttle * 100), "%"]
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "relative z-10 my-auto flex flex-col items-center gap-0.5 pointer-events-none",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex flex-col gap-0.5 opacity-45",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-6 h-0.5 rounded-full bg-slate-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-6 h-0.5 rounded-full bg-slate-400" })]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: `font-display font-semibold text-slate-100 leading-none ${showClutchPedal ? "text-[11px]" : "text-xs"}`,
-											children: "Gas"
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "relative z-10 flex items-center justify-between border-t border-white/[0.06] pt-0.5",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[8px] text-slate-400 leading-none",
-											children: "Idle"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-mono-tabular text-[8px] text-slate-400 leading-none",
-											children: "0%"
-										})]
-									})
-								]
-							})
-						})]
-					})
-				]
-			})
-		]
-	}), !isPhoneLandscape && (showClutchPedal ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "hidden md:flex w-full max-w-[1040px] mx-auto flex-col gap-2.5",
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "grid grid-cols-12 gap-3 rounded-2xl tex-console-panel border border-white/[0.08] p-2.5 relative overflow-hidden items-center",
-			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `absolute top-0 inset-x-0 h-1 opacity-85 ${isPremioTrim ? "tex-walnut-trim" : "tex-brushed-alloy"}` }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "col-span-5 pt-0.5",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center justify-between gap-2 mb-1",
+						})
+					]
+				})
+			]
+		}),
+		!isPhoneLandscape && (isBike ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "hidden md:grid w-full max-w-[1040px] mx-auto grid-cols-12 gap-3 items-stretch",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "col-span-4 flex flex-col justify-between gap-2.5 rounded-2xl tex-console-panel border border-white/[0.08] p-3 relative overflow-hidden",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-1 -mx-3 -mt-3 mb-0.5 opacity-85 tex-brushed-alloy" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-between gap-2 mb-2",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: "text-[11px] font-medium text-slate-300 flex items-center gap-1",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KeyRound, { className: "w-3 h-3 text-slate-400" }), "Ignition"]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center gap-1.5",
-							children: [(state.batteryTooLow || state.batteryVoltage < 11.4) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								...instantPointerButton(onJumpStart),
-								className: "touch-none px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/60 text-amber-200 hover:bg-amber-500/35 text-[10px] font-semibold flex items-center gap-1 cursor-pointer transition-colors",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Zap, { className: "w-3 h-3 text-amber-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Jump Start" })]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: `font-mono-tabular text-[11px] font-semibold ${state.batteryTooLow || state.batteryVoltage < 10.9 ? "text-red-400" : state.batteryVoltage < 11.8 ? "text-amber-300" : state.batteryVoltage >= 13.5 ? "text-emerald-300" : "text-slate-300"}`,
-								children: [state.batteryVoltage.toFixed(1), "V"]
-							})]
+							className: "text-xs font-medium text-slate-200 flex items-center gap-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KeyRound, { className: "w-3.5 h-3.5 text-slate-400" }), "Ignition & Kick/Starter"]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "font-mono-tabular text-xs font-semibold text-slate-300",
+							children: [state.batteryVoltage.toFixed(1), "V"]
 						})]
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(IgnitionKeyModule, {
 						state,
-						compact: true,
+						hasKickStarter: spec.hasKickStarter,
+						hasCarbChoke: spec.hasCarbChoke,
 						onInsertKey,
 						onRemoveKey,
 						onSetIgnition,
 						onCrankStart,
-						onCrankEnd
-					})]
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "col-span-7 flex flex-col gap-1.5 pt-0.5",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "grid grid-cols-12 gap-1.5 items-stretch",
+						onCrankEnd,
+						onKickStroke,
+						onKickLeverPos,
+						onSetChoke
+					})] }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex flex-col gap-2.5 pt-2.5 border-t border-white/[0.08]",
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "col-span-6 grid grid-cols-4 gap-1 p-0.5 rounded-xl tex-chrome-barrel border border-white/[0.08]",
+								className: "grid grid-cols-4 gap-1 p-1 rounded-xl tex-chrome-barrel border border-white/[0.08]",
 								children: HEADLIGHT_MODES.map((m) => {
 									const active = state.headlightMode === m.id;
 									return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 										type: "button",
 										...instantPointerButton(() => onSetHeadlightMode(m.id)),
-										className: `touch-none min-h-[30px] rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${active ? m.id === "OFF" ? "tex-brushed-alloy text-white border border-white/20" : "bg-emerald-500/20 text-emerald-200 border border-emerald-400/60" : "text-slate-400 hover:text-slate-200"}`,
+										className: `touch-none min-h-[34px] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${active ? m.id === "OFF" ? "tex-brushed-alloy text-white border border-white/20" : "bg-emerald-500/20 text-emerald-200 border border-emerald-400/60" : "text-slate-400 hover:text-slate-200"}`,
 										children: m.label
 									}, m.id);
 								})
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								...instantPointerButton(onToggleFogLights),
-								className: `touch-none col-span-3 min-h-[32px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${fogCanLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : state.fogLights ? "bg-emerald-500/10 border-emerald-400/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white"}`,
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
-									viewBox: "0 0 20 18",
-									className: "w-3 h-3 shrink-0",
-									"aria-hidden": "true",
-									children: [
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-											d: "M11 3.5 C15.5 3.5 18.5 6 18.5 9 C18.5 12 15.5 14.5 11 14.5 Z",
-											fill: "currentColor"
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
-											x1: "2",
-											y1: "6.8",
-											x2: "9",
-											y2: "5",
-											stroke: "currentColor",
-											strokeWidth: "1.5",
-											strokeLinecap: "round"
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
-											x1: "2",
-											y1: "10.2",
-											x2: "9",
-											y2: "8.4",
-											stroke: "currentColor",
-											strokeWidth: "1.5",
-											strokeLinecap: "round"
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
-											x1: "2",
-											y1: "13.6",
-											x2: "9",
-											y2: "11.8",
-											stroke: "currentColor",
-											strokeWidth: "1.5",
-											strokeLinecap: "round"
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-											d: "M5.5 3.8 Q3.8 6.5 5.5 9.1 Q7.2 11.7 5.5 14.5",
-											fill: "none",
-											stroke: "currentColor",
-											strokeWidth: "1.5",
-											strokeLinecap: "round"
-										})
-									]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Fog" })]
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "grid grid-cols-3 gap-1.5",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										...instantPointerButton(() => onToggleTurn("LEFT")),
+										className: `touch-none min-h-[38px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${state.turnSignal === "LEFT" ? leftLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Left" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										...instantPointerButton(onToggleHighBeam),
+										className: `touch-none min-h-[38px] rounded-xl text-xs font-semibold border flex items-center justify-center gap-1 transition-colors cursor-pointer ${highBeamCanLit ? "bg-sky-500/25 border-sky-400/70 text-sky-200" : state.highBeam ? "bg-sky-500/10 border-sky-400/40 text-sky-300" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white"}`,
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sun, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "High" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										...instantPointerButton(() => onToggleTurn("RIGHT")),
+										className: `touch-none min-h-[38px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${state.turnSignal === "RIGHT" ? rightLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Right" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-4 h-4" })]
+									})
+								]
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								...instantPointerButton(onToggleHighBeam),
-								className: `touch-none col-span-3 min-h-[32px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${highBeamCanLit ? "bg-sky-500/25 border-sky-400/70 text-sky-200" : state.highBeam ? "bg-sky-500/10 border-sky-400/40 text-sky-300" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white"}`,
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sun, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "High Beam" })]
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "grid grid-cols-2 gap-1.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									...instantPointerButton(onToggleHazard),
+									className: `touch-none min-h-[38px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${state.hazardOn ? state.flasherPhaseOn ? "bg-red-600/35 border-red-400/80 text-red-100" : "bg-red-500/15 border-red-500/45 text-red-300" : "tex-abs-switch border-red-500/20 text-slate-300 hover:text-white"}`,
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 text-red-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Hazard" })]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									...instantPointerButton(onToggleParkingBrake),
+									className: `touch-none min-h-[38px] px-2.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${state.parkingBrake ? "bg-red-500/20 border-red-400/55 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
+									children: state.parkingBrake ? "Side Stand Down" : "Side Stand Up"
+								})]
 							})
 						]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "grid grid-cols-12 gap-1.5 items-stretch",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								...instantPointerButton(() => onToggleTurn("LEFT")),
-								className: `touch-none col-span-2 min-h-[34px] rounded-xl text-xs font-medium border flex items-center justify-center gap-0.5 transition-colors cursor-pointer ${state.turnSignal === "LEFT" ? leftLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "L" })]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								...instantPointerButton(onToggleHazard),
-								className: `touch-none col-span-2 min-h-[34px] rounded-xl text-xs font-medium border flex items-center justify-center transition-colors cursor-pointer ${state.hazardOn ? state.flasherPhaseOn ? "bg-red-600/35 border-red-400/80 text-red-100" : "bg-red-500/15 border-red-500/45 text-red-300" : "tex-abs-switch border-red-500/20 text-slate-300 hover:text-white"}`,
-								"aria-label": "Hazard lights",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 text-red-400" })
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								...instantPointerButton(() => onToggleTurn("RIGHT")),
-								className: `touch-none col-span-2 min-h-[34px] rounded-xl text-xs font-medium border flex items-center justify-center gap-0.5 transition-colors cursor-pointer ${state.turnSignal === "RIGHT" ? rightLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "R" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-3.5 h-3.5" })]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								...instantPointerButton(onToggleDoor),
-								className: `touch-none col-span-3 min-h-[34px] px-2 rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${state.doorOpen ? "bg-red-500/20 border-red-400/55 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorOpen, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: state.doorOpen ? "Door Open" : "Door" })]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								...instantPointerButton(onToggleParkingBrake),
-								className: `touch-none col-span-3 min-h-[34px] px-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${state.parkingBrake ? "bg-red-500/20 border-red-400/55 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
-								children: state.parkingBrake ? "P-Brake On" : "P-Brake Off"
-							})
-						]
-					})]
-				})
-			]
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "grid grid-cols-12 gap-3 items-stretch",
+					})
+				]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "col-span-8 rounded-2xl tex-console-panel border border-white/[0.08] p-3 flex flex-col justify-between relative overflow-hidden",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-1 -mx-3 -mt-3 mb-1.5 opacity-85 tex-brushed-alloy" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-between gap-2 mb-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "text-xs font-semibold text-slate-200",
+							children: ["Handlebar & Foot Controls · ", spec.modelLabel]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "font-mono-tabular text-[11px] text-slate-400",
+							children: gearboxStatusLabel
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "flex-1 min-h-[250px]",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BikeControls, {
+							state,
+							engineVariant,
+							manualControlMode,
+							onSelectGear,
+							onPaddleShift,
+							onThrottleChange,
+							onBrakeChange,
+							onClutchChange,
+							onToggleBrakeHold,
+							variant: "cockpit"
+						})
+					})
+				]
+			})]
+		}) : showClutchPedal ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "hidden md:flex w-full max-w-[1040px] mx-auto flex-col gap-2.5",
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "col-span-3 rounded-2xl tex-console-panel border border-white/[0.08] p-3 flex flex-col justify-between relative overflow-hidden",
+					className: "grid grid-cols-12 gap-3 rounded-2xl tex-console-panel border border-white/[0.08] p-2.5 relative overflow-hidden items-center",
 					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `h-1 -mx-3 -mt-3 mb-1.5 opacity-85 ${isPremioTrim ? "tex-walnut-trim" : "tex-brushed-alloy"}` }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `absolute top-0 inset-x-0 h-1 opacity-85 ${isPremioTrim ? "tex-walnut-trim" : "tex-brushed-alloy"}` }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center justify-between gap-1.5 mb-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "text-xs font-semibold text-slate-200",
-								children: "Clutch Pedal"
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								...instantPointerButton(toggleClutchHold),
-								className: `touch-none min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${clutchHold ? "bg-amber-500/25 border-amber-400/60 text-amber-200" : "tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white"}`,
-								children: clutchHold ? "Held [C]" : "Hold [C]"
+							className: "col-span-5 pt-0.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between gap-2 mb-1",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "text-[11px] font-medium text-slate-300 flex items-center gap-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KeyRound, { className: "w-3 h-3 text-slate-400" }), "Ignition"]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-1.5",
+									children: [(state.batteryTooLow || state.batteryVoltage < 11.4) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										...instantPointerButton(onJumpStart),
+										className: "touch-none px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/60 text-amber-200 hover:bg-amber-500/35 text-[10px] font-semibold flex items-center gap-1 cursor-pointer transition-colors",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Zap, { className: "w-3 h-3 text-amber-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Jump Start" })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: `font-mono-tabular text-[11px] font-semibold ${state.batteryTooLow || state.batteryVoltage < 10.9 ? "text-red-400" : state.batteryVoltage < 11.8 ? "text-amber-300" : state.batteryVoltage >= 13.5 ? "text-emerald-300" : "text-slate-300"}`,
+										children: [state.batteryVoltage.toFixed(1), "V"]
+									})]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(IgnitionKeyModule, {
+								state,
+								compact: true,
+								hasKickStarter: spec.hasKickStarter,
+								hasCarbChoke: spec.hasCarbChoke,
+								onInsertKey,
+								onRemoveKey,
+								onSetIgnition,
+								onCrankStart,
+								onCrankEnd,
+								onKickStroke,
+								onKickLeverPos,
+								onSetChoke
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							ref: clutchPadRef,
-							...makeClutchHandlers(clutchPadRef),
-							onContextMenu: (e) => e.preventDefault(),
-							role: "slider",
-							"aria-label": "Clutch pedal",
-							"aria-valuemin": 0,
-							"aria-valuemax": 100,
-							"aria-valuenow": Math.round(state.clutch * 100),
-							tabIndex: 0,
-							style: clutchShakeStyle,
-							className: `motion-shake flex-1 min-h-[225px] relative rounded-xl tex-rubber-pedal border-2 overflow-hidden touch-none select-none cursor-ns-resize flex flex-col justify-between p-2.5 ${state.clutch > .42 ? "border-amber-400/80" : "border-[#333945] hover:border-slate-500"}`,
+							className: "col-span-7 flex flex-col gap-1.5 pt-0.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "grid grid-cols-12 gap-1.5 items-stretch",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "col-span-6 grid grid-cols-4 gap-1 p-0.5 rounded-xl tex-chrome-barrel border border-white/[0.08]",
+										children: HEADLIGHT_MODES.map((m) => {
+											const active = state.headlightMode === m.id;
+											return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+												type: "button",
+												...instantPointerButton(() => onSetHeadlightMode(m.id)),
+												className: `touch-none min-h-[30px] rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${active ? m.id === "OFF" ? "tex-brushed-alloy text-white border border-white/20" : "bg-emerald-500/20 text-emerald-200 border border-emerald-400/60" : "text-slate-400 hover:text-slate-200"}`,
+												children: m.label
+											}, m.id);
+										})
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										...instantPointerButton(onToggleFogLights),
+										className: `touch-none col-span-3 min-h-[32px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${fogCanLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : state.fogLights ? "bg-emerald-500/10 border-emerald-400/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white"}`,
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+											viewBox: "0 0 20 18",
+											className: "w-3 h-3 shrink-0",
+											"aria-hidden": "true",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+													d: "M11 3.5 C15.5 3.5 18.5 6 18.5 9 C18.5 12 15.5 14.5 11 14.5 Z",
+													fill: "currentColor"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+													x1: "2",
+													y1: "6.8",
+													x2: "9",
+													y2: "5",
+													stroke: "currentColor",
+													strokeWidth: "1.5",
+													strokeLinecap: "round"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+													x1: "2",
+													y1: "10.2",
+													x2: "9",
+													y2: "8.4",
+													stroke: "currentColor",
+													strokeWidth: "1.5",
+													strokeLinecap: "round"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+													x1: "2",
+													y1: "13.6",
+													x2: "9",
+													y2: "11.8",
+													stroke: "currentColor",
+													strokeWidth: "1.5",
+													strokeLinecap: "round"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+													d: "M5.5 3.8 Q3.8 6.5 5.5 9.1 Q7.2 11.7 5.5 14.5",
+													fill: "none",
+													stroke: "currentColor",
+													strokeWidth: "1.5",
+													strokeLinecap: "round"
+												})
+											]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Fog" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										...instantPointerButton(onToggleHighBeam),
+										className: `touch-none col-span-3 min-h-[32px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${highBeamCanLit ? "bg-sky-500/25 border-sky-400/70 text-sky-200" : state.highBeam ? "bg-sky-500/10 border-sky-400/40 text-sky-300" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white"}`,
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sun, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "High Beam" })]
+									})
+								]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "grid grid-cols-12 gap-1.5 items-stretch",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										...instantPointerButton(() => onToggleTurn("LEFT")),
+										className: `touch-none col-span-2 min-h-[34px] rounded-xl text-xs font-medium border flex items-center justify-center gap-0.5 transition-colors cursor-pointer ${state.turnSignal === "LEFT" ? leftLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "L" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										...instantPointerButton(onToggleHazard),
+										className: `touch-none col-span-2 min-h-[34px] rounded-xl text-xs font-medium border flex items-center justify-center transition-colors cursor-pointer ${state.hazardOn ? state.flasherPhaseOn ? "bg-red-600/35 border-red-400/80 text-red-100" : "bg-red-500/15 border-red-500/45 text-red-300" : "tex-abs-switch border-red-500/20 text-slate-300 hover:text-white"}`,
+										"aria-label": "Hazard lights",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 text-red-400" })
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										...instantPointerButton(() => onToggleTurn("RIGHT")),
+										className: `touch-none col-span-2 min-h-[34px] rounded-xl text-xs font-medium border flex items-center justify-center gap-0.5 transition-colors cursor-pointer ${state.turnSignal === "RIGHT" ? rightLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "R" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-3.5 h-3.5" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										...instantPointerButton(onToggleDoor),
+										className: `touch-none col-span-3 min-h-[34px] px-2 rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${state.doorOpen ? "bg-red-500/20 border-red-400/55 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorOpen, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: state.doorOpen ? "Door Open" : "Door" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										...instantPointerButton(onToggleParkingBrake),
+										className: `touch-none col-span-3 min-h-[34px] px-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${state.parkingBrake ? "bg-red-500/20 border-red-400/55 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
+										children: state.parkingBrake ? "P-Brake On" : "P-Brake Off"
+									})
+								]
+							})]
+						})
+					]
+				}),
+				renderTruckFleetBar(false),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid grid-cols-12 gap-3 items-stretch",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "col-span-3 rounded-2xl tex-console-panel border border-white/[0.08] p-3 flex flex-col justify-between relative overflow-hidden",
 							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "absolute inset-x-0 bottom-0 transition-none pointer-events-none bg-gradient-to-t from-amber-500/40 to-amber-300/15",
-									style: { height: `${Math.round(state.clutch * 100)}%` }
-								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `h-1 -mx-3 -mt-3 mb-1.5 opacity-85 ${isPremioTrim ? "tex-walnut-trim" : "tex-brushed-alloy"}` }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "relative z-10 flex items-center justify-between border-b border-dashed border-amber-400/40 pb-1",
+									className: "flex items-center justify-between gap-1.5 mb-2",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "text-[11px] font-medium text-amber-300/90",
-										children: "Full Clutch"
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										className: "font-mono-tabular text-xs font-semibold text-amber-200",
-										children: [Math.round(state.clutch * 100), "%"]
+										className: "text-xs font-semibold text-slate-200",
+										children: "Clutch Pedal"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										...instantPointerButton(toggleClutchHold),
+										className: `touch-none min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${clutchHold ? "bg-amber-500/25 border-amber-400/60 text-amber-200" : "tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white"}`,
+										children: clutchHold ? "Held [C]" : "Hold [C]"
 									})]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "relative z-10 my-auto flex flex-col items-center gap-1.5 pointer-events-none",
+									ref: clutchPadRef,
+									...makeClutchHandlers(clutchPadRef),
+									onContextMenu: (e) => e.preventDefault(),
+									role: "slider",
+									"aria-label": "Clutch pedal",
+									"aria-valuemin": 0,
+									"aria-valuemax": 100,
+									"aria-valuenow": Math.round(state.clutch * 100),
+									tabIndex: 0,
+									style: clutchShakeStyle,
+									className: `motion-shake flex-1 min-h-[225px] relative rounded-xl tex-rubber-pedal border-2 overflow-hidden touch-none select-none cursor-ns-resize flex flex-col justify-between p-2.5 ${state.clutch > .42 ? "border-amber-400/80" : "border-[#333945] hover:border-slate-500"}`,
 									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "absolute inset-x-0 bottom-0 transition-none pointer-events-none bg-gradient-to-t from-amber-500/40 to-amber-300/15",
+											style: { height: `${Math.round(state.clutch * 100)}%` }
+										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex flex-col gap-1 opacity-45",
+											className: "relative z-10 flex items-center justify-between border-b border-dashed border-amber-400/40 pb-1",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-[11px] font-medium text-amber-300/90",
+												children: "Full Clutch"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "font-mono-tabular text-xs font-semibold text-amber-200",
+												children: [Math.round(state.clutch * 100), "%"]
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "relative z-10 my-auto flex flex-col items-center gap-1.5 pointer-events-none",
 											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" }),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" }),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" })
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex flex-col gap-1 opacity-45",
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" }),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" }),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" })
+													]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "font-display text-sm font-semibold text-slate-100 mt-0.5",
+													children: "Clutch"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[11px] text-slate-400 text-center",
+													children: state.clutch >= .42 ? "Shift OK" : "Slide / hold · [C]"
+												})
 											]
 										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-display text-sm font-semibold text-slate-100 mt-0.5",
-											children: "Clutch"
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "relative z-10 flex items-center justify-between border-t border-white/[0.06] pt-1",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-[11px] text-slate-400",
+												children: "Engaged"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "font-mono-tabular text-[11px] text-slate-400",
+												children: "0%"
+											})]
+										})
+									]
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "col-span-4 rounded-2xl tex-console-panel border border-white/[0.08] p-3 flex flex-col justify-between relative overflow-hidden",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `h-1 -mx-3 -mt-3 mb-1.5 opacity-85 ${isPremioTrim ? "tex-walnut-trim" : "tex-brushed-alloy"}` }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between gap-2 mb-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-xs font-semibold text-slate-200 truncate",
+										children: gearboxHeaderLabel
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "font-mono-tabular text-[11px] text-slate-400 shrink-0",
+										children: gearboxStatusLabel
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "flex-1 min-h-[225px] flex flex-col",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PremioGatedShifter, {
+										state,
+										engineVariant,
+										manualControlMode,
+										onSelectGear,
+										onPaddleShift
+									})
+								}),
+								state.brakeToShiftFlash && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "mt-1.5 text-xs text-amber-300 text-center font-medium",
+									children: "Hold Brake to shift from P"
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "col-span-5 rounded-2xl tex-console-panel border border-white/[0.08] p-3 flex flex-col justify-between relative overflow-hidden",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `h-1 -mx-3 -mt-3 mb-1.5 opacity-85 ${isPremioTrim ? "tex-walnut-trim" : "tex-brushed-alloy"}` }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between gap-2 mb-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-xs font-semibold text-slate-200",
+										children: "Brake & Gas Pedals"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										...instantPointerButton(onToggleBrakeHold),
+										className: `touch-none min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${state.brakeHold ? "bg-amber-500/20 border-amber-400/55 text-amber-200" : "tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white"}`,
+										children: state.brakeHold ? "Brake Hold: ON" : "Brake Hold"
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex-1 min-h-[225px] grid grid-cols-2 gap-2.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										ref: brakePadRef,
+										...makeBrakeHandlers(brakePadRef),
+										onContextMenu: (e) => e.preventDefault(),
+										role: "slider",
+										"aria-label": "Brake pedal",
+										"aria-valuemin": 0,
+										"aria-valuemax": 100,
+										"aria-valuenow": Math.round(state.brake * 100),
+										tabIndex: 0,
+										className: "relative touch-none select-none cursor-ns-resize",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											style: brakeShakeStyle,
+											className: `w-full h-full relative rounded-xl tex-rubber-pedal border-2 overflow-hidden flex flex-col justify-between p-2.5 ${state.brake > .1 ? "border-red-500/75" : "border-[#333945] hover:border-slate-500"}`,
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: `absolute inset-x-0 bottom-0 transition-none pointer-events-none ${state.brake > .8 ? "bg-gradient-to-t from-red-600/45 via-red-500/30 to-rose-500/35" : "bg-gradient-to-t from-red-500/35 to-red-400/15"}`,
+													style: { height: `${Math.round(state.brake * 100)}%` }
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "relative z-10 flex items-center justify-between border-b border-dashed border-red-400/40 pb-1",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-[11px] font-medium text-red-300/85",
+														children: "Full Brake"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+														className: "font-mono-tabular text-xs font-semibold text-red-300",
+														children: [Math.round(state.brake * 100), "%"]
+													})]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "relative z-10 my-auto flex flex-col items-center gap-1.5 pointer-events-none",
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "flex flex-col gap-1 opacity-45",
+															children: [
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" }),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" }),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" })
+															]
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "font-display text-sm font-semibold text-slate-100 mt-0.5",
+															children: "Brake Pedal"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "text-[11px] text-slate-400 text-center",
+															children: state.brake > .1 ? "Braking" : "Slide / hold · [S]"
+														})
+													]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "relative z-10 flex items-center justify-between border-t border-white/[0.06] pt-1",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-[11px] text-slate-400",
+														children: "Release"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "font-mono-tabular text-[11px] text-slate-400",
+														children: "0%"
+													})]
+												})
+											]
+										})
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										ref: throttlePadRef,
+										...makeThrottleHandlers(throttlePadRef),
+										onContextMenu: (e) => e.preventDefault(),
+										role: "slider",
+										"aria-label": "Accelerator throttle pedal",
+										"aria-valuemin": 0,
+										"aria-valuemax": 100,
+										"aria-valuenow": Math.round(state.throttle * 100),
+										tabIndex: 0,
+										className: "relative touch-none select-none cursor-ns-resize",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											style: throttleShakeStyle,
+											className: `w-full h-full relative rounded-xl tex-rubber-pedal border-2 overflow-hidden flex flex-col justify-between p-2.5 ${state.throttle > .05 ? "border-sky-400/60" : "border-[#333945] hover:border-slate-500"}`,
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: `absolute inset-x-0 bottom-0 transition-none pointer-events-none ${state.throttle > .85 ? "bg-gradient-to-t from-sky-500/35 via-amber-500/25 to-red-500/30" : "bg-gradient-to-t from-sky-500/30 to-sky-400/15"}`,
+													style: { height: `${Math.round(state.throttle * 100)}%` }
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "relative z-10 flex items-center justify-between border-b border-dashed border-amber-400/40 pb-1",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-[11px] font-medium text-amber-300/85",
+														children: "WOT"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+														className: "font-mono-tabular text-xs font-semibold text-sky-300",
+														children: [Math.round(state.throttle * 100), "%"]
+													})]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "relative z-10 my-auto flex flex-col items-center gap-1.5 pointer-events-none",
+													children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "flex flex-col gap-1 opacity-45",
+															children: [
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" }),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" }),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" })
+															]
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "font-display text-sm font-semibold text-slate-100 mt-0.5",
+															children: "Gas Pedal"
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "text-[11px] text-slate-400 text-center",
+															children: "Slide up · [W]"
+														})
+													]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "relative z-10 flex items-center justify-between border-t border-white/[0.06] pt-1",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-[11px] text-slate-400",
+														children: "Idle"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "font-mono-tabular text-[11px] text-slate-400",
+														children: "0%"
+													})]
+												})
+											]
+										})
+									})]
+								})
+							]
+						})
+					]
+				})
+			]
+		}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "hidden md:grid w-full max-w-[1040px] mx-auto grid-cols-12 gap-3 items-stretch",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "col-span-4 flex flex-col justify-between gap-2.5 rounded-2xl tex-console-panel border border-white/[0.08] p-3 relative overflow-hidden",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `h-1 -mx-3 -mt-3 mb-0.5 opacity-85 ${isPremioTrim ? "tex-walnut-trim" : "tex-brushed-alloy"}` }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between gap-2 mb-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "text-xs font-medium text-slate-200 flex items-center gap-1.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KeyRound, { className: "w-3.5 h-3.5 text-slate-400" }), "Key Box & Ignition"]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-1.5",
+								children: [(state.batteryTooLow || state.batteryVoltage < 11.4) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									...instantPointerButton(onJumpStart),
+									className: "touch-none px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/60 text-amber-200 hover:bg-amber-500/35 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors",
+									title: "Connect 12V jumper cables to boost dead battery",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Zap, { className: "w-3 h-3 text-amber-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Jump Start" })]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: `font-mono-tabular text-xs font-semibold ${state.batteryTooLow || state.batteryVoltage < 10.9 ? "text-red-400" : state.batteryVoltage < 11.8 ? "text-amber-300" : state.batteryVoltage >= 13.5 ? "text-emerald-300" : "text-slate-300"}`,
+									children: [state.batteryVoltage.toFixed(1), "V"]
+								})]
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(IgnitionKeyModule, {
+							state,
+							hasKickStarter: spec.hasKickStarter,
+							hasCarbChoke: spec.hasCarbChoke,
+							onInsertKey,
+							onRemoveKey,
+							onSetIgnition,
+							onCrankStart,
+							onCrankEnd,
+							onKickStroke,
+							onKickLeverPos,
+							onSetChoke
+						})] }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-col gap-2.5 pt-2.5 border-t border-white/[0.08]",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between mb-1.5 gap-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-xs font-medium text-slate-300 flex items-center gap-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lightbulb, { className: "w-3.5 h-3.5 text-slate-400" }), "Headlights"]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											...instantPointerButton(onToggleFogLights),
+											className: `touch-none px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer flex items-center gap-1 ${fogCanLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : state.fogLights ? "bg-emerald-500/10 border-emerald-400/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+												viewBox: "0 0 20 18",
+												className: "w-3 h-3 shrink-0",
+												"aria-hidden": "true",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+														d: "M11 3.5 C15.5 3.5 18.5 6 18.5 9 C18.5 12 15.5 14.5 11 14.5 Z",
+														fill: "currentColor"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+														x1: "2",
+														y1: "6.8",
+														x2: "9",
+														y2: "5",
+														stroke: "currentColor",
+														strokeWidth: "1.5",
+														strokeLinecap: "round"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+														x1: "2",
+														y1: "10.2",
+														x2: "9",
+														y2: "8.4",
+														stroke: "currentColor",
+														strokeWidth: "1.5",
+														strokeLinecap: "round"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+														x1: "2",
+														y1: "13.6",
+														x2: "9",
+														y2: "11.8",
+														stroke: "currentColor",
+														strokeWidth: "1.5",
+														strokeLinecap: "round"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+														d: "M5.5 3.8 Q3.8 6.5 5.5 9.1 Q7.2 11.7 5.5 14.5",
+														fill: "none",
+														stroke: "currentColor",
+														strokeWidth: "1.5",
+														strokeLinecap: "round"
+													})
+												]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Fog" })]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											...instantPointerButton(onToggleHighBeam),
+											className: `touch-none px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer flex items-center gap-1 ${highBeamCanLit ? "bg-sky-500/25 border-sky-400/70 text-sky-200" : state.highBeam ? "bg-sky-500/10 border-sky-400/40 text-sky-300" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sun, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "High Beam" })]
+										})]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "grid grid-cols-4 gap-1 p-1 rounded-xl tex-chrome-barrel border border-white/[0.08]",
+									children: HEADLIGHT_MODES.map((m) => {
+										const active = state.headlightMode === m.id;
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											...instantPointerButton(() => onSetHeadlightMode(m.id)),
+											className: `touch-none min-h-[36px] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${active ? m.id === "OFF" ? "tex-brushed-alloy text-white border border-white/20" : "bg-emerald-500/20 text-emerald-200 border border-emerald-400/60" : "text-slate-400 hover:text-slate-200"}`,
+											children: m.label
+										}, m.id);
+									})
+								})] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "grid grid-cols-3 gap-1.5",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											...instantPointerButton(() => onToggleTurn("LEFT")),
+											className: `touch-none min-h-[40px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${state.turnSignal === "LEFT" ? leftLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Left" })]
 										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[11px] text-slate-400 text-center",
-											children: state.clutch >= .42 ? "Shift OK" : "Slide / hold · [C]"
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											...instantPointerButton(onToggleHazard),
+											className: `touch-none min-h-[40px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${state.hazardOn ? state.flasherPhaseOn ? "bg-red-600/35 border-red-400/80 text-red-100" : "bg-red-500/15 border-red-500/45 text-red-300" : "tex-abs-switch border-red-500/20 text-slate-300 hover:text-white"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 text-red-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Hazard" })]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											...instantPointerButton(() => onToggleTurn("RIGHT")),
+											className: `touch-none min-h-[40px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${state.turnSignal === "RIGHT" ? rightLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Right" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-4 h-4" })]
 										})
 									]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "relative z-10 flex items-center justify-between border-t border-white/[0.06] pt-1",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "text-[11px] text-slate-400",
-										children: "Engaged"
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "font-mono-tabular text-[11px] text-slate-400",
-										children: "0%"
+									className: "grid grid-cols-2 gap-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										...instantPointerButton(onToggleDoor),
+										className: `touch-none min-h-[42px] px-2.5 rounded-xl text-xs font-medium border flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${state.doorOpen ? "bg-red-500/20 border-red-400/55 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorOpen, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: state.doorOpen ? "Door Open" : "Door Shut" })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										...instantPointerButton(onToggleParkingBrake),
+										className: `touch-none min-h-[42px] px-2.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${state.parkingBrake ? "bg-red-500/20 border-red-400/55 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
+										children: state.parkingBrake ? "Handbrake On" : "Handbrake Off"
 									})]
 								})
 							]
@@ -86999,21 +93935,21 @@ var DrivingControls = ({ state, engineVariant, manualControlMode, onInsertKey, o
 					]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "col-span-4 rounded-2xl tex-console-panel border border-white/[0.08] p-3 flex flex-col justify-between relative overflow-hidden",
+					className: "col-span-3 rounded-2xl tex-console-panel border border-white/[0.08] p-3 flex flex-col justify-between relative overflow-hidden",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `h-1 -mx-3 -mt-3 mb-1.5 opacity-85 ${isPremioTrim ? "tex-walnut-trim" : "tex-brushed-alloy"}` }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center justify-between gap-2 mb-2",
+							className: "flex flex-col gap-0.5 mb-2",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 								className: "text-xs font-semibold text-slate-200 truncate",
 								children: gearboxHeaderLabel
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "font-mono-tabular text-[11px] text-slate-400 shrink-0",
+								className: "font-mono-tabular text-[11px] text-slate-400 truncate",
 								children: gearboxStatusLabel
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "flex-1 min-h-[225px] flex flex-col",
+							className: "flex-1 min-h-[250px] flex flex-col",
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PremioGatedShifter, {
 								state,
 								engineVariant,
@@ -87036,7 +93972,7 @@ var DrivingControls = ({ state, engineVariant, manualControlMode, onInsertKey, o
 							className: "flex items-center justify-between gap-2 mb-2",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 								className: "text-xs font-semibold text-slate-200",
-								children: "Brake & Gas Pedals"
+								children: "Foot Pedals (Brake · Gas)"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
 								...instantPointerButton(onToggleBrakeHold),
@@ -87045,7 +93981,7 @@ var DrivingControls = ({ state, engineVariant, manualControlMode, onInsertKey, o
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex-1 min-h-[225px] grid grid-cols-2 gap-2.5",
+							className: "flex-1 min-h-[250px] grid grid-cols-2 gap-2.5",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 								ref: brakePadRef,
 								...makeBrakeHandlers(brakePadRef),
@@ -87175,337 +94111,12 @@ var DrivingControls = ({ state, engineVariant, manualControlMode, onInsertKey, o
 					]
 				})
 			]
-		})]
-	}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "hidden md:grid w-full max-w-[1040px] mx-auto grid-cols-12 gap-3 items-stretch",
-		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "col-span-4 flex flex-col justify-between gap-2.5 rounded-2xl tex-console-panel border border-white/[0.08] p-3 relative overflow-hidden",
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `h-1 -mx-3 -mt-3 mb-0.5 opacity-85 ${isPremioTrim ? "tex-walnut-trim" : "tex-brushed-alloy"}` }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center justify-between gap-2 mb-2",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: "text-xs font-medium text-slate-200 flex items-center gap-1.5",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KeyRound, { className: "w-3.5 h-3.5 text-slate-400" }), "Key Box & Ignition"]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center gap-1.5",
-							children: [(state.batteryTooLow || state.batteryVoltage < 11.4) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								...instantPointerButton(onJumpStart),
-								className: "touch-none px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/60 text-amber-200 hover:bg-amber-500/35 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors",
-								title: "Connect 12V jumper cables to boost dead battery",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Zap, { className: "w-3 h-3 text-amber-300" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Jump Start" })]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: `font-mono-tabular text-xs font-semibold ${state.batteryTooLow || state.batteryVoltage < 10.9 ? "text-red-400" : state.batteryVoltage < 11.8 ? "text-amber-300" : state.batteryVoltage >= 13.5 ? "text-emerald-300" : "text-slate-300"}`,
-								children: [state.batteryVoltage.toFixed(1), "V"]
-							})]
-						})]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(IgnitionKeyModule, {
-						state,
-						onInsertKey,
-						onRemoveKey,
-						onSetIgnition,
-						onCrankStart,
-						onCrankEnd
-					})] }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex flex-col gap-2.5 pt-2.5 border-t border-white/[0.08]",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between mb-1.5 gap-1.5",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: "text-xs font-medium text-slate-300 flex items-center gap-1.5",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lightbulb, { className: "w-3.5 h-3.5 text-slate-400" }), "Headlights"]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-1.5",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										...instantPointerButton(onToggleFogLights),
-										className: `touch-none px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer flex items-center gap-1 ${fogCanLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : state.fogLights ? "bg-emerald-500/10 border-emerald-400/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white"}`,
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
-											viewBox: "0 0 20 18",
-											className: "w-3 h-3 shrink-0",
-											"aria-hidden": "true",
-											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-													d: "M11 3.5 C15.5 3.5 18.5 6 18.5 9 C18.5 12 15.5 14.5 11 14.5 Z",
-													fill: "currentColor"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
-													x1: "2",
-													y1: "6.8",
-													x2: "9",
-													y2: "5",
-													stroke: "currentColor",
-													strokeWidth: "1.5",
-													strokeLinecap: "round"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
-													x1: "2",
-													y1: "10.2",
-													x2: "9",
-													y2: "8.4",
-													stroke: "currentColor",
-													strokeWidth: "1.5",
-													strokeLinecap: "round"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
-													x1: "2",
-													y1: "13.6",
-													x2: "9",
-													y2: "11.8",
-													stroke: "currentColor",
-													strokeWidth: "1.5",
-													strokeLinecap: "round"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-													d: "M5.5 3.8 Q3.8 6.5 5.5 9.1 Q7.2 11.7 5.5 14.5",
-													fill: "none",
-													stroke: "currentColor",
-													strokeWidth: "1.5",
-													strokeLinecap: "round"
-												})
-											]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Fog" })]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										...instantPointerButton(onToggleHighBeam),
-										className: `touch-none px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer flex items-center gap-1 ${highBeamCanLit ? "bg-sky-500/25 border-sky-400/70 text-sky-200" : state.highBeam ? "bg-sky-500/10 border-sky-400/40 text-sky-300" : "tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white"}`,
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sun, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "High Beam" })]
-									})]
-								})]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "grid grid-cols-4 gap-1 p-1 rounded-xl tex-chrome-barrel border border-white/[0.08]",
-								children: HEADLIGHT_MODES.map((m) => {
-									const active = state.headlightMode === m.id;
-									return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										...instantPointerButton(() => onSetHeadlightMode(m.id)),
-										className: `touch-none min-h-[36px] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${active ? m.id === "OFF" ? "tex-brushed-alloy text-white border border-white/20" : "bg-emerald-500/20 text-emerald-200 border border-emerald-400/60" : "text-slate-400 hover:text-slate-200"}`,
-										children: m.label
-									}, m.id);
-								})
-							})] }),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "grid grid-cols-3 gap-1.5",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										...instantPointerButton(() => onToggleTurn("LEFT")),
-										className: `touch-none min-h-[40px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${state.turnSignal === "LEFT" ? leftLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Left" })]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										...instantPointerButton(onToggleHazard),
-										className: `touch-none min-h-[40px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${state.hazardOn ? state.flasherPhaseOn ? "bg-red-600/35 border-red-400/80 text-red-100" : "bg-red-500/15 border-red-500/45 text-red-300" : "tex-abs-switch border-red-500/20 text-slate-300 hover:text-white"}`,
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 text-red-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Hazard" })]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										...instantPointerButton(() => onToggleTurn("RIGHT")),
-										className: `touch-none min-h-[40px] rounded-xl text-xs font-medium border flex items-center justify-center gap-1 transition-colors cursor-pointer ${state.turnSignal === "RIGHT" ? rightLit ? "bg-emerald-500/25 border-emerald-400/70 text-emerald-200" : "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Right" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-4 h-4" })]
-									})
-								]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "grid grid-cols-2 gap-1.5",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									...instantPointerButton(onToggleDoor),
-									className: `touch-none min-h-[42px] px-2.5 rounded-xl text-xs font-medium border flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${state.doorOpen ? "bg-red-500/20 border-red-400/55 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DoorOpen, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: state.doorOpen ? "Door Open" : "Door Shut" })]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									type: "button",
-									...instantPointerButton(onToggleParkingBrake),
-									className: `touch-none min-h-[42px] px-2.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${state.parkingBrake ? "bg-red-500/20 border-red-400/55 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
-									children: state.parkingBrake ? "Handbrake On" : "Handbrake Off"
-								})]
-							})
-						]
-					})
-				]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "col-span-3 rounded-2xl tex-console-panel border border-white/[0.08] p-3 flex flex-col justify-between relative overflow-hidden",
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `h-1 -mx-3 -mt-3 mb-1.5 opacity-85 ${isPremioTrim ? "tex-walnut-trim" : "tex-brushed-alloy"}` }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex flex-col gap-0.5 mb-2",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-xs font-semibold text-slate-200 truncate",
-							children: gearboxHeaderLabel
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "font-mono-tabular text-[11px] text-slate-400 truncate",
-							children: gearboxStatusLabel
-						})]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "flex-1 min-h-[250px] flex flex-col",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PremioGatedShifter, {
-							state,
-							engineVariant,
-							manualControlMode,
-							onSelectGear,
-							onPaddleShift
-						})
-					}),
-					state.brakeToShiftFlash && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-						className: "mt-1.5 text-xs text-amber-300 text-center font-medium",
-						children: "Hold Brake to shift from P"
-					})
-				]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "col-span-5 rounded-2xl tex-console-panel border border-white/[0.08] p-3 flex flex-col justify-between relative overflow-hidden",
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `h-1 -mx-3 -mt-3 mb-1.5 opacity-85 ${isPremioTrim ? "tex-walnut-trim" : "tex-brushed-alloy"}` }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center justify-between gap-2 mb-2",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-xs font-semibold text-slate-200",
-							children: "Foot Pedals (Brake · Gas)"
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							type: "button",
-							...instantPointerButton(onToggleBrakeHold),
-							className: `touch-none min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${state.brakeHold ? "bg-amber-500/20 border-amber-400/55 text-amber-200" : "tex-abs-switch border-white/[0.1] text-slate-300 hover:text-white"}`,
-							children: state.brakeHold ? "Brake Hold: ON" : "Brake Hold"
-						})]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex-1 min-h-[250px] grid grid-cols-2 gap-2.5",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							ref: brakePadRef,
-							...makeBrakeHandlers(brakePadRef),
-							onContextMenu: (e) => e.preventDefault(),
-							role: "slider",
-							"aria-label": "Brake pedal",
-							"aria-valuemin": 0,
-							"aria-valuemax": 100,
-							"aria-valuenow": Math.round(state.brake * 100),
-							tabIndex: 0,
-							className: "relative touch-none select-none cursor-ns-resize",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								style: brakeShakeStyle,
-								className: `w-full h-full relative rounded-xl tex-rubber-pedal border-2 overflow-hidden flex flex-col justify-between p-2.5 ${state.brake > .1 ? "border-red-500/75" : "border-[#333945] hover:border-slate-500"}`,
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: `absolute inset-x-0 bottom-0 transition-none pointer-events-none ${state.brake > .8 ? "bg-gradient-to-t from-red-600/45 via-red-500/30 to-rose-500/35" : "bg-gradient-to-t from-red-500/35 to-red-400/15"}`,
-										style: { height: `${Math.round(state.brake * 100)}%` }
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "relative z-10 flex items-center justify-between border-b border-dashed border-red-400/40 pb-1",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[11px] font-medium text-red-300/85",
-											children: "Full Brake"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "font-mono-tabular text-xs font-semibold text-red-300",
-											children: [Math.round(state.brake * 100), "%"]
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "relative z-10 my-auto flex flex-col items-center gap-1.5 pointer-events-none",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex flex-col gap-1 opacity-45",
-												children: [
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" }),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" }),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" })
-												]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "font-display text-sm font-semibold text-slate-100 mt-0.5",
-												children: "Brake Pedal"
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "text-[11px] text-slate-400 text-center",
-												children: state.brake > .1 ? "Braking" : "Slide / hold · [S]"
-											})
-										]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "relative z-10 flex items-center justify-between border-t border-white/[0.06] pt-1",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[11px] text-slate-400",
-											children: "Release"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-mono-tabular text-[11px] text-slate-400",
-											children: "0%"
-										})]
-									})
-								]
-							})
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							ref: throttlePadRef,
-							...makeThrottleHandlers(throttlePadRef),
-							onContextMenu: (e) => e.preventDefault(),
-							role: "slider",
-							"aria-label": "Accelerator throttle pedal",
-							"aria-valuemin": 0,
-							"aria-valuemax": 100,
-							"aria-valuenow": Math.round(state.throttle * 100),
-							tabIndex: 0,
-							className: "relative touch-none select-none cursor-ns-resize",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								style: throttleShakeStyle,
-								className: `w-full h-full relative rounded-xl tex-rubber-pedal border-2 overflow-hidden flex flex-col justify-between p-2.5 ${state.throttle > .05 ? "border-sky-400/60" : "border-[#333945] hover:border-slate-500"}`,
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: `absolute inset-x-0 bottom-0 transition-none pointer-events-none ${state.throttle > .85 ? "bg-gradient-to-t from-sky-500/35 via-amber-500/25 to-red-500/30" : "bg-gradient-to-t from-sky-500/30 to-sky-400/15"}`,
-										style: { height: `${Math.round(state.throttle * 100)}%` }
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "relative z-10 flex items-center justify-between border-b border-dashed border-amber-400/40 pb-1",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[11px] font-medium text-amber-300/85",
-											children: "WOT"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "font-mono-tabular text-xs font-semibold text-sky-300",
-											children: [Math.round(state.throttle * 100), "%"]
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "relative z-10 my-auto flex flex-col items-center gap-1.5 pointer-events-none",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex flex-col gap-1 opacity-45",
-												children: [
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" }),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" }),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-12 h-1 rounded-full bg-slate-400" })
-												]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "font-display text-sm font-semibold text-slate-100 mt-0.5",
-												children: "Gas Pedal"
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "text-[11px] text-slate-400 text-center",
-												children: "Slide up · [W]"
-											})
-										]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "relative z-10 flex items-center justify-between border-t border-white/[0.06] pt-1",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[11px] text-slate-400",
-											children: "Idle"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-mono-tabular text-[11px] text-slate-400",
-											children: "0%"
-										})]
-									})
-								]
-							})
-						})]
-					})
-				]
-			})
-		]
-	}))] });
+		})),
+		!isPhoneLandscape && isSemi && !showClutchPedal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "hidden md:block mt-2",
+			children: renderTruckFleetBar(false)
+		})
+	] });
 };
 // src/components/ExhaustSmokeWidget.tsx
 function computeExhaustCondition(state, engineVariant, ambientTempC, mods, crackleFlamePulse = 0) {
@@ -89387,7 +95998,18 @@ var VALID_ENGINE_VARIANTS = /* @__PURE__ */ new Set([
 	"EJ257-BOXER",
 	"13B-ROTARY",
 	"1LR-V10",
-	"F140-V12"
+	"F140-V12",
+	"ACTROS-OM471",
+	"VOLVO-D16",
+	"SCANIA-V8",
+	"CUMMINS-ISX",
+	"MAN-TGX-D26",
+	"CD70-SINGLE",
+	"HARLEY-VTWIN",
+	"HAYABUSA-1340",
+	"R1-CROSSPLANE",
+	"NINJA-ZX10R",
+	"DUCATI-V4"
 ]);
 var FACTORY_CAMERA_SETTINGS = {
 	fovOffset: 0,
@@ -89408,6 +96030,7 @@ var FACTORY_SIMULATOR_SETTINGS = {
 	engineVariant: "1ZZ-FE",
 	transmissionOverride: "STOCK",
 	manualControlMode: "H_GATE",
+	truckCargoLoad: "BOBTAIL",
 	removeSpeedLimiter: false,
 	speedUnit: "KMH",
 	roadSurface: "DRY",
@@ -89534,6 +96157,8 @@ function sanitizeSimulatorSettings(raw) {
 	const transmissionOverride = tx === "STOCK" || tx === "5MT" || tx === "6MT" || tx === "DSG6" || tx === "6AT" ? tx : FACTORY_SIMULATOR_SETTINGS.transmissionOverride;
 	const mc = obj.manualControlMode;
 	const manualControlMode = mc === "H_GATE" || mc === "CLUTCH" || mc === "PADDLES" ? mc : FACTORY_SIMULATOR_SETTINGS.manualControlMode;
+	const tcl = obj.truckCargoLoad;
+	const truckCargoLoad = typeof tcl === "string" && tcl in TRUCK_CARGO_PRESETS ? tcl : FACTORY_SIMULATOR_SETTINGS.truckCargoLoad;
 	const su = obj.speedUnit;
 	const speedUnit = su === "MPH" || su === "KMH" ? su : FACTORY_SIMULATOR_SETTINGS.speedUnit;
 	const rs = obj.roadSurface;
@@ -89550,6 +96175,7 @@ function sanitizeSimulatorSettings(raw) {
 		engineVariant,
 		transmissionOverride,
 		manualControlMode,
+		truckCargoLoad,
 		removeSpeedLimiter: boolVal(obj.removeSpeedLimiter, FACTORY_SIMULATOR_SETTINGS.removeSpeedLimiter),
 		speedUnit,
 		roadSurface,
@@ -89881,14 +96507,100 @@ function getRequiredCrankTime(tempC, variant = "1ZZ-FE") {
 	if (tempC >= -20) return 2.4 + -tempC / 20 * 2.7;
 	return 5.1 + Math.min(30, -tempC - 20) / 30 * 3.4;
 }
+function performKickStarterStroke(prev, settings, strength = 1) {
+	const specs = getTunedEngineSpec(settings.engineVariant, settings.transmissionOverride, settings.mods);
+	const s = { ...prev };
+	if (!specs.hasKickStarter || s.isRunning || s.engineHealth === "SEIZED") return {
+		next: s,
+		caught: false
+	};
+	if (!s.keyInIgnition || s.ignition !== "ON" && s.ignition !== "START") {
+		s.lastEventMessage = "Turn ignition key ON before kicking";
+		return {
+			next: s,
+			caught: false
+		};
+	}
+	if (s.fuelLevel <= .005) {
+		s.lastEventMessage = "Out of fuel";
+		return {
+			next: s,
+			caught: false
+		};
+	}
+	if (!(s.gearSelector === "N" || settings.manualControlMode === "CLUTCH" && s.clutch >= .55)) {
+		s.lastEventMessage = "Shift to Neutral before kick-starting";
+		return {
+			next: s,
+			caught: false
+		};
+	}
+	const svc = settings.service ?? DEFAULT_MECHANICAL_CONDITION;
+	const clamp01 = (v) => Math.max(0, Math.min(1, v));
+	const ignHealth = clamp01(svc.ignitionHealth);
+	const fuelSys = clamp01(svc.fuelSystemHealth);
+	const tempC = s.coolantTempC;
+	const choke = s.chokeLevel ?? 0;
+	const neededChoke = tempC <= 2 ? 1 : tempC <= 18 ? .5 : 0;
+	let chokeEfficiency = 1;
+	if (neededChoke > 0) {
+		if (choke < .25) chokeEfficiency = tempC < 4 ? .34 : .48;
+		else if (choke >= neededChoke) chokeEfficiency = 1.08;
+		else chokeEfficiency = .78;
+	} else if (tempC > 26 && choke > .75) chokeEfficiency = .45;
+	const tempKickGain = tempC >= 24 ? .54 : tempC >= 10 ? .41 : tempC >= 0 ? .34 : .26;
+	const throttleAssist = s.throttle > .1 && s.throttle < .55 ? 1.12 : 1;
+	const kickGain = tempKickGain * chokeEfficiency * throttleAssist * (.55 + Math.max(.2, Math.min(1, strength)) * .55) * (.55 + ignHealth * .25 + fuelSys * .2);
+	const nextAttempts = (prev.kickAttempts || 0) + 1;
+	let nextProg = (prev.crankProgress || 0) + kickGain;
+	if (nextAttempts < (tempC < 2 ? 3 : tempC < 22 ? 2 : 1) && nextProg >= .96) nextProg = .88;
+	s.kickAttempts = nextAttempts;
+	s.kickCrankPulse = .44;
+	s.kickLeverPos = 0;
+	if (nextProg >= 1) {
+		const catchQual = Math.max(.18, Math.min(1, chokeEfficiency * (.7 + ignHealth * .3)));
+		s.isRunning = true;
+		s.isCranking = false;
+		s.crankProgress = 0;
+		s.kickAttempts = 0;
+		s.startupCatchQuality = catchQual;
+		s.rpm = Math.max(460, Math.round(specs.warmIdleRpm * (.68 + catchQual * .22)));
+		s.startupFlarePeakRpm = specs.warmIdleRpm;
+		s.startupFlareTimer = .55;
+		s.startupRoughTimer = tempC < 20 ? 1.9 + (1 - catchQual) * 1.4 : .45;
+		s.coldStallTimer = tempC < 22 ? 7.5 + Math.max(0, 22 - tempC) * .42 : 0;
+		s.coldIdleBlend = 0;
+		s.vibrationIntensity = Math.min(1, .35 + (tempC < 15 ? .32 : .1));
+		s.lastEventMessage = tempC < 16 && choke < .3 ? "Caught cold — pull Choke to prevent stall!" : `Started on kick #${nextAttempts}`;
+		return {
+			next: s,
+			caught: true
+		};
+	}
+	s.crankProgress = Math.max(0, Math.min(.95, nextProg));
+	s.rpm = Math.max(s.rpm, 285);
+	if (neededChoke > 0 && choke < .25) s.lastEventMessage = `Kick #${nextAttempts} · Pull Choke ON (${Math.round(tempC)}°C)`;
+	else if (tempC > 26 && choke > .75) s.lastEventMessage = `Kick #${nextAttempts} · Turn Choke OFF (warm)`;
+	else s.lastEventMessage = `Kick #${nextAttempts} · ${Math.round(s.crankProgress * 100)}%`;
+	return {
+		next: s,
+		caught: false
+	};
+}
 function createInitialSimulatorState(ambientTempC = 22, engineVariant) {
-	const initFuelAvgKmL = engineVariant === "1LR-V10" ? 5.4 : engineVariant === "F140-V12" ? 5.5 : 12.8;
+	const isLfa = engineVariant === "1LR-V10";
+	const isFerrari = engineVariant === "F140-V12";
+	const initSpec = engineVariant ? ENGINE_CATALOG[engineVariant] : void 0;
+	const isInitBike = initSpec?.vehicleKind === "BIKE";
+	const initFuelAvgKmL = isLfa ? 5.4 : isFerrari ? 5.5 : 12.8;
 	const initFuelAvgLitres = .15;
+	const initFuelAvgDistKm = initFuelAvgKmL * initFuelAvgLitres;
+	const initTx = initSpec?.transmissionType ?? "4AT";
 	return {
 		ignition: "OFF",
 		keyInIgnition: false,
-		transmissionType: "4AT",
-		gearSelector: "P",
+		transmissionType: initTx,
+		gearSelector: isInitBike || initTx === "4MT" || initTx === "5MT" || initTx === "6MT" || initTx === "16MT" ? "N" : "P",
 		actualGear: 0,
 		manualLockGear: null,
 		clutch: 0,
@@ -89902,7 +96614,7 @@ function createInitialSimulatorState(ambientTempC = 22, engineVariant) {
 		oilTempC: ambientTempC,
 		fuelLevel: .72,
 		fuelAvgKmL: initFuelAvgKmL,
-		fuelAvgDistKm: initFuelAvgKmL * initFuelAvgLitres,
+		fuelAvgDistKm: initFuelAvgDistKm,
 		fuelAvgLitres: initFuelAvgLitres,
 		instantFuelKmL: 0,
 		fuelFlowLPerHr: 0,
@@ -89919,7 +96631,7 @@ function createInitialSimulatorState(ambientTempC = 22, engineVariant) {
 		isCranking: false,
 		crankProgress: 0,
 		crankPhase: 0,
-		requiredCrankTime: getRequiredCrankTime(ambientTempC),
+		requiredCrankTime: getRequiredCrankTime(ambientTempC, engineVariant),
 		startupFlareTimer: 0,
 		startupFlarePeakRpm: 0,
 		startupCatchQuality: 1,
@@ -89984,7 +96696,7 @@ function createInitialSimulatorState(ambientTempC = 22, engineVariant) {
 		headlightMode: "OFF",
 		highBeam: false,
 		fogLights: false,
-		seatbeltFastened: false,
+		seatbeltFastened: isInitBike ? true : false,
 		seatbeltAlarmActive: false,
 		seatbeltBlinkOn: true,
 		seatbeltBuzzerOn: false,
@@ -89995,7 +96707,7 @@ function createInitialSimulatorState(ambientTempC = 22, engineVariant) {
 		turnSignal: "OFF",
 		hazardOn: false,
 		flasherPhaseOn: false,
-		parkingBrake: true,
+		parkingBrake: isInitBike ? false : true,
 		bulbCheckTimer: 0,
 		optitronBrightness: 0,
 		zeroToHundredMode: "IDLE",
@@ -90034,12 +96746,23 @@ function createInitialSimulatorState(ambientTempC = 22, engineVariant) {
 		cabinTempC: ambientTempC,
 		ventAirTempC: ambientTempC,
 		heaterStatus: "OFF",
-		windowPosition: .22,
-		windshieldFogLevel: ambientTempC <= 8 ? .42 : 0,
+		windowPosition: isInitBike ? 1 : .22,
+		windshieldFogLevel: isInitBike ? 0 : ambientTempC <= 8 ? .42 : 0,
 		driverComfort: ambientTempC >= 29 ? "HOT_STRESS" : ambientTempC >= 26 ? "WARM" : ambientTempC <= 8 ? "FREEZING" : ambientTempC <= 14 ? "COOL" : "COMFORTABLE",
 		driverComfortScore: ambientTempC >= 18 && ambientTempC <= 24 ? 95 : 55,
-		driverNeedMsg: ambientTempC >= 27 ? `Cabin warm (${Math.round(ambientTempC)}°C) — Turn on A/C` : ambientTempC <= 13 ? `Cabin cold (${Math.round(ambientTempC)}°C) — Set Heater` : `Cabin comfortable (${Math.round(ambientTempC)}°C)`,
+		driverNeedMsg: isInitBike ? `Open air (${Math.round(ambientTempC)}°C)` : ambientTempC >= 27 ? `Cabin warm (${Math.round(ambientTempC)}°C) — Turn on A/C` : ambientTempC <= 13 ? `Cabin cold (${Math.round(ambientTempC)}°C) — Set Heater` : `Cabin comfortable (${Math.round(ambientTempC)}°C)`,
 		headingDeg: 18,
+		kickLeverPos: 0,
+		kickCrankPulse: 0,
+		kickAttempts: 0,
+		chokeLevel: 0,
+		coldStallTimer: 0,
+		retarderStage: 0,
+		truckDriveMode: "STANDARD",
+		airPressurePsi: 116,
+		airCompressorActive: false,
+		lowAirWarning: false,
+		springBrakeApplied: false,
 		lastEventMessage: null
 	};
 }
@@ -90147,6 +96870,11 @@ function computeTarget6SpeedAutoGear(selector, currentGear, speedKmh, throttle, 
 		spanUp = isSport ? 2150 : 2630;
 		downRpmFloor = isSport ? 1450 : 960;
 		kickdownCap = isSport ? 3950 : 3550;
+	} else if (spec.isDiesel && spec.redlineRpm <= 2600) {
+		minUp = isSport || isTow ? 1320 : 1080;
+		spanUp = isSport || isTow ? 720 : 760;
+		downRpmFloor = isSport || isTow ? 920 : 760;
+		kickdownCap = Math.max(1600, spec.redlineRpm - 180);
 	} else if (spec.isDiesel) {
 		minUp = isSport || isTow ? 2050 : 1460;
 		spanUp = isSport || isTow ? 1550 : 1980;
@@ -90171,7 +96899,7 @@ function computeTarget6SpeedAutoGear(selector, currentGear, speedKmh, throttle, 
 	let desired = currentGear <= 0 ? minForwardGear : Math.max(minForwardGear, Math.min(6, currentGear));
 	const gearUpRpmFor = (g) => isSport ? baseUpRpm : baseUpRpm - (g >= 4 ? spec.isDiesel ? 150 : 260 : 0);
 	const gearKickUpRpmFor = (g) => isSport ? baseKickUpRpm : baseKickUpRpm - (g >= 4 ? spec.isDiesel ? 150 : 260 : 0);
-	const upshiftLandFloor6 = spec.isDiesel ? isSport || isTow ? 1420 : 1080 : isSport ? 1750 : 1140;
+	const upshiftLandFloor6 = spec.isDiesel ? spec.redlineRpm <= 2600 ? isSport || isTow ? 980 : 860 : isSport || isTow ? 1420 : 1080 : isSport ? 1750 : 1140;
 	if (desired < 6 && gearRpm(desired) > gearUpRpmFor(desired)) while (desired < 6 && gearRpm(desired) > gearUpRpmFor(desired)) {
 		const nextUp = desired + 1;
 		if (gearRpm(nextUp) < upshiftLandFloor6) break;
@@ -90197,6 +96925,40 @@ function computeTarget6SpeedAutoGear(selector, currentGear, speedKmh, throttle, 
 	}
 	return desired;
 }
+function computeTargetSemiMultiGear(selector, currentGear, speedKmh, throttle, spec, maxForwardGear, driveMode, addedMassKg, retarderStage, rawPedal = throttle) {
+	if (selector === "P" || selector === "N") return 0;
+	if (selector === "R") return -1;
+	const wheelRpm = speedKmh * 1e3 / (60 * spec.tireCircumferenceM);
+	const ratios = spec.gearRatios;
+	const gearRpm = (g) => wheelRpm * (ratios[g] || 0) * spec.finalDrive;
+	const tps = Math.min(1, Math.max(throttle, rawPedal >= .7 ? rawPedal : throttle) / .92);
+	const isHeavyLoad = addedMassKg >= 15e3;
+	const isBobtail = addedMassKg < 4e3;
+	const minUp = driveMode === "POWER" ? 1380 : driveMode === "ECO" ? 1080 : 1180;
+	const maxUp = driveMode === "POWER" ? Math.min(spec.redlineRpm - 140, 2040) : driveMode === "ECO" ? 1480 : Math.min(spec.redlineRpm - 260, 1740);
+	const upRpm = minUp + Math.pow(tps, 1.1) * (maxUp - minUp);
+	const downFloor = retarderStage >= 2 && tps < .06 ? 1350 : driveMode === "POWER" ? 1120 : driveMode === "ECO" ? 800 : 920;
+	let desired = currentGear <= 0 ? maxForwardGear >= 16 ? isBobtail && driveMode !== "POWER" ? 5 : isHeavyLoad ? 1 : 3 : isBobtail && driveMode !== "POWER" ? 3 : isHeavyLoad ? 1 : 2 : Math.max(1, Math.min(maxForwardGear, currentGear));
+	const allowSkip = !isHeavyLoad && (isBobtail || driveMode === "ECO" && tps < .55);
+	const stepCap = allowSkip ? 2 : 1;
+	if (desired < maxForwardGear && gearRpm(desired) > upRpm) {
+		let steps = 0;
+		while (desired < maxForwardGear && gearRpm(desired) > upRpm && steps < stepCap) {
+			const nextUp = desired + 1;
+			const landFloor = driveMode === "POWER" ? 1050 : 880;
+			if (gearRpm(nextUp) < landFloor) break;
+			desired = nextUp;
+			steps++;
+		}
+	} else if (desired > 1) {
+		if (tps < .06 && retarderStage >= 2 && speedKmh > 25 && gearRpm(desired) < 1520 && gearRpm(desired - 1) < spec.redlineRpm - 220) desired = desired - 1;
+		else if (gearRpm(desired) < downFloor && gearRpm(desired - 1) < spec.redlineRpm - 250) {
+			desired = desired - 1;
+			if (allowSkip && desired > 2 && gearRpm(desired) < downFloor * .9 && gearRpm(desired - 1) < spec.redlineRpm - 320) desired = desired - 1;
+		} else if (tps >= .85 && gearRpm(desired) < 1260 && gearRpm(desired - 1) < spec.redlineRpm - 260) desired = desired - 1;
+	}
+	return Math.max(1, Math.min(maxForwardGear, desired));
+}
 function stepSimulatorPhysics(prev, inputs, settings, dt) {
 	const mods = settings.mods;
 	const specs = getTunedEngineSpec(settings.engineVariant, settings.transmissionOverride, mods);
@@ -90206,6 +96968,7 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 	let deadBatteryClick = false;
 	let shiftAlertBeep = false;
 	let acCompressorEvent = null;
+	let airBrakeEvent = null;
 	let misfirePopTriggered = false;
 	let exhaustPopTriggered = false;
 	let exhaustPopFlame = false;
@@ -90235,9 +96998,15 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 	s.gearGrindTriggered = false;
 	s.jumpStartTimer = Math.max(0, (prev.jumpStartTimer || 0) - clampedDt);
 	const isCvt = specs.transmissionType === "CVT";
+	const is4Mt = specs.transmissionType === "4MT";
 	const is5Mt = specs.transmissionType === "5MT";
 	const is6Mt = specs.transmissionType === "6MT";
-	const isManual = is5Mt || is6Mt;
+	const is12At = specs.transmissionType === "12AT";
+	const is16At = specs.transmissionType === "16AT";
+	const is16Mt = specs.transmissionType === "16MT";
+	const isSemiMultiAt = is12At || is16At;
+	const isBike = specs.vehicleKind === "BIKE";
+	const isManual = is4Mt || is5Mt || is6Mt || is16Mt;
 	const isClutchManual = isManual && settings.manualControlMode === "CLUTCH";
 	const isManualClutchActive = isClutchManual;
 	const isPaddlesMode = settings.manualControlMode === "PADDLES";
@@ -90248,9 +97017,11 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 	const hasGlowPlugs = specs.hasGlowPlugs;
 	const isTwinTurbo = specs.isTwinTurbo;
 	const hasTurbo = specs.hasTurbo;
-	const maxForwardGear = is5Mt ? 5 : isManual || is6SpeedAuto ? 6 : 4;
+	const maxForwardGear = is4Mt ? 4 : is5Mt ? 5 : is6Mt || is6SpeedAuto ? 6 : is12At ? 12 : is16At || is16Mt ? 16 : 4;
 	const activeRatios = specs.gearRatios;
 	s.transmissionType = specs.transmissionType;
+	if (!specs.hasRetarder) s.retarderStage = 0;
+	if (!specs.hasCarbChoke) s.chokeLevel = 0;
 	const targetClutch = isClutchManual ? Math.max(0, Math.min(1, inputs.clutch ?? 0)) : 0;
 	if (isManualClutchActive) {
 		if (targetClutch >= prev.clutch) s.clutch = Math.min(targetClutch, prev.clutch + 24 * clampedDt);
@@ -90259,8 +97030,9 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			s.clutch = Math.max(targetClutch, prev.clutch - releaseRate * clampedDt);
 		}
 	} else s.clutch = 0;
-	if (isManual || isCvt || !isPaddlesMode || s.gearSelector !== "D" && s.gearSelector !== "S") s.manualLockGear = null;
-	else if (s.manualLockGear !== null && s.speedKmh < 5 && s.manualLockGear > 1 && s.throttle < .15) s.manualLockGear = 1;
+	if (isManual || isCvt || !isPaddlesMode && !isSemiMultiAt || s.gearSelector !== "D" && s.gearSelector !== "S" && s.gearSelector !== "M") {
+		if (!isSemiMultiAt || s.gearSelector !== "M") s.manualLockGear = null;
+	} else if (s.manualLockGear !== null && s.speedKmh < 5 && s.manualLockGear > 1 && s.throttle < .15) s.manualLockGear = 1;
 	const clutchBiteFrac = isManualClutchActive ? Math.max(0, Math.min(1, (.82 - s.clutch) / .64)) : 1;
 	const clutchCoupling = isManualClutchActive ? clutchBiteFrac * clutchBiteFrac * (3 - 2 * clutchBiteFrac) : 1;
 	if (!specs.hasTcs) s.tcsEnabled = false;
@@ -90277,22 +97049,38 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 	const tireWarmthFactor = tireTempC < 12 ? .92 + Math.max(0, (tireTempC + 20) / 32) * .08 : tireTempC <= 85 ? 1 + (tireTempC - 12) / 73 * .06 : Math.max(.91, 1.06 - (tireTempC - 85) * .0025);
 	const diffLockGripMult = specs.hasDiffLock && s.diffLocked ? settings.roadSurface === "DRY" ? 1.16 : 1.28 : specs.hasLsd ? settings.roadSurface === "DRY" ? 1.05 : 1.08 : 1;
 	const effectiveMu = specs.tireCompoundMu * surfaceMu * tireWarmthFactor * diffLockGripMult;
-	if (isManual) {
-		if (s.gearSelector === "P" || s.gearSelector === "D" || s.gearSelector === "S" || s.gearSelector === "B" || s.gearSelector === "L") {
+	if (is16Mt) {
+		if (s.gearSelector === "P" || s.gearSelector === "S" || s.gearSelector === "B" || s.gearSelector === "L") {
+			s.gearSelector = s.speedKmh < 2 ? "N" : "D";
+			s.actualGear = s.gearSelector === "N" ? 0 : Math.max(1, Math.min(16, prev.actualGear || 4));
+		}
+	} else if (isManual) {
+		if (isBike && s.gearSelector === "R") {
+			s.gearSelector = "N";
+			s.actualGear = 0;
+		} else if (s.gearSelector === "P" || s.gearSelector === "D" || s.gearSelector === "S" || s.gearSelector === "B" || s.gearSelector === "L" || s.gearSelector === "M") {
 			s.gearSelector = s.speedKmh < 2 ? "N" : "3";
 			s.actualGear = s.gearSelector === "N" ? 0 : 3;
+		} else if (is4Mt && (s.gearSelector === "5" || s.gearSelector === "6")) {
+			s.gearSelector = "4";
+			s.actualGear = 4;
 		} else if (is5Mt && s.gearSelector === "6") {
 			s.gearSelector = "5";
 			s.actualGear = 5;
 		}
+	} else if (isSemiMultiAt) {
+		if (s.gearSelector === "S" || s.gearSelector === "B" || s.gearSelector === "L" || s.gearSelector === "1" || s.gearSelector === "2" || s.gearSelector === "3" || s.gearSelector === "4" || s.gearSelector === "5" || s.gearSelector === "6") {
+			s.gearSelector = s.speedKmh < 2 ? "P" : "D";
+			s.actualGear = s.gearSelector === "P" ? 0 : Math.min(maxForwardGear, Math.max(1, prev.actualGear || 4));
+		}
 	} else if (is6SpeedAuto) {
-		if (s.gearSelector === "B" || s.gearSelector === "L" || s.gearSelector === "1" || s.gearSelector === "2" || s.gearSelector === "3" || s.gearSelector === "4" || s.gearSelector === "5" || s.gearSelector === "6") {
+		if (s.gearSelector === "M" || s.gearSelector === "B" || s.gearSelector === "L" || s.gearSelector === "1" || s.gearSelector === "2" || s.gearSelector === "3" || s.gearSelector === "4" || s.gearSelector === "5" || s.gearSelector === "6") {
 			s.gearSelector = s.speedKmh < 2 ? "P" : "D";
 			s.actualGear = s.gearSelector === "P" ? 0 : Math.min(6, Math.max(1, prev.actualGear || 3));
 		}
 	} else if (isCvt) {
-		if (s.gearSelector === "3" || s.gearSelector === "2" || s.gearSelector === "L" || s.gearSelector === "1" || s.gearSelector === "4" || s.gearSelector === "5" || s.gearSelector === "6") s.gearSelector = s.gearSelector === "3" ? "S" : s.gearSelector === "4" || s.gearSelector === "5" || s.gearSelector === "6" ? "D" : "B";
-	} else if (s.gearSelector === "S" || s.gearSelector === "B" || s.gearSelector === "1" || s.gearSelector === "4" || s.gearSelector === "5" || s.gearSelector === "6") {
+		if (s.gearSelector === "M" || s.gearSelector === "3" || s.gearSelector === "2" || s.gearSelector === "L" || s.gearSelector === "1" || s.gearSelector === "4" || s.gearSelector === "5" || s.gearSelector === "6") s.gearSelector = s.gearSelector === "3" ? "S" : s.gearSelector === "4" || s.gearSelector === "5" || s.gearSelector === "6" ? "D" : "B";
+	} else if (s.gearSelector === "M" || s.gearSelector === "S" || s.gearSelector === "B" || s.gearSelector === "1" || s.gearSelector === "4" || s.gearSelector === "5" || s.gearSelector === "6") {
 		if (s.gearSelector === "S") {
 			s.gearSelector = "3";
 			s.actualGear = 3;
@@ -90311,7 +97099,7 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 	s.shiftCooldown = Math.max(0, prev.shiftCooldown - clampedDt);
 	if (!s.keyInIgnition) s.ignition = "OFF";
 	const isPremioVariant = settings.engineVariant === "1ZZ-FE" || settings.engineVariant === "1ZZ-FE-4WD" || settings.engineVariant === "1AZ-FSE" || settings.engineVariant === "1NZ-FE";
-	const isClassicBacklitVariant = settings.engineVariant === "2NZ-FE" || settings.engineVariant === "B16B-VTEC" || settings.engineVariant === "2JZ-GTE" || settings.engineVariant === "13B-ROTARY" || settings.engineVariant === "2.0-TDI" || settings.engineVariant === "S54-I6";
+	const isClassicBacklitVariant = settings.engineVariant === "2NZ-FE" || settings.engineVariant === "B16B-VTEC" || settings.engineVariant === "2JZ-GTE" || settings.engineVariant === "13B-ROTARY" || settings.engineVariant === "2.0-TDI" || settings.engineVariant === "S54-I6" || settings.engineVariant === "CUMMINS-ISX" || settings.engineVariant === "CD70-SINGLE" || settings.engineVariant === "HARLEY-VTWIN" || settings.engineVariant === "HAYABUSA-1340";
 	const isIgnOn = s.ignition === "ON" || s.ignition === "START";
 	const extLightsActive = s.headlightMode === "PARK" || s.headlightMode === "LOW" || s.headlightMode === "AUTO" && isIgnOn;
 	const targetBrightness = isPremioVariant && s.isCranking ? .015 : isIgnOn ? 1 : isClassicBacklitVariant && extLightsActive ? .62 : 0;
@@ -90422,9 +97210,20 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 	};
 	const clutchPressedForCrank = isClutchManual && s.clutch >= .55;
 	const canCrankGear = s.gearSelector === "P" || s.gearSelector === "N" || clutchPressedForCrank;
-	const batteryBlocked = prev.batteryCharge < .28 && s.jumpStartTimer <= 0;
+	const batteryBlocked = !specs.hasKickStarter && prev.batteryCharge < .28 && s.jumpStartTimer <= 0;
 	let deadCrankAttempt = false;
-	if (inputs.cranking && s.keyInIgnition && s.ignition === "START" && !s.isRunning && s.engineHealth !== "SEIZED" && s.fuelLevel > .005) {
+	s.kickCrankPulse = Math.max(0, (prev.kickCrankPulse || 0) - clampedDt);
+	s.coldStallTimer = s.isRunning ? Math.max(0, (prev.coldStallTimer || 0) - clampedDt) : 0;
+	if (specs.hasKickStarter) {
+		s.isCranking = s.kickCrankPulse > .02 && !s.isRunning;
+		if (!s.isRunning) {
+			if (s.kickCrankPulse > .02) {
+				s.crankPhase = (s.crankPhase + 28 * clampedDt) % (Math.PI * 200);
+				s.rpm = Math.max(115, 290 * (s.kickCrankPulse / .44) + Math.sin(s.crankPhase * 2) * 55);
+			} else s.crankProgress = Math.max(0, (prev.crankProgress || 0) - clampedDt * .045);
+			if (inputs.cranking && s.ignition === "ON") s.lastEventMessage = "Pull Kick Starter lever down to start!";
+		}
+	} else if (inputs.cranking && s.keyInIgnition && s.ignition === "START" && !s.isRunning && s.engineHealth !== "SEIZED" && s.fuelLevel > .005) {
 		if (!canCrankGear) {
 			s.isCranking = false;
 			s.rpm = Math.max(0, s.rpm - 900 * clampedDt);
@@ -90490,7 +97289,7 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			}
 		}
 	}
-	const rawColdIdleBoost = isDiesel ? Math.min(360, Math.max(0, (55 - s.coolantTempC) / 75) * 260) : Math.min(1450, Math.max(0, (75 - s.coolantTempC) / 95) * 1180);
+	const rawColdIdleBoost = specs.hasCarbChoke ? 0 : isDiesel ? Math.min(360, Math.max(0, (55 - s.coolantTempC) / 75) * 260) : Math.min(1450, Math.max(0, (75 - s.coolantTempC) / 95) * 1180);
 	const brakeLoadFactor = Math.min(1, s.brake + (s.parkingBrake ? .55 : 0));
 	const prevWasInGear = prev.gearSelector !== "P" && prev.gearSelector !== "N";
 	const inNeutralOrPark = s.gearSelector === "P" || s.gearSelector === "N";
@@ -90510,12 +97309,12 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			else s.neutralUnloadFlare = Math.max(0, s.neutralUnloadFlare - 28 * clampedDt);
 		}
 	} else s.neutralUnloadFlare = 0;
-	const targetWindow = Math.max(0, Math.min(1, settings.windowCrack));
+	const targetWindow = isBike ? 1 : Math.max(0, Math.min(1, settings.windowCrack));
 	const prevWin = prev.windowPosition ?? targetWindow;
 	const winDiff = targetWindow - prevWin;
 	const winStep = .65 * clampedDt;
-	s.windowPosition = Math.abs(winDiff) <= winStep ? targetWindow : prevWin + Math.sign(winDiff) * winStep;
-	const hvacPowered = isIgnOn && !s.isCranking;
+	s.windowPosition = isBike ? 1 : Math.abs(winDiff) <= winStep ? targetWindow : prevWin + Math.sign(winDiff) * winStep;
+	const hvacPowered = !isBike && isIgnOn && !s.isCranking;
 	const maxFan = specs.climate.maxFanSteps;
 	if (!specs.climate.hasAuto && s.acAutoMode) s.acAutoMode = false;
 	if (!hvacPowered) {
@@ -90594,10 +97393,16 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 	const startupRoughPhase = s.isRunning && (s.startupRoughTimer ?? 0) > 0 ? Math.min(1, (s.startupRoughTimer ?? 0) / 1.15) * (1 - catchQualityLive * .62) : 0;
 	const coldInstabilityMult = 1 + Math.max(0, (35 - s.coolantTempC) / 55) * .35;
 	const rawFaultInstability = Math.min(1, iacvFault * .44 + ignFault * .32 + fuelFault * .28 + airFault * .16 + (1 - oilCond) * .14 + (s.coolantTempC > 108 ? .32 : 0));
-	s.idleInstability = s.isRunning && s.engineHealth !== "SEIZED" ? Math.min(1, rawFaultInstability * coldInstabilityMult + startupRoughPhase * .56) : 0;
+	const coldDeficitCarb = specs.hasCarbChoke ? Math.max(0, Math.min(1, (26 - s.coolantTempC) / 36)) : 0;
+	const idealCarbChoke = !specs.hasCarbChoke ? 0 : s.coolantTempC <= 4 ? 1 : s.coolantTempC <= 18 ? .5 : 0;
+	const carbChokeShortfall = Math.max(0, idealCarbChoke - (s.chokeLevel ?? 0));
+	const carbHotOverChoke = specs.hasCarbChoke && s.coolantTempC >= 52 && (s.chokeLevel ?? 0) > .25 ? (s.chokeLevel ?? 0) * Math.min(1, (s.coolantTempC - 48) / 25) : 0;
+	const carbColdRoughness = specs.hasCarbChoke ? coldDeficitCarb * (.28 + carbChokeShortfall * .72) + carbHotOverChoke * .65 : 0;
+	s.idleInstability = s.isRunning && s.engineHealth !== "SEIZED" ? Math.min(1, rawFaultInstability * coldInstabilityMult + startupRoughPhase * .56 + carbColdRoughness * .62) : 0;
 	const overheatMisfireBoost = s.coolantTempC > 112 ? Math.min(.45, (s.coolantTempC - 112) / 14 * .45) : 0;
 	const startupMisfireBoost = startupRoughPhase * (.28 + (1 - catchQualityLive) * .22);
-	const misfireProb = Math.max(0, Math.min(.9, ignFault * .56 + fuelFault * .42 + airFault * .22 + (1 - oilCond) * .14 + overheatMisfireBoost + startupMisfireBoost - (specs.tuning.ignitionStabilityBonus || 0) * .45));
+	const carbMisfireBoost = carbColdRoughness * .36;
+	const misfireProb = Math.max(0, Math.min(.9, ignFault * .56 + fuelFault * .42 + airFault * .22 + (1 - oilCond) * .14 + overheatMisfireBoost + startupMisfireBoost + carbMisfireBoost - (specs.tuning.ignitionStabilityBonus || 0) * .45));
 	const misfireGate = Math.sin(nowSec * 23.7) * .42 + Math.sin(nowSec * 37.9 + 1.4) * .34 + Math.cos(nowSec * 53.1) * .24;
 	if (s.isRunning && s.engineHealth !== "SEIZED" && misfireProb > .13) {
 		const firingNow = misfireGate > .96 - misfireProb * 1.48;
@@ -90612,11 +97417,12 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 	const misfireIdleDrop = s.misfireActive ? -s.misfireIntensity * 145 : 0;
 	const camChopRpm = specs.tuning.camChop > 0 && s.throttle < .14 ? specs.tuning.camChop * (Math.sin(nowSec * 15.8) * 44 + Math.cos(nowSec * 31.6) * 22) : 0;
 	const startupStumbleDip = startupRoughPhase > .25 && s.throttle < .16 ? -startupRoughPhase * (85 + Math.max(0, Math.sin(nowSec * 11.4)) * 95) * (1 - Math.min(.8, s.throttle * 4)) : 0;
-	const idleHuntRpm = (s.idleInstability > .04 && s.throttle < .12 ? s.idleInstability * lopeWave * 285 - iacvFault * 95 + misfireIdleDrop + startupStumbleDip : misfireIdleDrop * .45 + startupStumbleDip * .5) + camChopRpm;
+	const carbColdSputterDip = specs.hasCarbChoke && carbColdRoughness > .08 && s.throttle < .14 ? -carbColdRoughness * (95 + Math.max(0, Math.sin(nowSec * 8.9 + Math.sin(nowSec * 3.1) * 2.1)) * 220) - coldDeficitCarb * carbChokeShortfall * 135 : 0;
+	const idleHuntRpm = (s.idleInstability > .04 && s.throttle < .12 ? s.idleInstability * lopeWave * 285 - iacvFault * 95 + misfireIdleDrop + startupStumbleDip + carbColdSputterDip : misfireIdleDrop * .45 + startupStumbleDip * .5 + carbColdSputterDip * .4) + camChopRpm;
 	const healthPenalty = s.engineHealth === "MONEY_SHIFTED" ? .45 : s.engineHealth === "OVERHEATED" ? Math.min(.76, s.thermalPowerDerate) : s.thermalPowerDerate;
 	const breathingPowerMult = (.64 + airHealth * .36) * (.58 + fuelSys * .42);
 	const misfireTorqueMult = s.misfireActive ? Math.max(.32, 1 - s.misfireIntensity * .62) : 1;
-	const idleFloorRpm = s.idleInstability > .36 ? 240 : s.acCompressorEngaged ? 470 : 520;
+	const idleFloorRpm = specs.hasCarbChoke && carbColdRoughness > .25 ? 160 : s.idleInstability > .36 ? 240 : s.acCompressorEngaged ? 470 : 520;
 	const camIdleLift = specs.tuning.camChop > 0 ? Math.round(specs.tuning.camChop * 95) : 0;
 	const targetIdleRpm = Math.max(idleFloorRpm, specs.warmIdleRpm + camIdleLift + coldIdleBoost - acSustainedDrop + s.acClutchImpulseRpm + (inNeutralOrPark ? s.neutralUnloadFlare : 0) - gearDragDrop + idleHuntRpm);
 	const drivenRefSpeedKmh = s.actualGear !== 0 && s.isRunning ? Math.max(s.speedKmh, prev.drivenWheelSpeedKmh ?? s.speedKmh) : s.speedKmh;
@@ -90645,47 +97451,105 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 	const isThrottlePressed = s.throttle >= .02;
 	const isBraking = s.brake > .04 || s.parkingBrake;
 	let ratio = 0;
-	if (isManual) {
+	if (is16Mt) {
+		const prevTargetRatio = activeRatios[prev.actualGear] || 0;
+		const prevBlendT = prev.shiftBlendProgress;
+		const prevSmoothT = prevBlendT * prevBlendT * (3 - 2 * prevBlendT);
+		const currentBlendedRatio = prev.actualGear === 0 ? 0 : prev.shiftStartRatio + (prevTargetRatio - prev.shiftStartRatio) * prevSmoothT;
+		const requestedGear = s.gearSelector === "N" || s.gearSelector === "P" ? 0 : s.gearSelector === "R" ? -1 : Math.max(1, Math.min(16, prev.actualGear > 0 ? prev.actualGear : 1));
+		const resolvedGear = s.gearSelector === "N" || s.gearSelector === "P" ? 0 : s.gearSelector === "R" ? -1 : s.manualLockGear !== null ? Math.max(1, Math.min(16, s.manualLockGear)) : requestedGear;
+		if (resolvedGear !== prev.actualGear) {
+			if (isClutchManual && s.isRunning && resolvedGear !== 0 && s.clutch < .42) {
+				s.manualLockGear = prev.actualGear > 0 ? prev.actualGear : 1;
+				s.shiftInhibitFlash = true;
+				s.lastEventMessage = "Press Clutch to split/shift gear!";
+			} else {
+				s.shiftInhibitFlash = false;
+				shiftOccurred = {
+					from: prev.actualGear,
+					to: resolvedGear,
+					moneyShift: false
+				};
+				s.actualGear = resolvedGear;
+				s.shiftBlendProgress = 0;
+				s.shiftStartRatio = currentBlendedRatio;
+				s.shiftDuration = resolvedGear === 0 ? .1 : .24;
+				s.shiftShock = resolvedGear > prev.actualGear ? .16 : -.14;
+			}
+		}
+		if (s.shiftBlendProgress < 1 && s.shiftDuration > 0) s.shiftBlendProgress = Math.min(1, s.shiftBlendProgress + clampedDt / s.shiftDuration);
+		const mt16Blend = s.shiftBlendProgress;
+		const mt16Smooth = mt16Blend * mt16Blend * (3 - 2 * mt16Blend);
+		const mt16Target = activeRatios[s.actualGear] || 0;
+		ratio = s.actualGear === 0 ? 0 : s.shiftStartRatio + (mt16Target - s.shiftStartRatio) * mt16Smooth;
+	} else if (isSemiMultiAt) {
+		const prevTargetRatio = activeRatios[prev.actualGear] || 0;
+		const prevBlendT = prev.shiftBlendProgress;
+		const prevSmoothT = prevBlendT * prevBlendT * (3 - 2 * prevBlendT);
+		const currentBlendedRatio = prev.actualGear === 0 ? 0 : prev.shiftStartRatio + (prevTargetRatio - prev.shiftStartRatio) * prevSmoothT;
+		const cargoSpec = getTruckCargoSpec(specs, settings.truckCargoLoad);
+		const autoTargetGear = computeTargetSemiMultiGear(s.gearSelector, s.actualGear, s.speedKmh, s.throttle, specs, maxForwardGear, s.truckDriveMode || "STANDARD", cargoSpec.addedMassKg, s.retarderStage || 0, rawPedal);
+		const targetGear = s.gearSelector === "M" && s.manualLockGear !== null ? Math.max(1, Math.min(maxForwardGear, s.manualLockGear)) : autoTargetGear;
+		const selectorChanged = s.gearSelector !== prev.gearSelector || s.manualLockGear !== prev.manualLockGear;
+		if (s.gearSelector !== "P" && s.gearSelector !== "N" && targetGear !== s.actualGear && (selectorChanged || prev.actualGear <= 0 || s.shiftCooldown <= 0)) {
+			const reverseAtSpeed = targetGear === -1 && s.speedKmh > 10;
+			const isEngagementFromNeutral = prev.actualGear === 0;
+			const isUpshift = targetGear > prev.actualGear && prev.actualGear > 0;
+			shiftOccurred = {
+				from: prev.actualGear,
+				to: targetGear,
+				moneyShift: reverseAtSpeed
+			};
+			s.actualGear = targetGear;
+			s.shiftBlendProgress = 0;
+			s.shiftStartRatio = isEngagementFromNeutral ? (activeRatios[targetGear] || 1) * .65 : currentBlendedRatio;
+			s.shiftDuration = isEngagementFromNeutral ? .28 : .26;
+			s.shiftCooldown = selectorChanged ? .16 : .42;
+			s.shiftShock = reverseAtSpeed ? -1 : isUpshift ? .14 : -.12;
+			if (reverseAtSpeed) s.lastEventMessage = "Reverse lockout · slow down!";
+		} else if (s.gearSelector === "P" || s.gearSelector === "N") {
+			s.actualGear = 0;
+			s.shiftBlendProgress = 1;
+			s.shiftStartRatio = 0;
+		}
+		if (s.shiftBlendProgress < 1 && s.shiftDuration > 0) s.shiftBlendProgress = Math.min(1, s.shiftBlendProgress + clampedDt / s.shiftDuration);
+		const semiBlend = s.shiftBlendProgress;
+		const semiSmooth = semiBlend * semiBlend * (3 - 2 * semiBlend);
+		const semiTargetRatio = activeRatios[s.actualGear] || 0;
+		ratio = s.actualGear === 0 ? 0 : s.shiftStartRatio + (semiTargetRatio - s.shiftStartRatio) * semiSmooth;
+	} else if (isManual) {
 		const mtGearMap = {
-			R: -1,
+			...isBike ? {} : { R: -1 },
 			N: 0,
 			"1": 1,
 			"2": 2,
 			"3": 3,
 			"4": 4,
-			"5": 5,
+			...is4Mt ? {} : { "5": 5 },
 			...is6Mt ? { "6": 6 } : {}
 		};
 		const requestedGear = Math.min(maxForwardGear, mtGearMap[s.gearSelector] ?? 0);
+		const revMap = {
+			[-1]: isBike ? "N" : "R",
+			0: "N",
+			1: "1",
+			2: "2",
+			3: "3",
+			4: "4",
+			5: "5",
+			6: "6"
+		};
 		if (requestedGear !== prev.actualGear) {
 			const predictedTurbineRpm = wheelRpm * (activeRatios[requestedGear] || 0) * specs.finalDrive * transferRangeMult;
 			const reverseAtSpeed = requestedGear === -1 && s.speedKmh > 12;
 			const isDownshiftOverRev = requestedGear > 0 && predictedTurbineRpm > specs.fuelCutRpm + 150;
 			if (isClutchManual && s.isRunning && requestedGear !== 0 && s.clutch < .42) {
-				s.gearSelector = {
-					[-1]: "R",
-					0: "N",
-					1: "1",
-					2: "2",
-					3: "3",
-					4: "4",
-					5: "5",
-					6: "6"
-				}[Math.min(maxForwardGear, prev.actualGear)] || "N";
+				s.gearSelector = revMap[Math.min(maxForwardGear, prev.actualGear)] || "N";
 				s.shiftInhibitFlash = true;
 				s.shiftShock = -.32;
-				s.lastEventMessage = "Press Clutch pedal to shift!";
+				s.lastEventMessage = "Press Clutch to shift!";
 			} else if (!settings.allowMoneyShift && isDownshiftOverRev) {
-				s.gearSelector = {
-					[-1]: "R",
-					0: "N",
-					1: "1",
-					2: "2",
-					3: "3",
-					4: "4",
-					5: "5",
-					6: "6"
-				}[Math.min(maxForwardGear, prev.actualGear)] || "N";
+				s.gearSelector = revMap[Math.min(maxForwardGear, prev.actualGear)] || "N";
 				s.shiftInhibitFlash = true;
 				s.lastEventMessage = "Synchro lockout · speed too high";
 			} else {
@@ -90695,16 +97559,7 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 				const weakClutchShift = isClutchManual && s.clutch < .72;
 				const poorSynchroGrind = s.isRunning && requestedGear !== 0 && (synchroHealth < .58 && (synchroMismatch > .25 || weakClutchShift) || synchroHealth < .22 && !isUpshift || synchroHealth < .12);
 				if (poorSynchroGrind && synchroHealth < .14 && synchroMismatch > .55 && Math.sin(nowSec * 31) > .25) {
-					s.gearSelector = {
-						[-1]: "R",
-						0: "N",
-						1: "1",
-						2: "2",
-						3: "3",
-						4: "4",
-						5: "5",
-						6: "6"
-					}[Math.min(maxForwardGear, prev.actualGear)] || "N";
+					s.gearSelector = revMap[Math.min(maxForwardGear, prev.actualGear)] || "N";
 					s.shiftInhibitFlash = true;
 					s.gearGrindTriggered = true;
 					gearGrindOccurred = true;
@@ -91164,7 +98019,14 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			const rawStep = (freeRevTarget - s.rpm) * Math.min(1, (freeRevTarget > s.rpm ? revUpRate : revDownRate) * clampedDt);
 			const cappedStep = rawStep > 0 ? Math.min(rawStep, maxUpSlewPerSec * clampedDt) : rawStep;
 			s.rpm += cappedStep;
-			if (!isStartFlaring && s.startupFlareTimer <= 0 && s.idleInstability > .46 && s.throttle < .05 && s.rpm < 420) {
+			if (specs.hasCarbChoke && s.throttle < .08 && (s.coldStallTimer > 0 && carbChokeShortfall > .35 && Math.sin(nowSec * 5.7) > .88 && s.rpm < specs.warmIdleRpm * .78 || carbHotOverChoke > .82 && Math.sin(nowSec * 4.3) > .9 || s.rpm < 340)) {
+				s.isRunning = false;
+				s.rpm = 0;
+				s.coldStallTimer = 0;
+				s.startupRoughTimer = 0;
+				s.shiftShock = -.35;
+				s.lastEventMessage = carbChokeShortfall > .3 ? "Cold stall — Engage Choke & kick!" : carbHotOverChoke > .5 ? "Too rich — Turn Choke OFF" : "Cold idle stalled — Blip throttle slightly";
+			} else if (!isStartFlaring && s.startupFlareTimer <= 0 && s.idleInstability > .46 && s.throttle < .05 && s.rpm < 420) {
 				s.isRunning = false;
 				s.rpm = 0;
 				s.startupRoughTimer = 0;
@@ -91222,9 +98084,10 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			s.torqueConverterSlip = isManual ? s.speedKmh < 12 && isThrottlePressed ? .35 : 0 : Math.max(isDsg ? 0 : .02, slipRatio);
 			const statorSlip = Math.max(0, (slipRatio - .15) / .85);
 			const effectiveTcMult = (isManual ? 1 : isDsg ? 1 + .08 * launchBlend : 1 + .84 * Math.pow(statorSlip, 1.15)) * (isManual ? 1 : isDsg ? 1 - Math.min(.03, slipRatio * .06) : 1 - (1 - s.torqueConverterLockupBlend) * (.025 + Math.min(.045, slipRatio * .07)));
-			const creepCapKmh = isManual ? 0 : isReverse ? 6.6 + coldIdleBoost / 1200 * 2.2 : (isDsg ? 7.2 : 8.4) + coldIdleBoost / 1200 * 3.2;
+			const isAmtOrManual = isManual || isSemiMultiAt;
+			const creepCapKmh = isAmtOrManual ? 0 : isReverse ? 6.6 + coldIdleBoost / 1200 * 2.2 : (isDsg ? 7.2 : 8.4) + coldIdleBoost / 1200 * 3.2;
 			const baseCreepTorque = specs.isV8 ? 78 : isDsg ? 48 : 42;
-			const idleCreepTorque = !isManual && !isThrottlePressed && s.speedKmh < creepCapKmh && s.brake < .08 && !s.parkingBrake ? (1 + coldIdleBoost / 1200 * .45) * baseCreepTorque * Math.max(0, 1 - s.speedKmh / (creepCapKmh + .5)) : 0;
+			const idleCreepTorque = !isAmtOrManual && !isThrottlePressed && s.speedKmh < creepCapKmh && s.brake < .08 && !s.parkingBrake ? (1 + coldIdleBoost / 1200 * .45) * baseCreepTorque * Math.max(0, 1 - s.speedKmh / (creepCapKmh + .5)) : 0;
 			const isLaunchSlam = !(!isClutchManual && s.speedKmh > 8) && ((prev.launchShockNm ?? 0) > 12 || prev.actualGear === 0 && s.actualGear === 1 && s.speedKmh <= 8 && prev.rpm > 1950);
 			const hGateRevMatchShift = isManual && !isClutchManual && shiftActive && s.actualGear > 0 && s.speedKmh > 6;
 			const ectShiftTrim = isLaunchSlam ? 1 : hGateRevMatchShift ? s.shiftBlendProgress < .65 ? .14 : .14 + (s.shiftBlendProgress - .65) / .35 * .86 : isManual ? shiftActive ? .22 : 1 : isDsg ? shiftActive ? .8 : 1 : isAt6 ? shiftActive ? .74 : 1 : shiftActive ? .68 : 1;
@@ -91232,7 +98095,7 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			const maxDriveRpm = isManualClutchActive && clutchCoupling < .25 ? s.rpm : Math.max(s.rpm, turbineRpm);
 			const gearTorqueCut = s.actualGear > 0 ? Math.max(0, Math.min(1, (forwardLimitRpm - maxDriveRpm) / 90)) : 1;
 			const icSprayTorqueMult = specs.id === "EJ257-BOXER" && s.brandModeActive ? 1.06 : 1;
-			const wotTorqueNm = Math.max(40, getWotTorqueNm(s.rpm, specs, s.turboBoostPsi, mods) * icSprayTorqueMult - s.acLoadNm);
+			const wotTorqueNm = Math.max(isBike ? 2 : 40, getWotTorqueNm(s.rpm, specs, s.turboBoostPsi, mods) * icSprayTorqueMult - s.acLoadNm);
 			const vtecLowCamMult = specs.isVtec && s.rpm >= specs.vtecCrossoverRpm && !s.vtecEngaged ? .84 : 1;
 			const throttleTorque = isThrottlePressed ? Math.pow(effectiveThrottle, isManual ? .82 : isDsg ? .76 : .64) * wotTorqueNm * vtecLowCamMult * healthPenalty * breathingPowerMult * misfireTorqueMult * ectShiftTrim * gearTorqueCut : 0;
 			const activeTransSlip = Math.min(1, rawTransSlipBase * (isThrottlePressed ? .35 + effectiveThrottle * .65 : .14));
@@ -91438,27 +98301,33 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			const effectiveLaunchRatio = launchShockNm > 10 && gearEngagedFrac > .15 ? Math.max(ratio, targetGearRatio * .85) : ratio;
 			const driveTorqueAtWheels = (engineTorque * lugTorqueChop * effectiveTcMult + launchShockNm * Math.min(1.2, effectiveTcMult)) * effectiveLaunchRatio * specs.finalDrive * transferRangeMult * drivetrainEff;
 			const wheelRadiusM = specs.tireCircumferenceM / (Math.PI * 2);
-			const vehicleMassKg = specs.vehicleMassKg + 75;
+			const cargoSpec = getTruckCargoSpec(specs, settings.truckCargoLoad);
+			const vehicleMassKg = specs.vehicleMassKg + cargoSpec.addedMassKg + 75;
 			const totalDriveRatio = Math.abs(effectiveLaunchRatio) * specs.finalDrive * transferRangeMult;
 			const cvtFlywheelCouple = isCvt && s.cvtRatio < 2.356 ? .25 : 1;
 			const effectiveMassKg = vehicleMassKg * (isExoticTransaxle ? 1.022 + Math.min(.11, 42e-5 * totalDriveRatio * totalDriveRatio) : 1.03 + Math.min(.22, 75e-5 * totalDriveRatio * totalDriveRatio * cvtFlywheelCouple));
 			const brakeEffMassKg = vehicleMassKg * 1.035;
 			const rawDriveForceN = driveTorqueAtWheels / wheelRadiusM + oscWheelForceN;
 			const speedMs = s.speedKmh / 3.6;
-			const aeroDragN = .6125 * specs.aeroCdA * speedMs * speedMs;
+			const aeroDragN = .6125 * (specs.aeroCdA + cargoSpec.addedAeroCdA) * speedMs * speedMs;
 			const rollingC = .012 + Math.abs(s.speedKmh) * 45e-6;
 			const rollingDragN = vehicleMassKg * 9.81 * rollingC;
 			const cvtBrakeMult = isCvt && s.gearSelector === "B" ? 2.15 : isCvt && s.gearSelector === "S" ? 1.35 : 1;
 			const dieselExhBrakeMult = specs.id === "POWERSTROKE-V8" && s.brandModeActive && s.speedKmh > (s.transferCaseMode === "4L" ? 8 : 20) ? 2.65 : 1;
-			const engineBrakeN = !isThrottlePressed && s.speedKmh > creepCapKmh ? clutchCoupling * (85 + Math.max(0, chassisWheelRpm * ratio * specs.finalDrive * transferRangeMult - targetIdleRpm) * (isManual ? .22 : .16)) * (ratio / 1.5) * transferRangeMult * cvtBrakeMult * dieselExhBrakeMult : 0;
+			const semiJakeBrakeMult = specs.vehicleKind === "TRUCK" && specs.id !== "POWERSTROKE-V8" && (s.brandModeActive || (s.retarderStage || 0) >= 2) && s.speedKmh > 12 ? 2.35 : 1;
+			const engineBrakeMassScale = isBike ? Math.max(.14, vehicleMassKg / 1400) : specs.vehicleKind === "TRUCK" ? Math.min(2.6, Math.max(1, specs.vehicleMassKg / 3200)) : 1;
+			const retarderTapering = specs.hasRetarder && (s.retarderStage || 0) > 0 && !isThrottlePressed && s.speedKmh > 6 ? Math.min(1, (s.speedKmh - 5) / 18) * (.55 + .45 * Math.min(1, s.rpm / Math.max(1200, specs.redlineRpm))) : 0;
+			const retarderForceN = (s.retarderStage || 0) * 6800 * retarderTapering;
+			const engineBrakeN = (!isThrottlePressed && s.speedKmh > creepCapKmh ? clutchCoupling * (85 + Math.max(0, chassisWheelRpm * ratio * specs.finalDrive * transferRangeMult - targetIdleRpm) * (isManual || isSemiMultiAt ? .22 : .16)) * (ratio / 1.5) * transferRangeMult * cvtBrakeMult * dieselExhBrakeMult * semiJakeBrakeMult * engineBrakeMassScale : 0) + retarderForceN;
 			const prevAccelGuess = Math.max(0, Math.min(1, rawDriveForceN / (vehicleMassKg * 9.81)));
 			const drivenAxleFrac = specs.hasTransferCase ? s.transferCaseMode === "4L" ? 1.04 : s.transferCaseMode === "4H" ? .98 : Math.min(.58, .45 + prevAccelGuess * .12) : specs.driveLayout === "AWD" ? specs.hasDiffLock && s.diffLocked ? 1 : specs.diffLockLabel === "4WD LOCK" ? .84 : .94 : specs.driveLayout === "FWD" ? Math.max(.47, .59 - prevAccelGuess * .12) : isExoticTransaxle ? Math.min(.71, .52 + prevAccelGuess * .17) : Math.min(.61, .47 + prevAccelGuess * .13);
 			const maxTractionForceN = vehicleMassKg * 9.81 * drivenAxleFrac * effectiveMu;
 			const isLineLockBurnout = specs.id === "COYOTE-V8" && s.brandModeActive && s.actualGear > 0 && s.speedKmh < 7 && s.throttle > .22;
 			const isFwdHandbrakeBurnout = isFwdOnly && s.parkingBrake && s.actualGear > 0 && s.throttle > .18;
 			const maxBrakeTractionN = vehicleMassKg * 9.81 * effectiveMu * 1.04;
-			const serviceBrakeReqN = (isLineLockBurnout ? Math.max(s.brake, .92) : s.brake) * specs.maxBrakeN * (s.speedKmh > .1 ? 1 : 0);
-			const handbrakeReqN = (s.parkingBrake ? 5800 : 0) * (s.speedKmh > .1 ? 1 : 0);
+			const effectiveMaxBrakeN = specs.maxBrakeN * cargoSpec.brakeScale;
+			const serviceBrakeReqN = (isLineLockBurnout ? Math.max(s.brake, .92) : s.brake) * effectiveMaxBrakeN * (s.speedKmh > .1 ? 1 : 0);
+			const handbrakeReqN = (s.parkingBrake ? isBike ? Math.max(950, effectiveMaxBrakeN * .65) : specs.vehicleKind === "TRUCK" ? Math.max(18e3, effectiveMaxBrakeN * .35) : 5800 : 0) * (s.speedKmh > .1 ? 1 : 0);
 			let brakeForceN = serviceBrakeReqN;
 			if (specs.hasAbs && !isLineLockBurnout && serviceBrakeReqN > maxBrakeTractionN * .86 && s.speedKmh > 9) {
 				s.absActive = true;
@@ -91622,6 +98491,9 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			dispScale = (.74 + Math.pow(s.throttle, 1.35) * .28) * cvtRangeFactor;
 		} else if (settings.engineVariant === "2JZ-GTE") dispScale = 1.48;
 		else if (settings.engineVariant === "2.0-TDI") dispScale = .56;
+		else if (specs.id === "CD70-SINGLE") dispScale = .16;
+		else if (isBike) dispScale = Math.max(.32, Math.min(.68, specs.displacementL * .52));
+		else if (specs.vehicleKind === "TRUCK" && specs.id !== "POWERSTROKE-V8") dispScale = 2.45 + Math.min(.95, getTruckCargoSpec(specs, settings.truckCargoLoad).addedMassKg / 36e3);
 		else if (specs.id === "POWERSTROKE-V8") dispScale = 1.68;
 		else if (specs.isV8) dispScale = specs.displacementL > 5.5 ? 1.95 : 1.72;
 		else if (specs.isRotary) dispScale = 2.05;
@@ -91647,7 +98519,7 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			s.fuelAvgDistKm *= decay;
 			s.fuelAvgLitres = .24;
 		}
-		const maxFuelAvgKmL = settings.engineVariant === "1LR-V10" ? 6.1 : settings.engineVariant === "F140-V12" ? 6.2 : isDiesel && !specs.isV8 ? 34 : 26;
+		const maxFuelAvgKmL = specs.id === "CD70-SINGLE" ? 65 : isBike ? 36 : specs.vehicleKind === "TRUCK" && specs.id !== "POWERSTROKE-V8" ? 7.5 : settings.engineVariant === "1LR-V10" ? 6.1 : settings.engineVariant === "F140-V12" ? 6.2 : isDiesel && !specs.isV8 ? 34 : 26;
 		const rawAvg = s.fuelAvgDistKm / Math.max(.0025, s.fuelAvgLitres);
 		if ((settings.engineVariant === "1LR-V10" || settings.engineVariant === "F140-V12") && rawAvg > maxFuelAvgKmL) s.fuelAvgDistKm = maxFuelAvgKmL * Math.max(.0025, s.fuelAvgLitres);
 		s.fuelAvgKmL = Math.max(0, Math.min(maxFuelAvgKmL, rawAvg));
@@ -91857,8 +98729,73 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 		vib = Math.min(1.45, baseIdleVib + coldRoughness + tcLoadRumble + highRpmVib + limiterVib + bovSurgeVib + highSpeedCabinVib + knockVib + idleMisfireVib + transChatterVib + manualLugVib + drivelineJerkVib + Math.abs(s.shiftShock) * .7);
 	} else vib = Math.min(1, highSpeedCabinVib + Math.abs(s.shiftShock) * .4);
 	s.vibrationIntensity = vib;
+	if (specs.hasAirBrakes) {
+		let nextPsi = prev.airPressurePsi ?? 116;
+		let compOn = prev.airCompressorActive ?? false;
+		if (s.isRunning) {
+			if (!compOn && nextPsi < 104) compOn = true;
+			if (compOn) {
+				const pumpRate = 1.05 + s.rpm / Math.max(1400, specs.redlineRpm) * 2.45;
+				nextPsi += pumpRate * clampedDt;
+				if (nextPsi >= 125) {
+					nextPsi = 123.5;
+					compOn = false;
+					airBrakeEvent = "GOV_SNEEZE";
+					s.lastEventMessage = "Air governor purge · 125 PSI";
+				}
+			}
+		} else compOn = false;
+		if (s.brake > .12 && prev.brake <= .12) nextPsi -= .9;
+		if (s.brake > .08) nextPsi -= s.brake * .75 * clampedDt;
+		if (prev.brake > .15 && s.brake <= .08) {
+			nextPsi -= 1.1;
+			if (!airBrakeEvent) airBrakeEvent = "SERVICE";
+		}
+		if (s.parkingBrake !== prev.parkingBrake) {
+			nextPsi -= 1.6;
+			airBrakeEvent = s.parkingBrake ? "PARK_APPLY" : "PARK_RELEASE";
+			if (!s.parkingBrake && nextPsi < 42) {
+				s.parkingBrake = true;
+				s.lastEventMessage = "LOW AIR (<42 PSI) · Spring brakes locked!";
+			}
+		}
+		s.airPressurePsi = Math.max(0, Math.min(128, nextPsi));
+		s.airCompressorActive = compOn;
+		s.lowAirWarning = s.airPressurePsi < 65;
+		s.springBrakeApplied = s.airPressurePsi < 35;
+		if (s.springBrakeApplied) {
+			s.parkingBrake = true;
+			if (!prev.springBrakeApplied) s.lastEventMessage = "CRITICAL LOW AIR (<35 PSI) · Maxi brakes engaged!";
+		}
+	} else {
+		s.airPressurePsi = 116;
+		s.airCompressorActive = false;
+		s.lowAirWarning = false;
+		s.springBrakeApplied = false;
+	}
+	if (isBike) {
+		s.doorOpen = false;
+		s.seatbeltFastened = true;
+		s.seatbeltAlarmActive = false;
+		s.seatbeltBlinkOn = true;
+		s.seatbeltBuzzerOn = false;
+		s.seatbeltChimeElapsed = 0;
+		s.acEnabled = false;
+		s.acAutoMode = false;
+		s.acFanSpeed = 0;
+		s.acCompressorEngaged = false;
+		s.acLoadNm = 0;
+		s.windowPosition = 1;
+		s.windshieldFogLevel = 0;
+		s.cabinTempC = settings.ambientTempC;
+		s.ventAirTempC = settings.ambientTempC;
+		s.heaterStatus = "OFF";
+		s.driverComfort = "COMFORTABLE";
+		s.driverComfortScore = 95;
+		s.driverNeedMsg = `Open air (${Math.round(settings.ambientTempC)}°C)`;
+	}
 	const isPowered = s.ignition === "ON" || s.ignition === "START";
-	if (!isPowered || s.seatbeltFastened) {
+	if (!isPowered || s.seatbeltFastened || isBike) {
 		s.seatbeltAlarmActive = false;
 		s.seatbeltBlinkOn = true;
 		s.seatbeltBuzzerOn = false;
@@ -91886,11 +98823,16 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 			s.seatbeltBuzzerOn = (chimeElapsedMs - 1e4) % (s2DurMs + s2DelayMs) < s2DurMs;
 		} else s.seatbeltBuzzerOn = chimeElapsedMs % (sbDurMs + sbDelayMs) < sbDurMs;
 	}
-	const lightsLeftOn = (s.ignition === "OFF" || s.ignition === "ACC") && (s.headlightMode === "PARK" || s.headlightMode === "LOW") && s.doorOpen;
-	const keyLeftInDoorOpen = (s.ignition === "OFF" || s.ignition === "ACC") && s.keyInIgnition && s.doorOpen;
-	const moneyShiftActive = isPowered && settings.buzzers.moneyShift.enabled && (s.rpm > specs.fuelCutRpm + 150 || s.engineHealth === "MONEY_SHIFTED" || s.engineHealth === "SEIZED");
-	const reverseActive = isPowered && s.gearSelector === "R";
-	if (lightsLeftOn) {
+	const isSilentBike = specs.id === "CD70-SINGLE";
+	const lightsLeftOn = !isBike && (s.ignition === "OFF" || s.ignition === "ACC") && (s.headlightMode === "PARK" || s.headlightMode === "LOW") && s.doorOpen;
+	const keyLeftInDoorOpen = !isBike && (s.ignition === "OFF" || s.ignition === "ACC") && s.keyInIgnition && s.doorOpen;
+	const moneyShiftActive = !isSilentBike && isPowered && settings.buzzers.moneyShift.enabled && (s.rpm > specs.fuelCutRpm + 150 || s.engineHealth === "MONEY_SHIFTED" || s.engineHealth === "SEIZED");
+	const reverseActive = !isBike && isPowered && s.gearSelector === "R";
+	if (isSilentBike) {
+		s.buzzerMode = "NONE";
+		s.buzzerOn = false;
+		s.warningBuzzerElapsed = 0;
+	} else if (lightsLeftOn) {
 		s.buzzerMode = "LIGHTS_ON";
 		s.buzzerOn = true;
 		s.warningBuzzerElapsed = 0;
@@ -91974,6 +98916,7 @@ function stepSimulatorPhysics(prev, inputs, settings, dt) {
 		deadBatteryClick,
 		shiftAlertBeep,
 		acCompressorEvent,
+		airBrakeEvent,
 		misfirePopTriggered,
 		exhaustPopTriggered,
 		exhaustPopFlame,
@@ -92104,8 +99047,10 @@ var SettingsSheet = ({ isOpen, onClose, onOpenGarage, settings, state, currentPr
 	const spec = getEngineSpec(settings.engineVariant);
 	const effectiveSpec = getEngineSpecs(settings.engineVariant, settings.transmissionOverride, settings.mods);
 	const modStats = computeVehicleStatsComparison(settings.engineVariant, settings.transmissionOverride, settings.mods);
+	const isBike = spec.vehicleKind === "BIKE";
+	const isSemi = isSemiTruckVariant(settings.engineVariant);
 	const isModdedBuild = !areGarageModsStock(settings.mods);
-	const isManualEffective = effectiveSpec.transmissionType === "5MT" || effectiveSpec.transmissionType === "6MT";
+	const isManualEffective = effectiveSpec.transmissionType === "4MT" || effectiveSpec.transmissionType === "5MT" || effectiveSpec.transmissionType === "6MT" || effectiveSpec.transmissionType === "16MT";
 	const isCvtEffective = effectiveSpec.transmissionType === "CVT";
 	const isPremio = settings.engineVariant === "1ZZ-FE" || settings.engineVariant === "1ZZ-FE-4WD" || settings.engineVariant === "1NZ-FE" || settings.engineVariant === "1AZ-FSE";
 	const warmIdle = spec.warmIdleRpm;
@@ -92265,7 +99210,9 @@ var SettingsSheet = ({ isOpen, onClose, onOpenGarage, settings, state, currentPr
 										"Toyota",
 										"VTEC",
 										"V8 & Diesel",
-										"Turbo & Icons"
+										"Turbo & Icons",
+										"Trucks",
+										"Motorbikes"
 									].map((cat) => {
 										const isCatActive = selectedCategory === cat;
 										return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -92320,7 +99267,7 @@ var SettingsSheet = ({ isOpen, onClose, onOpenGarage, settings, state, currentPr
 										children: effectiveSpec.transmissionLabel
 									})]
 								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								!isBike && !isSemi ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 									className: "text-[11px] font-medium text-slate-400 mb-1.5",
 									children: "Gearbox Type"
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -92356,8 +99303,11 @@ var SettingsSheet = ({ isOpen, onClose, onOpenGarage, settings, state, currentPr
 											children: opt.label
 										}, opt.id);
 									})
-								})] }),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								})] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "rounded-lg bg-black/30 border border-white/[0.06] p-2.5 text-xs text-slate-400",
+									children: isBike ? `${spec.vehicleTitle} uses its dedicated ${spec.transmissionType} motorcycle dog-box with handlebar clutch & foot shift.` : `${spec.vehicleTitle} uses its dedicated ${spec.transmissionType} heavy commercial transmission (${spec.transmissionLabel}).`
+								}),
+								!isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 									className: "text-[11px] font-medium text-slate-400 mb-1.5",
 									children: "Shift Control Style"
 								}), isCvtEffective ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -92368,12 +99318,12 @@ var SettingsSheet = ({ isOpen, onClose, onOpenGarage, settings, state, currentPr
 									children: [
 										{
 											id: "H_GATE",
-											title: "H-Gate (Simple)",
-											desc: "Drag H-pattern stick · auto-clutch"
+											title: effectiveSpec.transmissionType === "16MT" ? "Sequential Range/Split" : "H-Gate (Simple)",
+											desc: effectiveSpec.transmissionType === "16MT" ? "16-speed +/- auto-clutch shift" : "Drag H-pattern stick · auto-clutch"
 										},
 										{
 											id: "CLUTCH",
-											title: "H-Gate + Clutch",
+											title: effectiveSpec.transmissionType === "16MT" ? "16-Spd + Clutch" : "H-Gate + Clutch",
 											desc: "Real clutch pedal · bite, launch & stall"
 										},
 										{
@@ -92401,11 +99351,11 @@ var SettingsSheet = ({ isOpen, onClose, onOpenGarage, settings, state, currentPr
 									children: [{
 										id: "H_GATE",
 										title: "Auto Shifter",
-										desc: "Classic P-R-N-D gate / linear selector"
+										desc: isSemi ? "P-R-N-D-M commercial selector" : "Classic P-R-N-D gate / linear selector"
 									}, {
 										id: "PADDLES",
 										title: "+ / − Paddle Shifters",
-										desc: "Manual M1–M6 gear lock with + and −"
+										desc: isSemi ? "Manual M1–M12/M16 hold with + and −" : "Manual M1–M6 gear lock with + and −"
 									}].map((mode) => {
 										const active = mode.id === "PADDLES" ? settings.manualControlMode === "PADDLES" : settings.manualControlMode !== "PADDLES";
 										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
@@ -92422,6 +99372,37 @@ var SettingsSheet = ({ isOpen, onClose, onOpenGarage, settings, state, currentPr
 										}, mode.id);
 									})
 								})] }),
+								isSemi && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "pt-2.5 border-t border-white/[0.06] space-y-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-sm font-medium text-slate-200",
+											children: "Semi-Trailer & Container Load"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-xs font-mono-tabular text-sky-300",
+											children: [Math.round((spec.vehicleMassKg + TRUCK_CARGO_PRESETS[settings.truckCargoLoad].addedMassKg) / 1e3 * 10) / 10, " t GCW"]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "grid grid-cols-1 sm:grid-cols-2 gap-1.5",
+										children: Object.keys(TRUCK_CARGO_PRESETS).map((loadKey) => {
+											const preset = TRUCK_CARGO_PRESETS[loadKey];
+											const active = settings.truckCargoLoad === loadKey;
+											return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												...scrollSafePointerButton(() => onUpdateSettings({ truckCargoLoad: loadKey })),
+												className: `touch-pan-y p-2 rounded-lg border text-left transition-colors cursor-pointer ${active ? "bg-sky-500/20 border-sky-400/65 text-white" : "tex-abs-switch border-white/[0.08] text-slate-300 hover:text-white"}`,
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "text-xs font-semibold",
+													children: preset.label
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "text-[10.5px] text-slate-400",
+													children: preset.badgeDesc
+												})]
+											}, loadKey);
+										})
+									})]
+								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "flex items-center justify-between pt-2.5 border-t border-white/[0.06] gap-3",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -92706,7 +99687,7 @@ var SettingsSheet = ({ isOpen, onClose, onOpenGarage, settings, state, currentPr
 								})
 							]
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						!isBike ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "rounded-xl tex-dash-vinyl border border-white/[0.08] p-4 space-y-2.5",
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -92780,6 +99761,13 @@ var SettingsSheet = ({ isOpen, onClose, onOpenGarage, settings, state, currentPr
 										children: preset.label
 									}, preset.val))
 								})
+							]
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "rounded-xl tex-dash-vinyl border border-white/[0.08] p-4 text-xs text-slate-400",
+							children: [
+								"Open-Air Motorcycle — no windows, doors, or cab A/C system. Ambient temperature (",
+								settings.ambientTempC,
+								"°C) and wind exposure apply directly."
 							]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -93344,18 +100332,17 @@ var SettingsSheet = ({ isOpen, onClose, onOpenGarage, settings, state, currentPr
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "grid grid-cols-2 gap-2",
 								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									!isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 										type: "button",
 										...scrollSafePointerButton(onToggleDoor),
 										className: `touch-pan-y min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${state.doorOpen ? "bg-red-500/20 border-red-400/50 text-red-200" : "tex-abs-switch border-white/[0.08] text-slate-300"}`,
 										children: state.doorOpen ? "Door: Open" : "Door: Closed"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 										type: "button",
 										...scrollSafePointerButton(onToggleSeatbelt),
 										className: `touch-pan-y min-h-[42px] px-3 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${state.seatbeltFastened ? "bg-emerald-500/15 border-emerald-400/40 text-emerald-200" : "tex-abs-switch border-white/[0.08] text-slate-300"}`,
 										children: state.seatbeltFastened ? "Seatbelt: Buckled" : "Seatbelt: Unbuckled"
-									}),
+									})] }),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 										type: "button",
 										...scrollSafePointerButton(onRefuel),
@@ -94958,7 +101945,7 @@ function App() {
 		const base = createInitialSimulatorState(initSettings.ambientTempC, initSettings.engineVariant);
 		const initSpec = getEngineSpec(initSettings.engineVariant);
 		const initEffSpec = getEngineSpecs(initSettings.engineVariant, initSettings.transmissionOverride, initSettings.mods);
-		const isManualInit = initEffSpec.transmissionType === "5MT" || initEffSpec.transmissionType === "6MT";
+		const isManualInit = initEffSpec.transmissionType === "4MT" || initEffSpec.transmissionType === "5MT" || initEffSpec.transmissionType === "6MT" || initEffSpec.transmissionType === "16MT";
 		const savedOdo = loadVehicleOdometer(initSettings.engineVariant);
 		return {
 			...base,
@@ -95207,7 +102194,7 @@ function App() {
 					}
 				}
 			}
-			const { next, shiftOccurred, glowRelayEvent, deadBatteryClick, shiftAlertBeep, acCompressorEvent, misfirePopTriggered, exhaustPopTriggered, exhaustPopFlame, gearGrindOccurred, serviceWearDeltas } = stepSimulatorPhysics(stateRef.current, inputsRef.current, settingsRef.current, dt);
+			const { next, shiftOccurred, glowRelayEvent, deadBatteryClick, shiftAlertBeep, acCompressorEvent, airBrakeEvent, misfirePopTriggered, exhaustPopTriggered, exhaustPopFlame, gearGrindOccurred, serviceWearDeltas } = stepSimulatorPhysics(stateRef.current, inputsRef.current, settingsRef.current, dt);
 			if (appModeRef.current === "DRIVE_3D") {
 				const activeMapId = drive3dMapIdRef.current;
 				if (trafficEnabledRef.current) stepTrafficVehicles(trafficVehiclesRef.current, drive3dStateRef.current.x, drive3dStateRef.current.z, dt, activeMapId, {
@@ -95308,6 +102295,14 @@ function App() {
 					20,
 					40
 				]);
+			}
+			if (airBrakeEvent) {
+				audioRef.current?.playAirBrakeRelease(airBrakeEvent);
+				triggerHaptic(airBrakeEvent === "PARK_APPLY" ? [
+					30,
+					20,
+					30
+				] : 14);
 			}
 			if (serviceWearDeltas) {
 				const acc = pendingWearRef.current;
@@ -95558,6 +102553,13 @@ function App() {
 	const handleCrankStart = (0, import_react.useCallback)(() => {
 		ensureAudio();
 		const cur = stateRef.current;
+		if (getEngineSpec(settingsRef.current.engineVariant).hasKickStarter) {
+			applyStateUpdate((prev) => ({
+				...prev,
+				lastEventMessage: !prev.keyInIgnition ? "Insert key and turn to ON first" : prev.ignition !== "ON" ? "Turn ignition key to ON, then pull Kick Starter ↓" : "No electric starter — pull Kick Starter lever ↓"
+			}));
+			return;
+		}
 		if (!cur.keyInIgnition) {
 			applyStateUpdate((prev) => ({
 				...prev,
@@ -95566,7 +102568,7 @@ function App() {
 			return;
 		}
 		inputsRef.current.cranking = true;
-		const clutchCrankOk = (cur.transmissionType === "5MT" || cur.transmissionType === "6MT") && settingsRef.current.manualControlMode === "CLUTCH" && (cur.clutch >= .55 || inputsRef.current.clutch >= .55);
+		const clutchCrankOk = (cur.transmissionType === "4MT" || cur.transmissionType === "5MT" || cur.transmissionType === "6MT" || cur.transmissionType === "16MT") && settingsRef.current.manualControlMode === "CLUTCH" && (cur.clutch >= .55 || inputsRef.current.clutch >= .55);
 		const batteryDead = cur.batteryCharge < .28 && cur.jumpStartTimer <= 0;
 		const canEngageStarter = !cur.isRunning && (cur.gearSelector === "P" || cur.gearSelector === "N" || clutchCrankOk) && cur.engineHealth !== "SEIZED" && cur.fuelLevel > .005;
 		if (canEngageStarter && batteryDead) audioRef.current?.playDeadBatteryClick();
@@ -95598,6 +102600,8 @@ function App() {
 	const handleSelectGear = (0, import_react.useCallback)((gear) => {
 		ensureAudio();
 		const prev = stateRef.current;
+		const spec = getEngineSpec(settingsRef.current.engineVariant);
+		if (spec.vehicleKind === "BIKE" && (gear === "R" || gear === "P")) return;
 		if (gear === prev.gearSelector) {
 			if (prev.manualLockGear !== null && (gear === "D" || gear === "S")) {
 				audioRef.current?.playStalkClick();
@@ -95624,8 +102628,8 @@ function App() {
 			}));
 			return;
 		}
-		const isManualTrans = prev.transmissionType === "5MT" || prev.transmissionType === "6MT";
-		if (isManualTrans && settingsRef.current.manualControlMode === "CLUTCH" && prev.isRunning && gear !== "N" && prev.clutch < .42 && inputsRef.current.clutch < .42) {
+		const isManualTrans = prev.transmissionType === "4MT" || prev.transmissionType === "5MT" || prev.transmissionType === "6MT" || prev.transmissionType === "16MT";
+		if (isManualTrans && (settingsRef.current.manualControlMode === "CLUTCH" || spec.vehicleKind === "BIKE") && spec.vehicleKind !== "BIKE" && prev.isRunning && gear !== "N" && prev.clutch < .42 && inputsRef.current.clutch < .42) {
 			audioRef.current?.playShiftClunk(true, true);
 			triggerHaptic([
 				24,
@@ -95640,7 +102644,7 @@ function App() {
 			}));
 			return;
 		}
-		const engagingDriveOrRev = (prev.gearSelector === "P" || prev.gearSelector === "N") && (!isManualTrans || prev.speedKmh <= 6) && (gear === "D" || gear === "R" || gear === "1" || gear === "3" || gear === "2" || gear === "4" || gear === "5" || gear === "6" || gear === "L" || gear === "S" || gear === "B");
+		const engagingDriveOrRev = (prev.gearSelector === "P" || prev.gearSelector === "N") && (!isManualTrans || prev.speedKmh <= 6) && (gear === "D" || gear === "R" || gear === "1" || gear === "3" || gear === "2" || gear === "4" || gear === "5" || gear === "6" || gear === "L" || gear === "S" || gear === "B" || gear === "M");
 		const parkWhileMoving = gear === "P" && prev.speedKmh > 2;
 		audioRef.current?.playShiftClunk(engagingDriveOrRev || parkWhileMoving, false);
 		triggerHaptic(parkWhileMoving ? [
@@ -95651,7 +102655,7 @@ function App() {
 		applyStateUpdate((s) => ({
 			...s,
 			gearSelector: gear,
-			manualLockGear: null,
+			manualLockGear: prev.transmissionType === "16MT" && gear === "D" ? Math.max(1, s.manualLockGear ?? 1) : gear === "M" ? Math.max(1, s.actualGear || 1) : null,
 			brakeToShiftFlash: false,
 			shiftInhibitFlash: false,
 			shiftShock: parkWhileMoving ? -.9 : engagingDriveOrRev ? .55 : isManualTrans ? .06 : .25,
@@ -95665,9 +102669,84 @@ function App() {
 	const handlePaddleShift = (0, import_react.useCallback)((dir) => {
 		ensureAudio();
 		const prev = stateRef.current;
+		const spec = getEngineSpec(settingsRef.current.engineVariant);
 		const effSpec = getEngineSpecs(settingsRef.current.engineVariant, settingsRef.current.transmissionOverride);
-		if (prev.transmissionType === "5MT" || prev.transmissionType === "6MT") {
-			const order = prev.transmissionType === "5MT" ? [
+		const isBike = spec.vehicleKind === "BIKE";
+		if (prev.transmissionType === "16MT") {
+			if (prev.gearSelector === "R" || prev.gearSelector === "N" || prev.gearSelector === "P") {
+				if (dir === 1) {
+					if (prev.gearSelector === "R") handleSelectGear("N");
+					else {
+						if (settingsRef.current.manualControlMode === "CLUTCH" && prev.isRunning && prev.clutch < .42 && inputsRef.current.clutch < .42) {
+							audioRef.current?.playShiftClunk(true, true);
+							applyStateUpdate((s) => ({
+								...s,
+								shiftInhibitFlash: true,
+								lastEventMessage: "Press Clutch pedal to select 1st!"
+							}));
+							return;
+						}
+						audioRef.current?.playShiftClunk(true, false);
+						triggerHaptic(22);
+						applyStateUpdate((s) => ({
+							...s,
+							gearSelector: "D",
+							manualLockGear: 1,
+							shiftInhibitFlash: false,
+							lastEventMessage: "Eaton 16MT · Gear 1"
+						}));
+					}
+				} else if (prev.gearSelector === "N" && prev.speedKmh < 8) handleSelectGear("R");
+				return;
+			}
+			if (settingsRef.current.manualControlMode === "CLUTCH" && prev.isRunning && prev.clutch < .42 && inputsRef.current.clutch < .42) {
+				audioRef.current?.playShiftClunk(true, true);
+				triggerHaptic([
+					20,
+					24,
+					20
+				]);
+				applyStateUpdate((s) => ({
+					...s,
+					shiftInhibitFlash: true,
+					lastEventMessage: "Press Clutch to split/shift gear!"
+				}));
+				return;
+			}
+			const curG = Math.max(1, Math.min(16, prev.manualLockGear ?? (prev.actualGear > 0 ? prev.actualGear : 1)));
+			if (dir === -1 && curG === 1) {
+				if (prev.speedKmh < 8) handleSelectGear("N");
+				return;
+			}
+			const nextG = Math.max(1, Math.min(16, curG + dir));
+			if (nextG === curG) return;
+			audioRef.current?.playShiftClunk(false, false);
+			triggerHaptic(18);
+			applyStateUpdate((s) => ({
+				...s,
+				gearSelector: "D",
+				manualLockGear: nextG,
+				shiftInhibitFlash: false,
+				shiftShock: dir === 1 ? .16 : -.14,
+				lastEventMessage: `Eaton 16MT · Gear ${nextG}/16`
+			}));
+			return;
+		}
+		if (prev.transmissionType === "4MT" || prev.transmissionType === "5MT" || prev.transmissionType === "6MT") {
+			const order = prev.transmissionType === "4MT" ? [
+				"N",
+				"1",
+				"2",
+				"3",
+				"4"
+			] : prev.transmissionType === "5MT" ? isBike ? [
+				"N",
+				"1",
+				"2",
+				"3",
+				"4",
+				"5"
+			] : [
 				"R",
 				"N",
 				"1",
@@ -95675,6 +102754,14 @@ function App() {
 				"3",
 				"4",
 				"5"
+			] : isBike ? [
+				"N",
+				"1",
+				"2",
+				"3",
+				"4",
+				"5",
+				"6"
 			] : [
 				"R",
 				"N",
@@ -95699,6 +102786,7 @@ function App() {
 				return;
 			}
 			if (prev.gearSelector === "N") {
+				if (isBike) return;
 				if (prev.speedKmh < 8) handleSelectGear("R");
 				else {
 					triggerHaptic([
@@ -95713,7 +102801,7 @@ function App() {
 				}
 				return;
 			}
-			if (idx > 2) handleSelectGear(order[idx - 1]);
+			if (idx > 0) handleSelectGear(order[idx - 1]);
 			return;
 		}
 		if (prev.transmissionType === "CVT") return;
@@ -95722,7 +102810,7 @@ function App() {
 			else if (prev.gearSelector === "N" && prev.speedKmh < 8) handleSelectGear("R");
 			return;
 		}
-		const maxFwd = prev.transmissionType === "4AT" ? 4 : 6;
+		const maxFwd = prev.transmissionType === "4AT" ? 4 : prev.transmissionType === "12AT" ? 12 : prev.transmissionType === "16AT" ? 16 : 6;
 		const curLock = prev.manualLockGear ?? Math.max(1, Math.min(maxFwd, prev.actualGear || 1));
 		const nextLock = Math.max(1, Math.min(maxFwd, curLock + dir));
 		if (nextLock === curLock && prev.manualLockGear !== null) return;
@@ -95748,13 +102836,14 @@ function App() {
 		if (prev.transmissionType === "DSG6" && dir === 1) audioRef.current?.playDsgShiftPop(true);
 		else audioRef.current?.playAutoShiftSoftThud(dir === 1);
 		triggerHaptic(dir === 1 ? 12 : 16);
+		const isSemiAmt = prev.transmissionType === "12AT" || prev.transmissionType === "16AT";
 		applyStateUpdate((s) => ({
 			...s,
-			gearSelector: prev.gearSelector === "S" ? "S" : "D",
+			gearSelector: isSemiAmt ? "M" : prev.gearSelector === "S" ? "S" : "D",
 			manualLockGear: nextLock,
 			shiftInhibitFlash: false,
 			shiftShock: dir === 1 ? .2 : -.22,
-			lastEventMessage: prev.manualLockGear === null ? `Paddle Shift · M${nextLock}` : null
+			lastEventMessage: prev.manualLockGear === null ? `Manual Hold · M${nextLock}` : null
 		}));
 	}, [
 		applyStateUpdate,
@@ -95851,6 +102940,7 @@ function App() {
 		triggerHaptic
 	]);
 	const handleToggleDoor = (0, import_react.useCallback)(() => {
+		if (getEngineSpec(settingsRef.current.engineVariant).vehicleKind === "BIKE") return;
 		ensureAudio();
 		if (!stateRef.current.doorOpen) audioRef.current?.playStalkClick();
 		else audioRef.current?.playAutoShiftSoftThud(false);
@@ -95897,6 +102987,71 @@ function App() {
 		applyStateUpdate((prev) => ({
 			...prev,
 			fogLights: !prev.fogLights
+		}));
+	}, [
+		applyStateUpdate,
+		ensureAudio,
+		triggerHaptic
+	]);
+	const handleKickLeverPos = (0, import_react.useCallback)((pos) => {
+		applyStateUpdate((prev) => Math.abs((prev.kickLeverPos || 0) - pos) > .015 ? {
+			...prev,
+			kickLeverPos: pos
+		} : prev);
+	}, [applyStateUpdate]);
+	const handleKickStroke = (0, import_react.useCallback)((strength) => {
+		ensureAudio();
+		const { next, caught } = performKickStarterStroke(stateRef.current, settingsRef.current, strength);
+		audioRef.current?.playKickStarterStroke(caught);
+		triggerHaptic(caught ? [
+			30,
+			20,
+			40
+		] : 22);
+		applyStateUpdate(() => next);
+	}, [
+		applyStateUpdate,
+		ensureAudio,
+		triggerHaptic
+	]);
+	const handleSetChoke = (0, import_react.useCallback)((level) => {
+		ensureAudio();
+		audioRef.current?.playStalkClick();
+		triggerHaptic(12);
+		const clamped = Math.max(0, Math.min(1, level));
+		applyStateUpdate((prev) => ({
+			...prev,
+			chokeLevel: clamped,
+			lastEventMessage: clamped >= .9 ? "Carb Choke: FULL" : clamped >= .3 ? "Carb Choke: HALF" : "Carb Choke: OFF"
+		}));
+	}, [
+		applyStateUpdate,
+		ensureAudio,
+		triggerHaptic
+	]);
+	const handleSetTruckDriveMode = (0, import_react.useCallback)((mode) => {
+		ensureAudio();
+		audioRef.current?.playStalkClick();
+		triggerHaptic(12);
+		applyStateUpdate((prev) => ({
+			...prev,
+			truckDriveMode: mode,
+			lastEventMessage: `Fleet Mode: ${mode}`
+		}));
+	}, [
+		applyStateUpdate,
+		ensureAudio,
+		triggerHaptic
+	]);
+	const handleSetRetarderStage = (0, import_react.useCallback)((stage) => {
+		ensureAudio();
+		audioRef.current?.playStalkClick();
+		triggerHaptic(14);
+		const spec = getEngineSpec(settingsRef.current.engineVariant);
+		applyStateUpdate((prev) => ({
+			...prev,
+			retarderStage: stage,
+			lastEventMessage: stage === 0 ? `${spec.hasJakeBrake ? "Jake Brake" : "Retarder"}: OFF` : `${spec.hasJakeBrake ? "Jake Brake" : "Retarder"} Stage ${stage}`
 		}));
 	}, [
 		applyStateUpdate,
@@ -95993,7 +103148,7 @@ function App() {
 			};
 			const fresh = createInitialSimulatorState(next.ambientTempC, next.engineVariant);
 			const savedNextOdo = loadVehicleOdometer(next.engineVariant);
-			const isManualTrans = nextEffSpec.transmissionType === "5MT" || nextEffSpec.transmissionType === "6MT";
+			const isManualTrans = nextEffSpec.transmissionType === "4MT" || nextEffSpec.transmissionType === "5MT" || nextEffSpec.transmissionType === "6MT" || nextEffSpec.transmissionType === "16MT";
 			const resetState = {
 				...fresh,
 				...savedNextOdo,
@@ -96002,17 +103157,24 @@ function App() {
 				requiredCrankTime: getRequiredCrankTime(next.ambientTempC, next.engineVariant),
 				tcsEnabled: nextSpec.hasTcs,
 				espEnabled: nextSpec.hasEsp,
-				windowPosition: next.windowCrack,
+				windowPosition: nextSpec.vehicleKind === "BIKE" ? 1 : next.windowCrack,
 				lastEventMessage: `${nextSpec.vehicleTitle} (${nextSpec.id}) · Engine reset`
 			};
 			applyStateUpdate(() => resetState);
 			audioRef.current?.update(resetState, next);
 			return;
 		}
+		if (patch.truckCargoLoad !== void 0) {
+			const cargo = TRUCK_CARGO_PRESETS[patch.truckCargoLoad];
+			applyStateUpdate((s) => ({
+				...s,
+				lastEventMessage: `Trailer Cargo: ${cargo.label}`
+			}));
+		}
 		if (patch.transmissionOverride !== void 0) {
 			inputsRef.current.clutch = 0;
-			const isMan = nextEffSpec.transmissionType === "5MT" || nextEffSpec.transmissionType === "6MT";
-			const isSixAuto = nextEffSpec.transmissionType === "6AT" || nextEffSpec.transmissionType === "DSG6";
+			const isMan = nextEffSpec.transmissionType === "4MT" || nextEffSpec.transmissionType === "5MT" || nextEffSpec.transmissionType === "6MT" || nextEffSpec.transmissionType === "16MT";
+			const isSixAuto = nextEffSpec.transmissionType === "6AT" || nextEffSpec.transmissionType === "DSG6" || nextEffSpec.transmissionType === "12AT" || nextEffSpec.transmissionType === "16AT";
 			const isCvtNext = nextEffSpec.transmissionType === "CVT";
 			applyStateUpdate((s) => {
 				let nextGear = s.gearSelector;
@@ -96020,7 +103182,7 @@ function App() {
 					if (s.gearSelector === "6" && nextEffSpec.transmissionType === "5MT") nextGear = "5";
 					else if (s.gearSelector === "1" || s.gearSelector === "2" || s.gearSelector === "3" || s.gearSelector === "4" || s.gearSelector === "5" || s.gearSelector === "6" || s.gearSelector === "R" || s.gearSelector === "N") nextGear = s.gearSelector;
 					else nextGear = s.speedKmh < 2 ? "N" : "3";
-				} else if (isSixAuto) nextGear = s.gearSelector === "P" || s.gearSelector === "R" || s.gearSelector === "N" || s.gearSelector === "D" || s.gearSelector === "S" ? s.gearSelector : s.speedKmh < 2 ? "P" : "D";
+				} else if (isSixAuto) nextGear = s.gearSelector === "P" || s.gearSelector === "R" || s.gearSelector === "N" || s.gearSelector === "D" || s.gearSelector === "S" || s.gearSelector === "M" ? s.gearSelector : s.speedKmh < 2 ? "P" : "D";
 				else if (isCvtNext) nextGear = s.gearSelector === "P" || s.gearSelector === "R" || s.gearSelector === "N" || s.gearSelector === "D" || s.gearSelector === "S" || s.gearSelector === "B" ? s.gearSelector : s.speedKmh < 2 ? "P" : "D";
 				else nextGear = s.gearSelector === "P" || s.gearSelector === "R" || s.gearSelector === "N" || s.gearSelector === "D" || s.gearSelector === "3" || s.gearSelector === "2" || s.gearSelector === "L" ? s.gearSelector : s.speedKmh < 2 ? "P" : "D";
 				return {
@@ -96034,7 +103196,7 @@ function App() {
 			});
 		} else if (patch.manualControlMode !== void 0) {
 			inputsRef.current.clutch = 0;
-			const isMan = nextEffSpec.transmissionType === "5MT" || nextEffSpec.transmissionType === "6MT";
+			const isMan = nextEffSpec.transmissionType === "4MT" || nextEffSpec.transmissionType === "5MT" || nextEffSpec.transmissionType === "6MT" || nextEffSpec.transmissionType === "16MT";
 			const modeLabel = patch.manualControlMode === "CLUTCH" ? "H-Gate + Clutch Pedal" : patch.manualControlMode === "PADDLES" ? "+ / − Paddle Shifters" : isMan ? "H-Gate (Simple)" : "Auto Shifter";
 			applyStateUpdate((s) => ({
 				...s,
@@ -96871,7 +104033,7 @@ function App() {
 				keyFlagsRef.current.brake = true;
 			} else if (e.key === "c" || e.key === "C") {
 				const t = stateRef.current.transmissionType;
-				if ((t === "5MT" || t === "6MT") && settingsRef.current.manualControlMode === "CLUTCH") {
+				if ((t === "4MT" || t === "5MT" || t === "6MT" || t === "16MT") && settingsRef.current.manualControlMode === "CLUTCH") {
 					keyFlagsRef.current.clutch = true;
 					handleClutchChange(1);
 				}
@@ -96880,17 +104042,18 @@ function App() {
 				handleCrankStart();
 			} else if (e.key === "]" || e.key === "[") {
 				const t = stateRef.current.transmissionType;
-				if (settingsRef.current.manualControlMode === "PADDLES" && t !== "CVT") {
+				const curSpec = getEngineSpec(settingsRef.current.engineVariant);
+				if (settingsRef.current.manualControlMode === "PADDLES" && t !== "CVT" || curSpec.vehicleKind === "BIKE" || t === "16MT") {
 					handlePaddleShift(e.key === "]" ? 1 : -1);
 					return;
 				}
-				const order = t === "5MT" ? MT5_GEAR_ORDER : t === "6MT" ? MT_GEAR_ORDER : t === "DSG6" ? DSG_GEAR_ORDER : t === "6AT" ? AT6_GEAR_ORDER : t === "CVT" ? CVT_GEAR_ORDER : GEAR_ORDER;
+				const order = t === "4MT" ? MT4_GEAR_ORDER : t === "5MT" ? MT5_GEAR_ORDER : t === "6MT" ? MT_GEAR_ORDER : t === "12AT" || t === "16AT" ? AT12_GEAR_ORDER : t === "DSG6" ? DSG_GEAR_ORDER : t === "6AT" ? AT6_GEAR_ORDER : t === "CVT" ? CVT_GEAR_ORDER : GEAR_ORDER;
 				const idx = order.indexOf(stateRef.current.gearSelector);
 				if (e.key === "]" && idx >= 0 && idx < order.length - 1) handleSelectGear(order[idx + 1]);
 				else if (e.key === "[" && idx > 0) handleSelectGear(order[idx - 1]);
-			} else if ((stateRef.current.transmissionType === "6MT" || stateRef.current.transmissionType === "5MT") && (e.key === "1" || e.key === "2" || e.key === "3" || e.key === "4" || e.key === "5" || e.key === "6" && stateRef.current.transmissionType === "6MT")) handleSelectGear(e.key);
-			else if ((stateRef.current.transmissionType === "6MT" || stateRef.current.transmissionType === "5MT") && (e.key === "n" || e.key === "N")) handleSelectGear("N");
-			else if ((stateRef.current.transmissionType === "6MT" || stateRef.current.transmissionType === "5MT") && (e.key === "r" || e.key === "R")) handleSelectGear("R");
+			} else if ((stateRef.current.transmissionType === "6MT" || stateRef.current.transmissionType === "5MT" || stateRef.current.transmissionType === "4MT") && (e.key === "1" || e.key === "2" || e.key === "3" || e.key === "4" || e.key === "5" && stateRef.current.transmissionType !== "4MT" || e.key === "6" && stateRef.current.transmissionType === "6MT")) handleSelectGear(e.key);
+			else if ((stateRef.current.transmissionType === "6MT" || stateRef.current.transmissionType === "5MT" || stateRef.current.transmissionType === "4MT" || stateRef.current.transmissionType === "16MT") && (e.key === "n" || e.key === "N")) handleSelectGear("N");
+			else if ((stateRef.current.transmissionType === "6MT" || stateRef.current.transmissionType === "5MT" || stateRef.current.transmissionType === "16MT") && getEngineSpec(settingsRef.current.engineVariant).vehicleKind !== "BIKE" && (e.key === "r" || e.key === "R")) handleSelectGear("R");
 			else if (e.key === "q" || e.key === "Q") handleToggleTurn("LEFT");
 			else if (e.key === "e" || e.key === "E") handleToggleTurn("RIGHT");
 			else if (e.key === "h" || e.key === "H") {
@@ -97173,8 +104336,8 @@ function App() {
 		saveModsForVehicle(profile.settings.engineVariant, profile.settings.mods ?? DEFAULT_GARAGE_MODS);
 		const nextSpec = getEngineSpec(profile.settings.engineVariant);
 		const nextEffSpec = getEngineSpecs(profile.settings.engineVariant, profile.settings.transmissionOverride, profile.settings.mods);
-		const isMan = nextEffSpec.transmissionType === "5MT" || nextEffSpec.transmissionType === "6MT";
-		const fresh = createInitialSimulatorState(profile.settings.ambientTempC);
+		const isMan = nextEffSpec.transmissionType === "4MT" || nextEffSpec.transmissionType === "5MT" || nextEffSpec.transmissionType === "6MT" || nextEffSpec.transmissionType === "16MT";
+		const fresh = createInitialSimulatorState(profile.settings.ambientTempC, profile.settings.engineVariant);
 		const savedOdo = loadVehicleOdometer(profile.settings.engineVariant);
 		const nextSim = {
 			...fresh,
@@ -97184,7 +104347,7 @@ function App() {
 			requiredCrankTime: getRequiredCrankTime(profile.settings.ambientTempC, profile.settings.engineVariant),
 			tcsEnabled: nextSpec.hasTcs,
 			espEnabled: nextSpec.hasEsp,
-			windowPosition: profile.settings.windowCrack
+			windowPosition: nextSpec.vehicleKind === "BIKE" ? 1 : profile.settings.windowCrack
 		};
 		applyStateUpdate(() => nextSim);
 		const fresh3d = createInitialDrive3DState(profile.settings.engineVariant, profile.drive3d.mapId);
@@ -97227,12 +104390,14 @@ function App() {
 	const specs = getEngineSpecs(settings.engineVariant, settings.transmissionOverride, settings.mods);
 	const fullSpec = getEngineSpec(settings.engineVariant);
 	const isPremio = settings.engineVariant === "1ZZ-FE" || settings.engineVariant === "1ZZ-FE-4WD" || settings.engineVariant === "1NZ-FE" || settings.engineVariant === "1AZ-FSE";
-	const isManual = simState.transmissionType === "6MT" || simState.transmissionType === "5MT";
+	const isBike = fullSpec.vehicleKind === "BIKE";
+	const isSemiTruck = isSemiTruckVariant(settings.engineVariant);
+	const isManual = simState.transmissionType === "4MT" || simState.transmissionType === "5MT" || simState.transmissionType === "6MT" || simState.transmissionType === "16MT";
 	const isDsgOrDct = simState.transmissionType === "DSG6";
 	const hasGlowPlugs = fullSpec.hasGlowPlugs;
 	const hasTurbo = specs.hasTurbo;
 	const isModdedCar = !areGarageModsStock(settings.mods);
-	const drivetrainStatusText = simState.engineHealth === "SEIZED" ? simState.heatSeized ? "Heat Seized" : "Engine Seized" : simState.engineHealth === "OVERHEATED" ? simState.engineBoilActive ? "Coolant Boiling" : "Overheating" : simState.engineHealth === "MONEY_SHIFTED" ? "Valvetrain Damage" : !simState.isRunning && simState.batteryTooLow && simState.jumpStartTimer <= 0 ? "Battery Too Low" : simState.isCranking ? simState.glowPlugWarnFlash ? "Cycle Glowplugs" : "Starter Engaged" : !simState.keyInIgnition ? "Key in Box" : !simState.isRunning ? simState.ignition === "OFF" ? "Ignition Off" : hasGlowPlugs && simState.glowPlugActive ? `Glow Cycle ${simState.glowPlugCyclesDone + 1}/${simState.glowPlugCyclesNeeded} · ${Math.max(0, (1 - simState.glowPlugProgress) * simState.glowPlugCycleSec).toFixed(1)}s` : hasGlowPlugs && !simState.glowPlugReadyToCrank ? "Cycle OFF→ON to Re-Glow" : hasGlowPlugs ? "Safe to Start" : "Ignition Ready" : simState.absActive ? "ABS Pulsing" : simState.espActive ? `${fullSpec.espName || "ESP"} Stabilizing` : simState.tcsActive ? `${fullSpec.tcsName || "TCS"} Trimming` : simState.wheelSlipRatio > .16 ? "Wheelspin!" : fullSpec.isVtec && simState.vtecEngaged ? "VTEC Engaged" : specs.offThrottleFlutter && simState.turboFlutterAmount > .2 ? "Compressor Surge" : hasTurbo && simState.turboBoostPsi > 1 ? specs.tuning.isSupercharged ? "Supercharged" : fullSpec.isDiesel ? "VGT Turbo Boost" : specs.isTwinTurbo ? "Twin Turbo Boost" : "Turbo Boost" : isManual && simState.actualGear !== 0 && !simState.torqueConverterLockup ? "Clutch Slipping" : isManual && simState.actualGear !== 0 ? `${simState.transmissionType} Engaged` : isDsgOrDct && simState.torqueConverterLockup ? `${settings.engineVariant === "VR38-V6TT" ? "DCT" : "DSG"} ${simState.gearSelector}${simState.actualGear} Locked` : simState.isCreeping ? "Idle Creeping" : simState.torqueConverterLockup ? simState.transmissionType === "CVT" ? "CVT Lockup" : "TC Lockup" : simState.actualGear !== 0 && simState.torqueConverterSlip > .15 ? "TC Multiplying" : simState.coolantTempC < 50 ? "Cold Fast Idle" : "Warm Idle";
+	const drivetrainStatusText = simState.engineHealth === "SEIZED" ? simState.heatSeized ? "Heat Seized" : "Engine Seized" : simState.engineHealth === "OVERHEATED" ? simState.engineBoilActive ? "Coolant Boiling" : "Overheating" : simState.engineHealth === "MONEY_SHIFTED" ? "Valvetrain Damage" : !simState.isRunning && simState.batteryTooLow && simState.jumpStartTimer <= 0 ? "Battery Too Low" : simState.isCranking ? simState.glowPlugWarnFlash ? "Cycle Glowplugs" : "Starter Engaged" : !simState.keyInIgnition ? "Key in Box" : !simState.isRunning ? simState.ignition === "OFF" ? "Ignition Off" : hasGlowPlugs && simState.glowPlugActive ? `Glow Cycle ${simState.glowPlugCyclesDone + 1}/${simState.glowPlugCyclesNeeded} · ${Math.max(0, (1 - simState.glowPlugProgress) * simState.glowPlugCycleSec).toFixed(1)}s` : hasGlowPlugs && !simState.glowPlugReadyToCrank ? "Cycle OFF→ON to Re-Glow" : hasGlowPlugs ? "Safe to Start" : "Ignition Ready" : isSemiTruck && simState.springBrakeApplied ? "Spring Brake Lock" : isSemiTruck && (simState.retarderStage ?? 0) > 0 && simState.speedKmh > 6 ? `${fullSpec.hasJakeBrake ? "Jake Brake" : "Retarder"} Stg ${simState.retarderStage}` : simState.absActive ? "ABS Pulsing" : simState.espActive ? `${fullSpec.espName || "ESP"} Stabilizing` : simState.tcsActive ? `${fullSpec.tcsName || "TCS"} Trimming` : simState.wheelSlipRatio > .16 ? "Wheelspin!" : fullSpec.isVtec && simState.vtecEngaged ? "VTEC Engaged" : specs.offThrottleFlutter && simState.turboFlutterAmount > .2 ? "Compressor Surge" : hasTurbo && simState.turboBoostPsi > 1 ? specs.tuning.isSupercharged ? "Supercharged" : fullSpec.isDiesel ? "VGT Turbo Boost" : specs.isTwinTurbo ? "Twin Turbo Boost" : "Turbo Boost" : isManual && simState.actualGear !== 0 && !simState.torqueConverterLockup ? "Clutch Slipping" : isManual && simState.actualGear !== 0 ? `${simState.transmissionType} Engaged` : isDsgOrDct && simState.torqueConverterLockup ? `${settings.engineVariant === "VR38-V6TT" ? "DCT" : "DSG"} ${simState.gearSelector}${simState.actualGear} Locked` : simState.isCreeping ? "Idle Creeping" : simState.torqueConverterLockup ? simState.transmissionType === "CVT" ? "CVT Lockup" : "TC Lockup" : simState.actualGear !== 0 && simState.torqueConverterSlip > .15 ? "TC Multiplying" : simState.coolantTempC < 50 ? isBike ? "Cold Rough Idle" : "Cold Fast Idle" : "Warm Idle";
 	const isLockedViewport = appMode === "DRIVE_3D" || isPhoneLandscape;
 	(0, import_react.useEffect)(() => {
 		if (!isLockedViewport) return;
@@ -97462,12 +104627,20 @@ function App() {
 				onToggleHighBeam: handleToggleHighBeam,
 				onToggleFogLights: handleToggleFogLights,
 				onJumpStart: handleJumpStart,
+				onKickStroke: handleKickStroke,
+				onKickLeverPos: handleKickLeverPos,
+				onSetChoke: handleSetChoke,
+				truckCargoLoad: settings.truckCargoLoad,
+				onSetTruckCargo: (load) => handleUpdateSettings({ truckCargoLoad: load }),
+				onSetTruckDriveMode: handleSetTruckDriveMode,
+				onSetRetarderStage: handleSetRetarderStage,
 				onRebuildEngine: handleRebuildEngine,
 				onRefuel: handleRefuel,
 				onColdSoak: handleColdSoak,
 				onStepWindow: handleStepWindow,
 				onOpenTripComputer: () => setTripSheetOpen(true),
 				onOpenAc: () => {
+					if (isBike) return;
 					ensureAudio();
 					setAcSidebarOpen(true);
 				},
@@ -97521,7 +104694,8 @@ function App() {
 										})),
 										onToggleDoor: handleToggleDoor,
 										onToggleTurn: handleToggleTurn,
-										onResetFuelAvg: handleResetFuelAvg
+										onResetFuelAvg: handleResetFuelAvg,
+										flashActive: flashActiveUi
 									})
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -97677,7 +104851,7 @@ function App() {
 															children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "w-3 h-3 sm:w-3.5 sm:h-3.5" })
 														})]
 													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													!isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 														type: "button",
 														...instantPointerButton(() => applyStateUpdate((s) => ({
 															...s,
@@ -97717,7 +104891,7 @@ function App() {
 													})
 												]
 											})]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										}), !isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 											type: "button",
 											...instantPointerButton(() => {
 												ensureAudio();
@@ -97780,7 +104954,7 @@ function App() {
 														}, surf);
 													})
 												}),
-												simState.transmissionType !== "CVT" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												simState.transmissionType !== "CVT" && !isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 													className: "flex items-center rounded-md sm:rounded-lg bg-black/45 border border-white/[0.08] p-0.5 gap-0.5 shrink-0",
 													role: "group",
 													"aria-label": "Shift control mode",
@@ -97905,11 +105079,15 @@ function App() {
 							state: simState,
 							engineVariant: settings.engineVariant,
 							manualControlMode: settings.manualControlMode,
+							truckCargoLoad: settings.truckCargoLoad,
 							onInsertKey: handleInsertKey,
 							onRemoveKey: handleRemoveKey,
 							onSetIgnition: handleSetIgnition,
 							onCrankStart: handleCrankStart,
 							onCrankEnd: handleCrankEnd,
+							onKickStroke: handleKickStroke,
+							onKickLeverPos: handleKickLeverPos,
+							onSetChoke: handleSetChoke,
 							onSelectGear: handleSelectGear,
 							onPaddleShift: handlePaddleShift,
 							onThrottleChange: handleThrottleChange,
@@ -97923,11 +105101,14 @@ function App() {
 							onToggleFogLights: handleToggleFogLights,
 							onToggleTurn: handleToggleTurn,
 							onToggleHazard: handleToggleHazard,
-							onJumpStart: handleJumpStart
+							onJumpStart: handleJumpStart,
+							onSetTruckCargo: (load) => handleUpdateSettings({ truckCargoLoad: load }),
+							onSetTruckDriveMode: handleSetTruckDriveMode,
+							onSetRetarderStage: handleSetRetarderStage
 						})
 					}),
 					!isPhoneLandscape && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "w-full max-w-[1040px] mx-auto grid grid-cols-3 gap-1 sm:gap-2.5 shrink-0",
+						className: `w-full max-w-[1040px] mx-auto grid ${isBike ? "grid-cols-2" : "grid-cols-3"} gap-1 sm:gap-2.5 shrink-0`,
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TirePreviewWidget, {
 								state: simState,
@@ -97941,7 +105122,7 @@ function App() {
 								mods: settings.mods,
 								crackleFlamePulse: exhaustFlamePulse
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(WindowPreviewWidget, {
+							!isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WindowPreviewWidget, {
 								state: simState,
 								engineVariant: settings.engineVariant,
 								ambientTempC: settings.ambientTempC,
@@ -97954,7 +105135,7 @@ function App() {
 					})
 				]
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ClimateSidebar, {
+			!isBike && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ClimateSidebar, {
 				isOpen: acSidebarOpen,
 				onOpen: () => {
 					ensureAudio();

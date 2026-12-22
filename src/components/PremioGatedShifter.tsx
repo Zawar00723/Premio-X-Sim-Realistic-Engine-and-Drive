@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
+  AT12_GEAR_ORDER,
   AT6_GEAR_ORDER,
   CVT_GEAR_ORDER,
   DSG_GEAR_ORDER,
@@ -7,6 +8,8 @@ import {
   GEAR_ORDER,
   GearSelector,
   ManualControlMode,
+  MT16_GEAR_ORDER,
+  MT4_GEAR_ORDER,
   MT5_GEAR_ORDER,
   MT_GEAR_ORDER,
   SimulatorState,
@@ -70,9 +73,12 @@ function buildShifterGeometry(
   boxW: number,
   boxH: number,
   compact: boolean,
+  is4Mt: boolean,
   is5Mt: boolean,
+  isBike: boolean,
   isCvt: boolean,
-  isLinearAuto: boolean
+  isLinearAuto: boolean,
+  isSemiAuto = false
 ): ShifterGeometry {
   const aspect = Math.max(0.45, Math.min(2.2, boxW / Math.max(1, boxH)));
   const baseTarget = compact ? 224 : 252;
@@ -111,7 +117,7 @@ function buildShifterGeometry(
 
   if (isLinearAuto) {
     const slotX = Math.round(plateX + plateW * 0.34);
-    const gears: GearSelector[] = ['P', 'R', 'N', 'D', 'S'];
+    const gears: GearSelector[] = isSemiAuto ? ['P', 'R', 'N', 'D', 'M'] : ['P', 'R', 'N', 'D', 'S'];
     const span = autoBotY - autoTopY;
     autoStops = gears.map((g, i) => ({
       gear: g,
@@ -229,7 +235,12 @@ function buildShifterGeometry(
     { gear: '5', x: col56, y: mtTopY, label: '5' },
     { gear: '6', x: col56, y: mtBotY, label: '6' },
   ];
-  const mtStops = is5Mt ? fullMtStops.filter((s) => s.gear !== '6') : fullMtStops;
+  const mtStops = fullMtStops.filter((s) => {
+    if (isBike && s.gear === 'R') return false;
+    if (is4Mt && (s.gear === '5' || s.gear === '6')) return false;
+    if (is5Mt && s.gear === '6') return false;
+    return true;
+  });
 
   return {
     svgW,
@@ -513,11 +524,17 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
   const uid = useId().replace(/:/g, '');
   const containerRef = useRef<HTMLDivElement | null>(null);
   const spec = getEngineSpec(engineVariant);
+  const is4Mt = state.transmissionType === '4MT';
   const is5Mt = state.transmissionType === '5MT';
-  const isManual = state.transmissionType === '6MT' || is5Mt;
-  const isLinearAuto = state.transmissionType === 'DSG6' || state.transmissionType === '6AT';
+  const is12At = state.transmissionType === '12AT';
+  const is16At = state.transmissionType === '16AT';
+  const is16Mt = state.transmissionType === '16MT';
+  const isSemiAuto = is12At || is16At;
+  const isBike = spec.vehicleKind === 'BIKE';
+  const isManual = state.transmissionType === '6MT' || is5Mt || is4Mt || is16Mt;
+  const isLinearAuto = state.transmissionType === 'DSG6' || state.transmissionType === '6AT' || isSemiAuto;
   const isCvt = state.transmissionType === 'CVT';
-  const isPaddleView = manualControlMode === 'PADDLES' && !isCvt;
+  const isPaddleView = (manualControlMode === 'PADDLES' && !isCvt) || isBike || is16Mt;
 
   const [boxSize, setBoxSize] = useState<{ w: number; h: number }>(() => ({
     w: compact ? 150 : 230,
@@ -546,17 +563,26 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
     boxSize.w,
     boxSize.h,
     compact,
+    is4Mt,
     is5Mt,
+    isBike,
     isCvt,
-    isLinearAuto
+    isLinearAuto,
+    isSemiAuto
   );
   const geomRef = useRef<ShifterGeometry>(geom);
   geomRef.current = geom;
 
-  const gearOrder = is5Mt
-    ? MT5_GEAR_ORDER
+  const gearOrder = is4Mt
+    ? MT4_GEAR_ORDER
+    : is5Mt
+    ? (isBike ? (['N', '1', '2', '3', '4', '5'] as GearSelector[]) : MT5_GEAR_ORDER)
+    : is16Mt
+    ? MT16_GEAR_ORDER
     : isManual
-    ? MT_GEAR_ORDER
+    ? (isBike ? (['N', '1', '2', '3', '4', '5', '6'] as GearSelector[]) : MT_GEAR_ORDER)
+    : isSemiAuto
+    ? AT12_GEAR_ORDER
     : state.transmissionType === 'DSG6'
     ? DSG_GEAR_ORDER
     : state.transmissionType === '6AT'
@@ -1269,6 +1295,20 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
       ? 'BMW ///M 6MT'
       : engineVariant === 'EJ257-BOXER'
       ? 'STI TY856 6MT'
+      : engineVariant === 'CUMMINS-ISX'
+      ? 'EATON FULLER 16MT'
+      : engineVariant === 'CD70-SINGLE'
+      ? 'HONDA CD70 4-SPD'
+      : engineVariant === 'HARLEY-VTWIN'
+      ? 'HARLEY 6-CRUISE'
+      : engineVariant === 'HAYABUSA-1340'
+      ? 'HAYABUSA 6-SPD'
+      : engineVariant === 'R1-CROSSPLANE'
+      ? 'YAMAHA R1 6-SPD'
+      : engineVariant === 'NINJA-ZX10R'
+      ? 'KAWASAKI ZX10R'
+      : engineVariant === 'DUCATI-V4'
+      ? 'DUCATI DQS 6-SPD'
       : 'SUPRA V160 6MT';
 
   const linearBadge =
@@ -1282,6 +1322,14 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
       ? 'AMG E-SELECT'
       : engineVariant === 'POWERSTROKE-V8'
       ? 'TORQSHIFT · 6AT'
+      : engineVariant === 'ACTROS-OM471'
+      ? 'POWERSHIFT 3 · AT'
+      : engineVariant === 'VOLVO-D16'
+      ? 'VOLVO I-SHIFT · AT'
+      : engineVariant === 'SCANIA-V8'
+      ? 'OPTICRUISE · V8'
+      : engineVariant === 'MAN-TGX-D26'
+      ? 'MAN TIPMATIC · AT'
       : 'VW DSG · 6-SPEED';
 
   const linearKnobTag =
@@ -1295,21 +1343,50 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
       ? 'AMG'
       : engineVariant === 'POWERSTROKE-V8'
       ? 'F-250'
+      : engineVariant === 'ACTROS-OM471'
+      ? 'ACTROS'
+      : engineVariant === 'VOLVO-D16'
+      ? 'FH16'
+      : engineVariant === 'SCANIA-V8'
+      ? 'SCANIA'
+      : engineVariant === 'MAN-TGX-D26'
+      ? 'TGX'
       : 'DSG';
 
   if (isPaddleView) {
-    const maxFwd = is5Mt ? 5 : isManual || isLinearAuto ? 6 : 4;
-    const isAutoPaddle = !isManual;
-    const autoPills: GearSelector[] = isLinearAuto ? ['P', 'R', 'N', 'D', 'S'] : ['P', 'R', 'N', 'D'];
-    const gearDisplay = isManual
+    const maxFwd = is4Mt
+      ? 4
+      : is5Mt
+      ? 5
+      : is12At
+      ? 12
+      : is16At || is16Mt
+      ? 16
+      : isManual || isLinearAuto
+      ? 6
+      : 4;
+    const isAutoPaddle = !isManual && !is16Mt;
+    const autoPills: GearSelector[] = isSemiAuto
+      ? ['P', 'R', 'N', 'D', 'M']
+      : isLinearAuto
+      ? ['P', 'R', 'N', 'D', 'S']
+      : ['P', 'R', 'N', 'D'];
+    const gearDisplay = is16Mt
+      ? state.gearSelector === 'R'
+        ? 'R'
+        : state.gearSelector === 'N' || state.gearSelector === 'P'
+        ? 'N'
+        : `G${Math.max(1, state.actualGear || state.manualLockGear || 1)}`
+      : isManual
       ? state.gearSelector
-      : state.manualLockGear !== null && (state.gearSelector === 'D' || state.gearSelector === 'S')
+      : state.manualLockGear !== null &&
+        (state.gearSelector === 'D' || state.gearSelector === 'S' || state.gearSelector === 'M')
       ? `M${state.manualLockGear}`
       : state.actualGear > 0
       ? `${state.gearSelector}${state.actualGear}`
       : state.gearSelector;
     const nearRedline = state.isRunning && state.rpm >= spec.redlineRpm * 0.9;
-    const isRev = state.gearSelector === 'R';
+    const isRev = !isBike && state.gearSelector === 'R';
     const isNeutralOrPark = state.gearSelector === 'P' || state.gearSelector === 'N';
 
     return (
@@ -1317,13 +1394,17 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
         className={`relative w-full h-full flex-1 min-h-0 select-none overflow-hidden rounded-xl sm:rounded-2xl border ${
           isManual || isLinearAuto ? 'border-slate-500/35 tex-console-panel' : 'border-[#7c351e]/45 tex-console-panel'
         } shadow-[inset_0_2px_10px_rgba(255,190,150,0.06),0_12px_28px_rgba(0,0,0,0.6)] flex flex-col justify-between p-1 sm:p-2 gap-1`}
-        aria-label="Paddle & Sequential Shifter"
+        aria-label={isBike ? 'Motorcycle Sequential Gear Shifter' : is16Mt ? '16-Speed Range/Splitter Shifter' : 'Paddle & Sequential Shifter'}
       >
         {isAutoPaddle ? (
           <div className={`grid ${isLinearAuto ? 'grid-cols-5' : 'grid-cols-4'} gap-0.5 shrink-0`}>
             {autoPills.map((g) => {
               const active = state.gearSelector === g && (g !== 'D' || state.manualLockGear === null);
-              const isManualD = g === 'D' && state.gearSelector === 'D' && state.manualLockGear !== null;
+              const isManualD =
+                (g === 'D' || g === 'M') &&
+                (state.gearSelector === 'D' || state.gearSelector === 'M') &&
+                state.manualLockGear !== null &&
+                g === state.gearSelector;
               return (
                 <button
                   key={g}
@@ -1335,6 +1416,8 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
                         ? 'bg-orange-500/25 border-orange-400/70 text-orange-200'
                         : g === 'P' || g === 'N'
                         ? 'bg-slate-200/20 border-white/35 text-white'
+                        : g === 'M'
+                        ? 'bg-sky-500/25 border-sky-400/70 text-sky-200'
                         : 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200'
                       : isManualD
                       ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
@@ -1347,8 +1430,8 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
             })}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-1 shrink-0">
-            {(['R', 'N'] as const).map((g) => {
+          <div className={`grid ${isBike ? 'grid-cols-1' : 'grid-cols-2'} gap-1 shrink-0`}>
+            {(isBike ? (['N'] as const) : (['R', 'N'] as const)).map((g) => {
               const active = state.gearSelector === g;
               return (
                 <button
@@ -1359,11 +1442,11 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
                     active
                       ? g === 'R'
                         ? 'bg-orange-500/25 border-orange-400/70 text-orange-200'
-                        : 'bg-slate-200/20 border-white/35 text-white'
+                        : 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
                       : 'tex-abs-switch border-white/[0.08] text-slate-400 hover:text-white'
                   }`}
                 >
-                  {g === 'R' ? 'R' : 'N'}
+                  {g === 'R' ? 'R' : isBike ? 'N (Neutral)' : 'N'}
                 </button>
               );
             })}
@@ -1397,14 +1480,16 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
             {gearDisplay}
           </div>
           {!compact && (
-            <div className="mt-1.5 flex items-center gap-1">
+            <div className="mt-1.5 flex flex-wrap justify-center items-center gap-0.5 sm:gap-1 max-w-full">
               {Array.from({ length: maxFwd }, (_, idx) => {
                 const gNum = idx + 1;
                 const active = state.actualGear === gNum;
                 return (
                   <span
                     key={gNum}
-                    className={`w-4 h-4 rounded text-[9px] font-mono-tabular font-bold flex items-center justify-center border ${
+                    className={`${
+                      maxFwd > 8 ? 'w-3.5 h-3.5 text-[7.5px]' : 'w-4 h-4 text-[9px]'
+                    } rounded font-mono-tabular font-bold flex items-center justify-center border ${
                       active
                         ? nearRedline
                           ? 'bg-red-500/35 border-red-400 text-red-100'
@@ -1589,6 +1674,24 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
           knobStroke: '#78716c',
           knobType: 'RX7_ROTOR',
         }
+      : engineVariant === 'CUMMINS-ISX'
+      ? {
+          consoleA: '#1c1816',
+          consoleB: '#0c0a09',
+          plateA: '#64748b',
+          plateB: '#334155',
+          plateInk: '#fde68a',
+          bootRing: '#f59e0b',
+          badgeAccent: '#f59e0b',
+          litTileFill: '#451a03',
+          litTileStroke: '#f59e0b',
+          litTileText: '#fef3c7',
+          knobStop0: '#52525b',
+          knobStop1: '#27272a',
+          knobStop2: '#09090b',
+          knobStroke: '#f59e0b',
+          knobType: 'TRUCK_RANGER',
+        }
       : {
           // 2JZ-GTE Supra RZ Champagne/Titanium Console
           consoleA: '#332f28',
@@ -1653,6 +1756,24 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
           tileActiveBg: '#431407',
           tileActiveStroke: '#f97316',
           tileText: '#fed7aa',
+          knobType: 'F250_TBAR',
+        }
+      : engineVariant === 'ACTROS-OM471' ||
+        engineVariant === 'VOLVO-D16' ||
+        engineVariant === 'SCANIA-V8' ||
+        engineVariant === 'MAN-TGX-D26'
+      ? {
+          consoleA: '#161b22',
+          consoleB: '#0a0d12',
+          plateA: '#64748b',
+          plateB: '#334155',
+          wellBg: '#090d14',
+          bezelAccent: engineVariant === 'VOLVO-D16' ? '#f59e0b' : engineVariant === 'SCANIA-V8' ? '#ef4444' : '#38bdf8',
+          tileBg: '#111827',
+          tileStroke: '#475569',
+          tileActiveBg: '#0c4a6e',
+          tileActiveStroke: '#38bdf8',
+          tileText: '#e0f2fe',
           knobType: 'F250_TBAR',
         }
       : {
@@ -1879,9 +2000,16 @@ export const PremioGatedShifter: React.FC<PremioGatedShifterProps> = ({
             {(() => {
               const [colR, col12, col34, col56] = geom.mtCols;
               const col56Bot = is5Mt ? geom.mtMidY : geom.mtBotY;
-              const hPath = `
-                M ${colR} ${geom.mtTopY} L ${colR} ${geom.mtMidY}
-                M ${colR} ${geom.mtMidY} L ${col56} ${geom.mtMidY}
+              const hPath = is4Mt
+                ? `
+                ${isBike ? '' : `M ${colR} ${geom.mtTopY} L ${colR} ${geom.mtMidY}`}
+                M ${isBike ? col12 : colR} ${geom.mtMidY} L ${col34} ${geom.mtMidY}
+                M ${col12} ${geom.mtTopY} L ${col12} ${geom.mtBotY}
+                M ${col34} ${geom.mtTopY} L ${col34} ${geom.mtBotY}
+              `
+                : `
+                ${isBike ? '' : `M ${colR} ${geom.mtTopY} L ${colR} ${geom.mtMidY}`}
+                M ${isBike ? col12 : colR} ${geom.mtMidY} L ${col56} ${geom.mtMidY}
                 M ${col12} ${geom.mtTopY} L ${col12} ${geom.mtBotY}
                 M ${col34} ${geom.mtTopY} L ${col34} ${geom.mtBotY}
                 M ${col56} ${geom.mtTopY} L ${col56} ${col56Bot}

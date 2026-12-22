@@ -19,6 +19,8 @@ import {
 import {
   createStarterBufferBank,
   getStarterClassForEngine,
+  getStarterNominalGain,
+  getStarterSolenoidParams,
   StarterMotorClass,
 } from './starterBuffers';
 
@@ -106,6 +108,7 @@ export class PremioAudioEngine {
   private starterBuffers: Record<StarterMotorClass, AudioBuffer> | null = null;
   private starterBufferSrc: AudioBufferSourceNode | null = null;
   private starterActiveClass: StarterMotorClass | null = null;
+  private lastStarterClass: StarterMotorClass = 'TOYOTA_DENSO_1ZZ';
   private starterBodyFilter: BiquadFilterNode | null = null;
   private starterCrankActive = false;
   private starterStopTimer: number | null = null;
@@ -1193,7 +1196,7 @@ export class PremioAudioEngine {
       }
 
       if (isEngineActive) {
-        const rpm = Math.max(80, Math.min(9500, state.rpm * variantPitch));
+        const rpm = Math.max(80, Math.min(18000, state.rpm * variantPitch));
         const rpmNorm = Math.min(1.25, rpm / Math.max(4800, tunedSpec.redlineRpm));
 
         if (!this.workletReady) {
@@ -1326,8 +1329,9 @@ export class PremioAudioEngine {
           spec.isV6 ||
           tuning.exhaustBark >= 0.3 ||
           tunedSpec.hasTurbo);
-      const winPos = state.windowPosition ?? settings.windowCrack;
-      const effectiveCrack = state.doorOpen ? Math.max(winPos, 0.55) : winPos;
+      const isBike = spec.vehicleKind === 'BIKE';
+      const winPos = isBike ? 1.0 : state.windowPosition ?? settings.windowCrack;
+      const effectiveCrack = isBike ? 1.0 : state.doorOpen ? Math.max(winPos, 0.55) : winPos;
       // Curve acoustic aperture so 0% = quiet sealed cabin, 22% = crack bleed, 50-100% = full outdoor voice
       const acousticOpen = effectiveCrack <= 0.45 ? effectiveCrack : 0.45 + (effectiveCrack - 0.45) * 0.55;
       const exhaustCabinBleed = tuning.exhaustBark * 0.14;
@@ -1409,16 +1413,19 @@ export class PremioAudioEngine {
       this.roadReflectGain!.gain.setTargetAtTime(0, now, 0.055);
       if (state.speedKmh > 16 && effectiveCrack > 0.04) {
         const speedFrac = Math.min(1, (state.speedKmh - 16) / 135);
-        const windAmp = Math.pow(speedFrac, 1.45) * Math.min(1, effectiveCrack * 1.1) * 0.052 * mix.tiresAndWind;
+        const bikeWindMult = isBike ? 1.45 : 1.0;
+        const windAmp = Math.pow(speedFrac, 1.45) * Math.min(1, effectiveCrack * 1.1) * 0.052 * bikeWindMult * mix.tiresAndWind;
         this.windBandpass!.frequency.setTargetAtTime(95 + speedFrac * 180 + effectiveCrack * 85, now, 0.06);
         this.windGain!.gain.setTargetAtTime(windAmp, now, 0.07);
       } else {
         this.windGain!.gain.setTargetAtTime(0, now, 0.06);
       }
 
-      // 2. Pre-Rendered Mechanical Starter Motor (class-matched buffers + cold/voltage drag)
-      if (state.isCranking && this.ctx && this.starterBuffers && this.starterBodyFilter && this.starterGain) {
-        const starterClass = getStarterClassForEngine(settings.engineVariant, spec);
+      // 2. Pre-Rendered Mechanical Starter Motor (skipped on mechanical kick-start bikes)
+      const currentStarterClass = getStarterClassForEngine(settings.engineVariant, spec);
+      this.lastStarterClass = currentStarterClass;
+      if (!spec.hasKickStarter && state.isCranking && this.ctx && this.starterBuffers && this.starterBodyFilter && this.starterGain) {
+        const starterClass = currentStarterClass;
         const tempFactor =
           state.coolantTempC >= -20
             ? 0.56 + Math.max(0, Math.min(1, (state.coolantTempC + 20) / 48)) * 0.44
@@ -1426,30 +1433,57 @@ export class PremioAudioEngine {
         const voltFactor = Math.max(0.66, Math.min(1.06, 0.66 + ((state.batteryVoltage - 9.2) / 3.6) * 0.38));
         const coldStruggle =
           state.coolantTempC < 6
-            ? 1 + Math.sin(state.crankPhase * 1.5) * (0.045 * Math.min(1, (6 - state.coolantTempC) / 28))
+            ? 1 + Math.sin(state.crankPhase * 1.5) * (0.048 * Math.min(1, (6 - state.coolantTempC) / 28))
             : 1;
+        // Subtle fine tuning for closely related engine pairs so every single car sounds distinct
         const variantRateOffset =
           settings.engineVariant === '2NZ-FE'
-            ? 1.07
+            ? 1.05
             : settings.engineVariant === '1NZ-FE'
-            ? 1.04
-            : settings.engineVariant === '1AZ-FSE'
+            ? 0.97
+            : settings.engineVariant === '1ZZ-FE-4WD'
             ? 0.96
+            : settings.engineVariant === '1AZ-FSE'
+            ? 0.93
+            : settings.engineVariant === 'B16B-VTEC'
+            ? 1.04
+            : settings.engineVariant === 'F20C-VTEC'
+            ? 0.95
             : settings.engineVariant === 'POWERSTROKE-V8'
-            ? 0.94
+            ? 0.98
             : settings.engineVariant === 'M156-V8'
-            ? 1.03
-            : settings.engineVariant === 'S54-I6'
+            ? 0.99
+            : settings.engineVariant === '1LR-V10'
             ? 1.02
+            : settings.engineVariant === 'F140-V12'
+            ? 1.03
+            : settings.engineVariant === 'SCANIA-V8'
+            ? 0.94
+            : settings.engineVariant === 'VOLVO-D16'
+            ? 0.97
+            : settings.engineVariant === 'CUMMINS-ISX'
+            ? 0.91
+            : settings.engineVariant === 'MAN-TGX-D26'
+            ? 1.02
+            : settings.engineVariant === 'HAYABUSA-1340'
+            ? 0.95
+            : settings.engineVariant === 'NINJA-ZX10R'
+            ? 1.04
             : 1.0;
 
         const targetRate = Math.max(
           0.44,
-          Math.min(1.12, tempFactor * voltFactor * variantRateOffset * coldStruggle)
+          Math.min(1.16, tempFactor * voltFactor * variantRateOffset * coldStruggle)
         );
-        const cutoffHz = spec.isRotary
-          ? 760 + Math.max(0, Math.min(1, tempFactor * voltFactor)) * 1050
-          : 960 + Math.max(0, Math.min(1, tempFactor * voltFactor)) * 1750;
+        const warmthNorm = Math.max(0, Math.min(1, tempFactor * voltFactor));
+        const cutoffHz =
+          spec.isRotary
+            ? 920 + warmthNorm * 1350
+            : spec.isDiesel
+            ? 1020 + warmthNorm * 1550
+            : spec.cylinders >= 10
+            ? 1450 + warmthNorm * 2350
+            : 1180 + warmthNorm * 1950;
 
         if (!this.starterCrankActive || this.starterActiveClass !== starterClass || !this.starterBufferSrc) {
           if (this.starterStopTimer !== null) {
@@ -1469,31 +1503,32 @@ export class PremioAudioEngine {
           src.loop = true;
           src.playbackRate.setValueAtTime(targetRate, now);
           src.connect(this.starterBodyFilter);
-          src.start(this.starterCrankActive ? now : now + 0.018);
+          src.start(this.starterCrankActive ? now : now + 0.016);
           this.starterBufferSrc = src;
           this.starterActiveClass = starterClass;
           this.starterCrankActive = true;
         } else {
-          this.starterBufferSrc.playbackRate.setTargetAtTime(targetRate, now, 0.035);
+          this.starterBufferSrc.playbackRate.setTargetAtTime(targetRate, now, 0.032);
         }
 
-        this.starterBodyFilter.frequency.setTargetAtTime(cutoffHz, now, 0.04);
-        const starterAmp = (spec.isDiesel ? 0.44 : spec.isV8 ? 0.40 : 0.36) * mix.starter;
-        this.starterGain.gain.setTargetAtTime(starterAmp, now, 0.018);
+        this.starterBodyFilter.frequency.setTargetAtTime(cutoffHz, now, 0.038);
+        const starterAmp = getStarterNominalGain(starterClass) * mix.starter;
+        this.starterGain.gain.setTargetAtTime(starterAmp, now, 0.016);
       } else if (this.starterCrankActive && this.starterGain) {
         this.starterCrankActive = false;
         const caught = state.isRunning;
+        const relClass = this.starterActiveClass ?? currentStarterClass;
         if (this.starterBufferSrc && this.ctx) {
           const curRate = this.starterBufferSrc.playbackRate.value;
           this.starterBufferSrc.playbackRate.setTargetAtTime(
-            caught ? Math.min(1.35, curRate * 1.18) : Math.max(0.35, curRate * 0.62),
+            caught ? Math.min(1.36, curRate * 1.18) : Math.max(0.35, curRate * 0.62),
             now,
-            0.025
+            0.024
           );
         }
-        this.starterGain.gain.setTargetAtTime(0, now, caught ? 0.028 : 0.042);
+        this.starterGain.gain.setTargetAtTime(0, now, caught ? 0.026 : 0.04);
         if (caught) {
-          this.playStarterRelease();
+          this.playStarterRelease(relClass);
         }
         const dyingSrc = this.starterBufferSrc;
         this.starterBufferSrc = null;
@@ -1513,12 +1548,22 @@ export class PremioAudioEngine {
         this.starterGain.gain.setTargetAtTime(0, now, 0.03);
       }
 
-      // 3. Subtle Reverse planetary gear hum + worn/slipping transmission pump whine
+      // 3. Reverse planetary gear hum + worn/slipping whine + hydraulic retarder turbine whine
       if (state.speedKmh > 1.5 && state.actualGear === -1) {
         const whineHz = Math.min(420, 170 + state.speedKmh * 7.5);
         const whineAmp = Math.min(0.014, state.speedKmh * 0.0008) * mix.mechanical;
         this.gearWhineOsc!.frequency.setTargetAtTime(whineHz, now, 0.04);
         this.gearWhineGain!.gain.setTargetAtTime(whineAmp, now, 0.05);
+      } else if (
+        spec.hasRetarder &&
+        (state.retarderStage || 0) > 0 &&
+        state.throttle < 0.04 &&
+        state.speedKmh > 12
+      ) {
+        const retHz = Math.min(920, 320 + state.speedKmh * 4.5 + (state.retarderStage || 0) * 65);
+        const retAmp = Math.min(0.032, (0.008 + (state.retarderStage || 0) * 0.007) * Math.min(1, state.speedKmh / 55)) * mix.mechanical;
+        this.gearWhineOsc!.frequency.setTargetAtTime(retHz, now, 0.04);
+        this.gearWhineGain!.gain.setTargetAtTime(retAmp, now, 0.05);
       } else if (
         state.isRunning &&
         state.actualGear !== 0 &&
@@ -1535,7 +1580,7 @@ export class PremioAudioEngine {
       }
 
       // 3b. Tire Screech / Slip & ABS Modulator Chatter
-      const curWinPos = state.windowPosition ?? settings.windowCrack;
+      const curWinPos = isBike ? 1.0 : state.windowPosition ?? settings.windowCrack;
       const cabinBleedMult = 0.42 + (state.doorOpen ? 0.55 : curWinPos * 0.65);
       const wheelSlipIntensity = Math.max(
         state.tireSmokeAmount,
@@ -1575,8 +1620,9 @@ export class PremioAudioEngine {
         this.absPumpGain!.gain.setTargetAtTime(0, now, 0.025);
       }
 
-      // 3c. HVAC Cabin Blower Airflow & A/C Compressor Belt/Condenser Load Hum
+      // 3c. HVAC Cabin Blower Airflow & A/C Compressor Belt/Condenser Load Hum (silenced on open-air bikes)
       const isHvacActive =
+        !isBike &&
         (state.ignition === 'ON' || state.ignition === 'START') &&
         !state.isCranking &&
         state.acFanSpeed > 0;
@@ -1674,7 +1720,7 @@ export class PremioAudioEngine {
             ? 'SEATBELT'
             : 'NONE';
 
-        if (effectiveAlert === 'NONE') {
+        if (effectiveAlert === 'NONE' || chimeProfile === 'SILENT') {
           if (this.lastBrandChimeAlert !== 'NONE') {
             this.brandChimeGateGain?.gain.cancelScheduledValues(now);
             this.brandChimeGateGain?.gain.setTargetAtTime(0, now, 0.018);
@@ -1936,6 +1982,7 @@ export class PremioAudioEngine {
   public playGlowReadyChime(variant?: EngineVariant): void {
     if (!this.ctx || !this.masterGain) return;
     const profile: BrandChimeProfile = variant ? getBrandChimeProfile(variant) : 'VW';
+    if (profile === 'SILENT') return;
     const dest = this.seatbeltMasterGain ?? this.masterGain;
     scheduleBrandChimeCycle(
       profile === 'PREMIO' ? 'VW' : profile,
@@ -1957,6 +2004,7 @@ export class PremioAudioEngine {
         ? 'PREMIO'
         : getBrandChimeProfile(variantOrIsVw);
 
+    if (profile === 'SILENT') return;
     const dest = this.seatbeltMasterGain ?? this.masterGain;
     if (profile !== 'PREMIO') {
       scheduleBrandChimeCycle(profile, 'STARTER', this.ctx, dest, now + 0.012, 0.95);
@@ -2053,56 +2101,71 @@ export class PremioAudioEngine {
     osc.stop(now + 1.55);
   }
 
-  public playStarterSolenoid(): void {
+  public playStarterSolenoid(starterClass?: StarterMotorClass): void {
     if (!this.ctx || !this.masterGain) return;
     const st = this.currentMix.starter;
     if (st <= 0.005) return;
+    const sp = getStarterSolenoidParams(starterClass ?? this.lastStarterClass);
     const now = this.ctx.currentTime;
 
-    // 1. Crisp copper contactor pull-in transient (filtered broadband noise snap)
+    // 1. Copper contactor pull-in snap (broadband transient, zero arcade tone)
     if (this.pinkNoiseBuffer) {
       const snapSrc = this.ctx.createBufferSource();
       snapSrc.buffer = this.pinkNoiseBuffer;
       const snapBp = this.ctx.createBiquadFilter();
       snapBp.type = 'bandpass';
-      snapBp.frequency.value = 1850;
-      snapBp.Q.value = 1.4;
+      snapBp.frequency.value = sp.contactorHz;
+      snapBp.Q.value = sp.contactorQ;
       const snapGain = this.ctx.createGain();
       snapGain.gain.setValueAtTime(0.001, now);
-      snapGain.gain.linearRampToValueAtTime(0.28 * st, now + 0.0015);
-      snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.016);
+      snapGain.gain.linearRampToValueAtTime(sp.contactorGain * st, now + 0.0015);
+      snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
       snapSrc.connect(snapBp);
       snapBp.connect(snapGain);
       snapGain.connect(this.masterGain);
-      snapSrc.start(now, Math.random() * 0.5, 0.025);
+      snapSrc.start(now, Math.random() * 0.5, 0.028);
+
+      // 2. Dry metallic Bendix pinion tooth-to-ring-gear engagement clack
+      const clackSrc = this.ctx.createBufferSource();
+      clackSrc.buffer = this.pinkNoiseBuffer;
+      const clackBp = this.ctx.createBiquadFilter();
+      clackBp.type = 'bandpass';
+      clackBp.frequency.value = sp.ringClackHz;
+      clackBp.Q.value = 2.6;
+      const clackGain = this.ctx.createGain();
+      clackGain.gain.setValueAtTime(0.001, now + 0.007);
+      clackGain.gain.linearRampToValueAtTime(sp.ringClackGain * st, now + 0.010);
+      clackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.012 + sp.thudDecaySec * 0.72);
+      clackSrc.connect(clackBp);
+      clackBp.connect(clackGain);
+      clackGain.connect(this.masterGain);
+      clackSrc.start(now + 0.007, Math.random() * 0.4, 0.09);
     }
 
-    // 2. Heavy Bendix pinion sliding into flywheel ring gear (mechanical thud + metallic body)
-    const pinionBody = this.ctx.createOscillator();
+    // 3. Heavy damped bellhousing mechanical thud (no pitched triangle blip!)
     const ringThud = this.ctx.createOscillator();
+    const thudLp = this.ctx.createBiquadFilter();
     const gearGain = this.ctx.createGain();
-    pinionBody.type = 'triangle';
     ringThud.type = 'sine';
-    pinionBody.frequency.setValueAtTime(420, now + 0.006);
-    pinionBody.frequency.exponentialRampToValueAtTime(145, now + 0.032);
-    ringThud.frequency.setValueAtTime(118, now + 0.006);
-    ringThud.frequency.exponentialRampToValueAtTime(64, now + 0.042);
+    ringThud.frequency.setValueAtTime(sp.thudHighHz, now + 0.006);
+    ringThud.frequency.exponentialRampToValueAtTime(sp.thudLowHz, now + 0.006 + sp.thudDecaySec);
+    thudLp.type = 'lowpass';
+    thudLp.frequency.value = sp.thudHighHz * 1.45;
     gearGain.gain.setValueAtTime(0.001, now + 0.006);
-    gearGain.gain.linearRampToValueAtTime(0.32 * st, now + 0.009);
-    gearGain.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
-    pinionBody.connect(gearGain);
-    ringThud.connect(gearGain);
+    gearGain.gain.linearRampToValueAtTime(sp.thudGain * st, now + 0.009);
+    gearGain.gain.exponentialRampToValueAtTime(0.001, now + 0.008 + sp.thudDecaySec);
+    ringThud.connect(thudLp);
+    thudLp.connect(gearGain);
     gearGain.connect(this.masterGain);
-    pinionBody.start(now + 0.006);
     ringThud.start(now + 0.006);
-    pinionBody.stop(now + 0.052);
-    ringThud.stop(now + 0.052);
+    ringThud.stop(now + 0.02 + sp.thudDecaySec);
   }
 
-  private playStarterRelease(): void {
+  private playStarterRelease(starterClass?: StarterMotorClass): void {
     if (!this.ctx || !this.masterGain) return;
     const st = this.currentMix.starter;
     if (st <= 0.005) return;
+    const sp = getStarterSolenoidParams(starterClass ?? this.lastStarterClass);
     const now = this.ctx.currentTime;
 
     // Brief mechanical Bendix pinion disengage whirr-down + spring return click
@@ -2111,17 +2174,17 @@ export class PremioAudioEngine {
       spinSrc.buffer = this.pinkNoiseBuffer;
       const bp = this.ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(1150, now);
-      bp.frequency.exponentialRampToValueAtTime(420, now + 0.09);
-      bp.Q.value = 1.9;
+      bp.frequency.setValueAtTime(sp.releaseBpStartHz, now);
+      bp.frequency.exponentialRampToValueAtTime(sp.releaseBpEndHz, now + sp.releaseDurSec);
+      bp.Q.value = 1.85;
       const gain = this.ctx.createGain();
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.14 * st, now + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+      gain.gain.linearRampToValueAtTime(sp.releaseGain * st, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + sp.releaseDurSec);
       spinSrc.connect(bp);
       bp.connect(gain);
       gain.connect(this.masterGain);
-      spinSrc.start(now, Math.random() * 0.4, 0.11);
+      spinSrc.start(now, Math.random() * 0.4, sp.releaseDurSec + 0.02);
     }
   }
 
@@ -2200,6 +2263,80 @@ export class PremioAudioEngine {
     humGain.connect(this.masterGain);
     humOsc.start(now + 0.12);
     humOsc.stop(now + 0.58);
+  }
+
+  public playKickStarterStroke(caught: boolean): void {
+    if (!this.ctx || !this.masterGain) return;
+    const mech = this.currentMix.mechanical;
+    const st = this.currentMix.starter;
+    const gainScale = Math.max(0.25, Math.min(1.2, (mech + st) * 0.55));
+    const now = this.ctx.currentTime;
+
+    // 1. Kick-start ratchet gear teeth zipper click-clack
+    for (let i = 0; i < 4; i++) {
+      const t = now + i * 0.032;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(640 - i * 65, t);
+      osc.frequency.exponentialRampToValueAtTime(190, t + 0.022);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.14 * gainScale, t + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.024);
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.028);
+    }
+
+    // 2. Single-cylinder / V-Twin piston compression thump + cough
+    const compOsc = this.ctx.createOscillator();
+    const compGain = this.ctx.createGain();
+    compOsc.type = 'sine';
+    compOsc.frequency.setValueAtTime(caught ? 115 : 88, now + 0.04);
+    compOsc.frequency.exponentialRampToValueAtTime(38, now + 0.19);
+    compGain.gain.setValueAtTime(0.001, now + 0.04);
+    compGain.gain.linearRampToValueAtTime((caught ? 0.28 : 0.22) * gainScale, now + 0.06);
+    compGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    compOsc.connect(compGain);
+    compGain.connect(this.masterGain);
+    compOsc.start(now + 0.04);
+    compOsc.stop(now + 0.24);
+  }
+
+  public playAirBrakeRelease(type: 'SERVICE' | 'PARK_APPLY' | 'PARK_RELEASE' | 'GOV_SNEEZE'): void {
+    if (!this.ctx || !this.masterGain || !this.pinkNoiseBuffer) return;
+    const mech = this.currentMix.mechanical;
+    if (mech <= 0.005) return;
+    const now = this.ctx.currentTime;
+
+    const isGov = type === 'GOV_SNEEZE';
+    const isPark = type === 'PARK_APPLY' || type === 'PARK_RELEASE';
+    const durSec = isGov ? 0.22 : isPark ? 0.42 : 0.26;
+    const centerHz = isGov ? 3200 : isPark ? 2450 : 2100;
+    const amp = (isGov ? 0.26 : isPark ? 0.24 : 0.18) * mech;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.pinkNoiseBuffer;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(1150, now);
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(centerHz, now);
+    bp.frequency.exponentialRampToValueAtTime(centerHz * 0.55, now + durSec);
+    bp.Q.value = isGov ? 1.8 : 1.1;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(amp, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + durSec);
+
+    src.connect(hp);
+    hp.connect(bp);
+    bp.connect(gain);
+    gain.connect(this.masterGain);
+    src.start(now, Math.random() * 0.4, durSec + 0.04);
   }
 
   public playShiftClunk(heavyEngagement: boolean, isMoneyShift: boolean): void {
@@ -2299,6 +2436,7 @@ export class PremioAudioEngine {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
     const profile = variant ? getBrandChimeProfile(variant) : 'PREMIO';
+    if (profile === 'SILENT') return;
     const dest = this.seatbeltMasterGain ?? this.masterGain;
 
     if (profile !== 'PREMIO') {
@@ -2670,6 +2808,8 @@ export class PremioAudioEngine {
         : variantOrIsVw === false
         ? 'PREMIO'
         : getBrandChimeProfile(variantOrIsVw);
+
+    if (profile === 'SILENT') return;
 
     if (profile !== 'PREMIO') {
       const previewGain = ctx.createGain();

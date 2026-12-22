@@ -26,6 +26,7 @@ interface OptitronClusterProps {
   onToggleDoor: () => void;
   onToggleTurn?: (dir: 'LEFT' | 'RIGHT') => void;
   onResetFuelAvg?: () => void;
+  flashActive?: boolean;
   compact?: boolean;
 }
 
@@ -77,6 +78,14 @@ const STAGING_SWEEP_CONFIG: Partial<
   'F20C-VTEC': { maxRpm: 9000, maxKmh: 0, maxMph: 0, durationSec: 1.18 },
   '1LR-V10': { maxRpm: 10000, maxKmh: 0, maxMph: 0, durationSec: 1.15 },
   'F140-V12': { maxRpm: 10000, maxKmh: 360, maxMph: 220, durationSec: 1.3 },
+  'ACTROS-OM471': { maxRpm: 2500, maxKmh: 140, maxMph: 90, durationSec: 1.2 },
+  'VOLVO-D16': { maxRpm: 2500, maxKmh: 140, maxMph: 90, durationSec: 1.2 },
+  'SCANIA-V8': { maxRpm: 2500, maxKmh: 140, maxMph: 90, durationSec: 1.2 },
+  'MAN-TGX-D26': { maxRpm: 2500, maxKmh: 140, maxMph: 90, durationSec: 1.2 },
+  'HAYABUSA-1340': { maxRpm: 13000, maxKmh: 340, maxMph: 220, durationSec: 1.25 },
+  'R1-CROSSPLANE': { maxRpm: 16000, maxKmh: 320, maxMph: 200, durationSec: 1.2 },
+  'NINJA-ZX10R': { maxRpm: 16000, maxKmh: 320, maxMph: 200, durationSec: 1.2 },
+  'DUCATI-V4': { maxRpm: 16500, maxKmh: 320, maxMph: 200, durationSec: 1.22 },
 };
 
 export const OptitronCluster: React.FC<OptitronClusterProps> = ({
@@ -93,6 +102,7 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
   onToggleDoor,
   onToggleTurn,
   onResetFuelAvg,
+  flashActive = false,
   compact = false,
 }) => {
   const safeBloom = Math.max(0, Math.min(2.5, bloomIntensity));
@@ -118,7 +128,10 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
     engineVariant === '2JZ-GTE' ||
     engineVariant === '13B-ROTARY' ||
     engineVariant === '2.0-TDI' ||
-    engineVariant === 'S54-I6';
+    engineVariant === 'S54-I6' ||
+    engineVariant === 'CUMMINS-ISX' ||
+    engineVariant === 'CD70-SINGLE' ||
+    engineVariant === 'HARLEY-VTWIN';
   const isCranking = state.isCranking;
   const lowVoltageRatio = Math.max(0.24, Math.min(1, (state.batteryVoltage - 7.8) / 3.8));
   const voltageSagDim =
@@ -534,6 +547,7 @@ export const OptitronCluster: React.FC<OptitronClusterProps> = ({
         (state.headlightMode === 'AUTO' && isPowered)));
   const highBeamOn =
     bulbCheck ||
+    flashActive ||
     (state.highBeam &&
       (state.headlightMode === 'LOW' || (state.headlightMode === 'AUTO' && isPowered)));
   const leftTurnOn =

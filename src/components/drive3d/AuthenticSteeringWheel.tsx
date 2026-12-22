@@ -58,6 +58,21 @@ function getWheelArchetype(variant: EngineVariant): WheelArchetype {
       return 'GTR_R35';
     case 'F140-V12':
       return 'AMG_W204';
+    case 'ACTROS-OM471':
+    case 'VOLVO-D16':
+    case 'SCANIA-V8':
+    case 'CUMMINS-ISX':
+    case 'MAN-TGX-D26':
+      return 'F250_KING_RANCH';
+    case 'CD70-SINGLE':
+      return 'EK9_MOMO';
+    case 'HARLEY-VTWIN':
+      return 'MUSTANG_S550';
+    case 'HAYABUSA-1340':
+    case 'R1-CROSSPLANE':
+    case 'NINJA-ZX10R':
+    case 'DUCATI-V4':
+      return 'GTR_R35';
   }
 }
 

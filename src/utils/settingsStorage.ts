@@ -21,7 +21,9 @@ import {
   RoadSurface,
   SimulatorSettings,
   SpeedUnit,
+  TRUCK_CARGO_PRESETS,
   TransmissionOverride,
+  TruckCargoLoad,
 } from '../types/simulator';
 import { sanitizeGarageMods } from '../engine/garageMods';
 
@@ -53,6 +55,17 @@ const VALID_ENGINE_VARIANTS: ReadonlySet<EngineVariant> = new Set([
   '13B-ROTARY',
   '1LR-V10',
   'F140-V12',
+  'ACTROS-OM471',
+  'VOLVO-D16',
+  'SCANIA-V8',
+  'CUMMINS-ISX',
+  'MAN-TGX-D26',
+  'CD70-SINGLE',
+  'HARLEY-VTWIN',
+  'HAYABUSA-1340',
+  'R1-CROSSPLANE',
+  'NINJA-ZX10R',
+  'DUCATI-V4',
 ]);
 
 export const FACTORY_CAMERA_SETTINGS: Drive3DCameraSettings = {
@@ -75,6 +88,7 @@ export const FACTORY_SIMULATOR_SETTINGS: SimulatorSettings = {
   engineVariant: '1ZZ-FE',
   transmissionOverride: 'STOCK',
   manualControlMode: 'H_GATE',
+  truckCargoLoad: 'BOBTAIL',
   removeSpeedLimiter: false,
   speedUnit: 'KMH',
   roadSurface: 'DRY',
@@ -273,6 +287,12 @@ export function sanitizeSimulatorSettings(raw: unknown): SimulatorSettings {
       ? mc
       : FACTORY_SIMULATOR_SETTINGS.manualControlMode;
 
+  const tcl = obj.truckCargoLoad;
+  const truckCargoLoad: TruckCargoLoad =
+    typeof tcl === 'string' && tcl in TRUCK_CARGO_PRESETS
+      ? (tcl as TruckCargoLoad)
+      : FACTORY_SIMULATOR_SETTINGS.truckCargoLoad;
+
   const su = obj.speedUnit;
   const speedUnit: SpeedUnit = su === 'MPH' || su === 'KMH' ? su : FACTORY_SIMULATOR_SETTINGS.speedUnit;
 
@@ -293,6 +313,7 @@ export function sanitizeSimulatorSettings(raw: unknown): SimulatorSettings {
     engineVariant,
     transmissionOverride,
     manualControlMode,
+    truckCargoLoad,
     removeSpeedLimiter: boolVal(obj.removeSpeedLimiter, FACTORY_SIMULATOR_SETTINGS.removeSpeedLimiter),
     speedUnit,
     roadSurface,

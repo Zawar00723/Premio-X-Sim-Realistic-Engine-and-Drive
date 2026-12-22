@@ -403,7 +403,7 @@ export function getClusterCommonFlags(props: BrandClusterProps) {
       ? state.gearSelector
       : state.manualLockGear !== null
       ? `M${state.manualLockGear}`
-      : state.transmissionType === '6AT' || state.transmissionType === 'DSG6'
+      : state.transmissionType === '6AT' || state.transmissionType === 'DSG6' || state.transmissionType === '12AT' || state.transmissionType === '16AT'
       ? `${state.gearSelector}${state.actualGear}`
       : `${state.actualGear}`;
 

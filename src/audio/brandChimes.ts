@@ -13,7 +13,8 @@ export type BrandChimeProfile =
   | 'SUBARU_STI'
   | 'MAZDA_FD3S'
   | 'LEXUS_LFA'
-  | 'FERRARI_812';
+  | 'FERRARI_812'
+  | 'SILENT';
 
 export type ChimeAlertType =
   | 'STARTER'
@@ -48,6 +49,23 @@ export function getBrandChimeProfile(variant: EngineVariant): BrandChimeProfile 
     case '1LR-V10':
       return 'LEXUS_LFA';
     case 'F140-V12':
+      return 'FERRARI_812';
+    case 'ACTROS-OM471':
+      return 'MERCEDES_AMG';
+    case 'VOLVO-D16':
+    case 'SCANIA-V8':
+    case 'MAN-TGX-D26':
+      return 'VW';
+    case 'CUMMINS-ISX':
+    case 'HARLEY-VTWIN':
+      return 'FORD';
+    case 'CD70-SINGLE':
+      return 'SILENT';
+    case 'HAYABUSA-1340':
+    case 'R1-CROSSPLANE':
+    case 'NINJA-ZX10R':
+      return 'HONDA_VTEC';
+    case 'DUCATI-V4':
       return 'FERRARI_812';
     default:
       return 'PREMIO';
@@ -1169,6 +1187,7 @@ export function scheduleBrandChimeCycle(
       return 1.05;
     }
 
+    case 'SILENT':
     case 'PREMIO':
     default:
       return 0.5;

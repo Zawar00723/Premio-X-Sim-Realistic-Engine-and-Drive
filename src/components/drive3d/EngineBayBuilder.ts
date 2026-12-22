@@ -30,12 +30,19 @@ export function getEngineBayLayout(variant: EngineVariant): EngineBayLayoutKind 
   switch (variant) {
     case '2JZ-GTE':
     case 'S54-I6':
+    case 'ACTROS-OM471':
+    case 'VOLVO-D16':
+    case 'CUMMINS-ISX':
+    case 'MAN-TGX-D26':
       return 'I6';
     case 'COYOTE-V8':
     case 'M156-V8':
     case 'POWERSTROKE-V8':
     case '1LR-V10':
     case 'F140-V12':
+    case 'SCANIA-V8':
+    case 'DUCATI-V4':
+    case 'HARLEY-VTWIN':
       return 'V8';
     case 'VR38-V6TT':
       return 'V6TT';
@@ -249,6 +256,105 @@ function getValveCoverConfig(variant: EngineVariant): {
         metalness: 0.65,
         roughness: 0.40,
       };
+    case 'ACTROS-OM471':
+      return {
+        label: 'OM471 12.8L',
+        baseHex: '#1e293b',
+        textHex: '#e2e8f0',
+        stripeHex: '#38bdf8',
+        metalness: 0.62,
+        roughness: 0.46,
+      };
+    case 'VOLVO-D16':
+      return {
+        label: 'VOLVO D16K 750',
+        baseHex: '#1e3a5f',
+        textHex: '#f8fafc',
+        stripeHex: '#94a3b8',
+        metalness: 0.55,
+        roughness: 0.44,
+      };
+    case 'SCANIA-V8':
+      return {
+        label: 'SCANIA DC16 V8',
+        baseHex: '#7f1d1d',
+        textHex: '#fde047',
+        stripeHex: '#f59e0b',
+        metalness: 0.58,
+        roughness: 0.42,
+      };
+    case 'CUMMINS-ISX':
+      return {
+        label: 'CUMMINS ISX15',
+        baseHex: '#b91c1c',
+        textHex: '#fef08a',
+        stripeHex: '#cbd5e1',
+        metalness: 0.52,
+        roughness: 0.48,
+      };
+    case 'MAN-TGX-D26':
+      return {
+        label: 'MAN D2676 I6',
+        baseHex: '#0f766e',
+        textHex: '#f8fafc',
+        stripeHex: '#facc15',
+        metalness: 0.55,
+        roughness: 0.46,
+      };
+    case 'CD70-SINGLE':
+      return {
+        label: 'HONDA 72CC',
+        baseHex: '#94a3b8',
+        textHex: '#0f172a',
+        stripeHex: '#dc2626',
+        metalness: 0.85,
+        roughness: 0.28,
+      };
+    case 'HARLEY-VTWIN':
+      return {
+        label: 'MILWAUKEE 114',
+        baseHex: '#18181b',
+        textHex: '#f8fafc',
+        stripeHex: '#d4d4d8',
+        metalness: 0.78,
+        roughness: 0.24,
+      };
+    case 'HAYABUSA-1340':
+      return {
+        label: 'GSX-R 1340',
+        baseHex: '#334155',
+        textHex: '#fb923c',
+        stripeHex: '#ea580c',
+        metalness: 0.68,
+        roughness: 0.36,
+      };
+    case 'R1-CROSSPLANE':
+      return {
+        label: 'CP4 YZF-R1',
+        baseHex: '#1e3a8a',
+        textHex: '#f8fafc',
+        stripeHex: '#38bdf8',
+        metalness: 0.68,
+        roughness: 0.35,
+      };
+    case 'NINJA-ZX10R':
+      return {
+        label: 'KAWASAKI ZX-10R',
+        baseHex: '#365314',
+        textHex: '#bef264',
+        stripeHex: '#65a30d',
+        metalness: 0.64,
+        roughness: 0.38,
+      };
+    case 'DUCATI-V4':
+      return {
+        label: 'DESMOSEDICI V4',
+        baseHex: '#991b1b',
+        textHex: '#f8fafc',
+        stripeHex: '#cbd5e1',
+        metalness: 0.65,
+        roughness: 0.36,
+      };
     default:
       return {
         label: 'VVT-i 16V',
@@ -280,13 +386,17 @@ export function buildEngineBayAssembly(
     return m;
   };
 
+  const spec = getEngineSpec(variant);
+  const isBike = spec.vehicleKind === 'BIKE';
   const L = profile.bodyLengthM;
   const W = profile.bodyWidthM;
   const H = profile.bodyHeightM;
-  const groundClear = profile.isTruck ? 0.38 : 0.22;
-  const hoodZCenter = -0.96 - (L * 0.36) * 0.5;
+  const groundClear = isBike ? 0.24 : profile.isTruck ? 0.44 : 0.22;
+  const bayRearZ = isBike ? 0.28 : profile.isTruck ? -L * 0.14 : -0.98;
+  const bayLen = isBike ? 0.56 : L * 0.33;
+  const hoodZCenter = bayRearZ - bayLen * 0.5;
   const bayFloorY = groundClear + 0.04;
-  const hoodRimY = groundClear + H * 0.42;
+  const hoodRimY = isBike ? groundClear + 0.42 : groundClear + (profile.isTruck ? H * 0.32 : H * 0.42);
 
   const bayGroup = new THREE.Group();
   bayGroup.position.set(0, 0, 0);
@@ -347,50 +457,49 @@ export function buildEngineBayAssembly(
   // =========================================================
   // 1. ENGINE BAY TUB, FIREWALL, STRUT TOWERS & RADIATOR CORE
   // =========================================================
-  const bayInnerW = W * 0.68;
-  const bayLen = L * 0.33;
-  const bayRearZ = -0.98;
+  const bayInnerW = isBike ? 0.34 : W * 0.68;
   const bayFrontZ = bayRearZ - bayLen;
 
-  const pan = new THREE.Mesh(regGeo(new THREE.BoxGeometry(bayInnerW, 0.04, bayLen)), bayWallMat);
-  pan.position.set(0, bayFloorY, hoodZCenter);
-  bayGroup.add(pan);
+  if (!isBike) {
+    const pan = new THREE.Mesh(regGeo(new THREE.BoxGeometry(bayInnerW, 0.04, bayLen)), bayWallMat);
+    pan.position.set(0, bayFloorY, hoodZCenter);
+    bayGroup.add(pan);
 
-  const firewall = new THREE.Mesh(
-    regGeo(new THREE.BoxGeometry(bayInnerW + 0.08, hoodRimY - bayFloorY, 0.06)),
-    bayWallMat
-  );
-  firewall.position.set(0, (bayFloorY + hoodRimY) * 0.5, bayRearZ);
-  bayGroup.add(firewall);
-
-  const sideWallGeo = regGeo(new THREE.BoxGeometry(0.05, hoodRimY - bayFloorY, bayLen));
-  const leftWall = new THREE.Mesh(sideWallGeo, bayWallMat);
-  leftWall.position.set(-bayInnerW * 0.5, (bayFloorY + hoodRimY) * 0.5, hoodZCenter);
-  const rightWall = new THREE.Mesh(sideWallGeo, bayWallMat);
-  rightWall.position.set(bayInnerW * 0.5, (bayFloorY + hoodRimY) * 0.5, hoodZCenter);
-  bayGroup.add(leftWall, rightWall);
-
-  // Strut towers + sport tower brace
-  const towerGeo = regGeo(new THREE.CylinderGeometry(0.11, 0.13, 0.24, 14));
-  const towerL = new THREE.Mesh(towerGeo, castBlockMat);
-  towerL.position.set(-bayInnerW * 0.43, hoodRimY - 0.14, bayRearZ - 0.28);
-  const towerR = new THREE.Mesh(towerGeo, castBlockMat);
-  towerR.position.set(bayInnerW * 0.43, hoodRimY - 0.14, bayRearZ - 0.28);
-  bayGroup.add(towerL, towerR);
-
-  const spec = getEngineSpec(variant);
-  if (spec.redlineRpm >= 6800 || spec.hasTurbo) {
-    const braceBar = new THREE.Mesh(
-      regGeo(new THREE.BoxGeometry(bayInnerW * 0.86, 0.024, 0.04)),
-      chromeMat
+    const firewall = new THREE.Mesh(
+      regGeo(new THREE.BoxGeometry(bayInnerW + 0.08, hoodRimY - bayFloorY, 0.06)),
+      bayWallMat
     );
-    braceBar.position.set(0, hoodRimY - 0.01, bayRearZ - 0.28);
-    bayGroup.add(braceBar);
+    firewall.position.set(0, (bayFloorY + hoodRimY) * 0.5, bayRearZ);
+    bayGroup.add(firewall);
+
+    const sideWallGeo = regGeo(new THREE.BoxGeometry(0.05, hoodRimY - bayFloorY, bayLen));
+    const leftWall = new THREE.Mesh(sideWallGeo, bayWallMat);
+    leftWall.position.set(-bayInnerW * 0.5, (bayFloorY + hoodRimY) * 0.5, hoodZCenter);
+    const rightWall = new THREE.Mesh(sideWallGeo, bayWallMat);
+    rightWall.position.set(bayInnerW * 0.5, (bayFloorY + hoodRimY) * 0.5, hoodZCenter);
+    bayGroup.add(leftWall, rightWall);
+
+    // Strut towers + sport tower brace
+    const towerGeo = regGeo(new THREE.CylinderGeometry(0.11, 0.13, 0.24, 14));
+    const towerL = new THREE.Mesh(towerGeo, castBlockMat);
+    towerL.position.set(-bayInnerW * 0.43, hoodRimY - 0.14, bayRearZ - 0.28);
+    const towerR = new THREE.Mesh(towerGeo, castBlockMat);
+    towerR.position.set(bayInnerW * 0.43, hoodRimY - 0.14, bayRearZ - 0.28);
+    bayGroup.add(towerL, towerR);
+
+    if (spec.redlineRpm >= 6800 || spec.hasTurbo) {
+      const braceBar = new THREE.Mesh(
+        regGeo(new THREE.BoxGeometry(bayInnerW * 0.86, 0.024, 0.04)),
+        chromeMat
+      );
+      braceBar.position.set(0, hoodRimY - 0.01, bayRearZ - 0.28);
+      bayGroup.add(braceBar);
+    }
   }
 
   // Front Core Support + Finned Aluminum Radiator + Pressure Cap
   const radZ = bayFrontZ + 0.09;
-  const radHeight = (hoodRimY - bayFloorY) * 0.82;
+  const radHeight = (hoodRimY - bayFloorY) * (isBike ? 0.65 : 0.82);
   const radCenterY = bayFloorY + radHeight * 0.5 + 0.03;
   const radCore = new THREE.Mesh(
     regGeo(new THREE.BoxGeometry(bayInnerW * 0.74, radHeight, 0.065)),
@@ -404,16 +513,18 @@ export function buildEngineBayAssembly(
   radTopTank.position.set(0, radCenterY + radHeight * 0.5, radZ);
   const radCap = new THREE.Mesh(regGeo(new THREE.CylinderGeometry(0.032, 0.032, 0.025, 12)), chromeMat);
   radCap.position.set(bayInnerW * 0.26, radCenterY + radHeight * 0.5 + 0.032, radZ);
-  bayGroup.add(radCore, radTopTank, radCap);
+  if (!spec.hasCarbChoke) {
+    bayGroup.add(radCore, radTopTank, radCap);
+  }
 
   // Twin Shroud-Mounted Multi-Blade Cooling Fans (rotate smoothly via thermostat/AC!)
   const createCoolingFan = (offsetX: number) => {
     const shroud = new THREE.Mesh(
-      regGeo(new THREE.TorusGeometry(0.145, 0.016, 8, 20)),
+      regGeo(new THREE.TorusGeometry(isBike ? 0.095 : 0.145, 0.016, 8, 20)),
       darkMetalMat
     );
     shroud.position.set(offsetX, radCenterY, radZ + 0.048);
-    bayGroup.add(shroud);
+    if (!spec.hasCarbChoke) bayGroup.add(shroud);
 
     const fanRotor = new THREE.Group();
     fanRotor.position.set(offsetX, radCenterY, radZ + 0.052);
@@ -421,56 +532,62 @@ export function buildEngineBayAssembly(
     hub.rotation.x = Math.PI / 2;
     fanRotor.add(hub);
 
-    const bladeGeo = regGeo(new THREE.BoxGeometry(0.036, 0.115, 0.008));
+    const bladeGeo = regGeo(new THREE.BoxGeometry(0.036, isBike ? 0.075 : 0.115, 0.008));
     for (let b = 0; b < 7; b++) {
       const ang = (b * Math.PI * 2) / 7;
       const bladeWrap = new THREE.Group();
       bladeWrap.rotation.z = ang;
       const blade = new THREE.Mesh(bladeGeo, darkMetalMat);
-      blade.position.y = 0.075;
-      blade.rotation.y = 0.48; // realistic aerodynamic blade pitch visible from overhead!
+      blade.position.y = isBike ? 0.05 : 0.075;
+      blade.rotation.y = 0.48;
       bladeWrap.add(blade);
       fanRotor.add(bladeWrap);
     }
+    fanRotor.visible = !spec.hasCarbChoke;
     bayGroup.add(fanRotor);
     return fanRotor;
   };
 
-  const fanLeft = createCoolingFan(-0.165);
-  const fanRight = createCoolingFan(0.165);
+  const fanLeft = createCoolingFan(isBike ? -0.075 : -0.165);
+  const fanRight = createCoolingFan(isBike ? 0.075 : 0.165);
 
-  // 12V Battery + Positive Red Terminal Boot + Washer/Coolant Bottles
-  const battery = new THREE.Mesh(regGeo(new THREE.BoxGeometry(0.22, 0.18, 0.16)), darkMetalMat);
-  battery.position.set(-bayInnerW * 0.36, bayFloorY + 0.11, bayRearZ - 0.14);
-  const redTerm = new THREE.Mesh(regGeo(new THREE.BoxGeometry(0.05, 0.03, 0.05)), redAccentMat);
-  redTerm.position.set(-bayInnerW * 0.32, bayFloorY + 0.21, bayRearZ - 0.12);
-  const coolantTank = new THREE.Mesh(
-    regGeo(new THREE.BoxGeometry(0.13, 0.14, 0.15)),
-    regMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, transparent: true, opacity: 0.78 }))
-  );
-  coolantTank.position.set(bayInnerW * 0.37, bayFloorY + 0.12, radZ + 0.22);
-  const tankCap = new THREE.Mesh(regGeo(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 10)), blueCapMat);
-  tankCap.position.set(bayInnerW * 0.37, bayFloorY + 0.2, radZ + 0.22);
-  bayGroup.add(battery, redTerm, coolantTank, tankCap);
+  if (!isBike) {
+    // 12V Battery + Positive Red Terminal Boot + Washer/Coolant Bottles
+    const battery = new THREE.Mesh(regGeo(new THREE.BoxGeometry(0.22, 0.18, 0.16)), darkMetalMat);
+    battery.position.set(-bayInnerW * 0.36, bayFloorY + 0.11, bayRearZ - 0.14);
+    const redTerm = new THREE.Mesh(regGeo(new THREE.BoxGeometry(0.05, 0.03, 0.05)), redAccentMat);
+    redTerm.position.set(-bayInnerW * 0.32, bayFloorY + 0.21, bayRearZ - 0.12);
+    const coolantTank = new THREE.Mesh(
+      regGeo(new THREE.BoxGeometry(0.13, 0.14, 0.15)),
+      regMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, transparent: true, opacity: 0.78 }))
+    );
+    coolantTank.position.set(bayInnerW * 0.37, bayFloorY + 0.12, radZ + 0.22);
+    const tankCap = new THREE.Mesh(regGeo(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 10)), blueCapMat);
+    tankCap.position.set(bayInnerW * 0.37, bayFloorY + 0.2, radZ + 0.22);
+    bayGroup.add(battery, redTerm, coolantTank, tankCap);
 
-  // Flexible Upper Radiator Coolant Hose
-  const upperHose = new THREE.Mesh(
-    regGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.34, 10)),
-    hoseMat
-  );
-  upperHose.rotation.x = Math.PI / 2.2;
-  upperHose.rotation.z = -0.25;
-  upperHose.position.set(0.12, radCenterY + radHeight * 0.34, radZ + 0.22);
-  bayGroup.add(upperHose);
+    // Flexible Upper Radiator Coolant Hose
+    const upperHose = new THREE.Mesh(
+      regGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.34, 10)),
+      hoseMat
+    );
+    upperHose.rotation.x = Math.PI / 2.2;
+    upperHose.rotation.z = -0.25;
+    upperHose.position.set(0.12, radCenterY + radHeight * 0.34, radZ + 0.22);
+    bayGroup.add(upperHose);
+  }
 
   // =========================================================
   // 2. ENGINE MOUNT PIVOT + DISTINCT LAYOUT PER POWERTRAIN
   // =========================================================
   const layout = getEngineBayLayout(variant);
   const engineMountPivot = new THREE.Group();
-  const engineCenterZ = hoodZCenter + 0.04;
-  const engineMountY = bayFloorY + 0.12;
+  const engineCenterZ = isBike ? 0.02 : hoodZCenter + 0.04;
+  const engineMountY = bayFloorY + (isBike ? 0.06 : 0.12);
   engineMountPivot.position.set(0, engineMountY, engineCenterZ);
+  if (isBike) {
+    engineMountPivot.scale.setScalar(0.62);
+  }
   bayGroup.add(engineMountPivot);
 
   const createOilCap = (px: number, py: number, pz: number) => {

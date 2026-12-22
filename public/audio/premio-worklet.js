@@ -87,7 +87,7 @@ function sampleOrderTable(table, rpm, out) {
 class PremioEngineProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [
-      { name: 'rpm', defaultValue: 0, minValue: 0, maxValue: 9600, automationRate: 'k-rate' },
+      { name: 'rpm', defaultValue: 0, minValue: 0, maxValue: 18000, automationRate: 'k-rate' },
       { name: 'throttle', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'load', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'active', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
@@ -97,11 +97,11 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
       { name: 'limiterCut', defaultValue: 1, minValue: 0.1, maxValue: 1, automationRate: 'k-rate' },
       { name: 'cylinders', defaultValue: 4, minValue: 4, maxValue: 8, automationRate: 'k-rate' },
       { name: 'turboSpool', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
-      { name: 'turboBoost', defaultValue: 0, minValue: -15, maxValue: 40, automationRate: 'k-rate' },
+      { name: 'turboBoost', defaultValue: 0, minValue: -15, maxValue: 45, automationRate: 'k-rate' },
       { name: 'flutterAmount', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'dieselMode', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'coldKnock', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
-      { name: 'engineType', defaultValue: 0, minValue: 0, maxValue: 12, automationRate: 'k-rate' },
+      { name: 'engineType', defaultValue: 0, minValue: 0, maxValue: 16, automationRate: 'k-rate' },
       { name: 'vtecEngaged', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'itbMode', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'heavyV8', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
@@ -553,10 +553,10 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
         continue;
       }
 
-      const scaledRpm = Math.max(80, Math.min(9600, this.rpmSmooth * pitchScale));
+      const scaledRpm = Math.max(80, Math.min(18000, this.rpmSmooth * pitchScale));
       const rpmNorm = Math.min(
         1.25,
-        scaledRpm / (engineType === 3 || engineType === 8 || engineType === 11 || engineType === 12 ? 9000 : engineType === 5 ? 3600 : dieselMode ? 5000 : cylinders >= 6 ? 7000 : 6200)
+        scaledRpm / (engineType === 16 ? 14500 : engineType === 14 ? 8500 : engineType === 15 ? 5200 : engineType === 13 ? 2200 : engineType === 3 || engineType === 8 || engineType === 11 || engineType === 12 ? 9000 : engineType === 5 ? 3600 : dieselMode ? 5000 : cylinders >= 6 ? 7000 : 6200)
       );
       const crankHz = scaledRpm / 60;
       const dPhase = TWO_PI * crankHz * invSr;
@@ -1149,6 +1149,145 @@ class PremioEngineProcessor extends AudioWorkletProcessor {
           (0.28 + rpmNorm * 0.27 + loadAmt * 0.15 + howl * 0.11) *
           (1 - this.dfcoSmooth * 0.28);
         combustSample = v12Depth * baseLevel;
+      } else if (engineType === 13) {
+        // Heavy Commercial Semi-Truck Turbo-Diesel (12.4–16.4L I6 & Scania V8!)
+        const isScaniaV8 = cylinders >= 8;
+        const loadAmt = this.loadSmooth;
+        const tRpm = Math.max(400, Math.min(2600, scaledRpm));
+        const truckNorm = Math.max(0, Math.min(1.2, (tRpm - 500) / 1700));
+        // Massive deep low-order chest + characteristic open-stack pulse
+        const rawTruck = isScaniaV8
+          ? (0.98 + 0.36 * loadAmt) * Math.sin(4 * p) +
+            (0.62 + 0.32 * loadAmt) * Math.sin(2 * p + 0.35) +
+            (0.46 + 0.28 * loadAmt) * Math.sin(1.5 * p + 0.9) +
+            (0.36 + 0.26 * loadAmt) * Math.sin(6 * p + 0.4) +
+            (0.28 + 0.30 * loadAmt) * Math.sin(8 * p + 1.1) +
+            (0.20 + 0.24 * this.throttleSmooth) * Math.sin(3 * p + 0.5)
+          : (0.95 + 0.38 * loadAmt) * Math.sin(3 * p) +
+            (0.66 + 0.28 * loadAmt) * Math.sin(1.5 * p + 0.22) +
+            (0.44 + 0.26 * loadAmt) * Math.sin(6 * p + 0.45) +
+            (0.30 + 0.24 * loadAmt) * Math.sin(4.5 * p + 0.88) +
+            (0.24 + 0.24 * this.throttleSmooth) * Math.sin(9 * p + 0.6) +
+            (0.16 + 0.18 * loadAmt) * Math.sin(12 * p + 1.2);
+        // Heavy diesel firing knock transient synced to crank slot
+        const bankBeat = isScaniaV8 ? (this.exhSlotCount & 1 ? 1.14 : 0.88) : 1.0;
+        const jakeBrake = this.dfcoSmooth * Math.max(0.2, truckNorm) * 0.85;
+        const dieselClack = this.fireEnv * (0.42 + this.coldKnockSmooth * 0.48 + jakeBrake * 0.55) * bankBeat;
+        const rawKnock = (rawTruck * (0.72 + dieselClack * 0.65) + 0.24 * rawTruck * Math.abs(rawTruck));
+        const shapedTruck = Math.tanh(rawKnock * (0.92 + loadAmt * 0.58 + jakeBrake * 0.42)) * 0.58;
+        // Deep cast-iron exhaust stack depth
+        const truckDepth = this.applyExhaustDepth(
+          shapedTruck,
+          invSr,
+          82 + truckNorm * 165,
+          440 + truckNorm * 820 + loadAmt * 280 + jakeBrake * 420,
+          0.54,
+          0.42,
+          0.26
+        );
+        // Big-frame Holset/Garrett semi-truck turbo whistle!
+        const whiteT = this.nextRand();
+        const spool = Math.max(0, Math.min(1, this.spoolSmooth || 0));
+        const whistleHz = 1150 + spool * 2650;
+        const fWhistle = Math.min(0.65, 2 * Math.sin(Math.PI * whistleHz * invSr));
+        this.modIntakeLp += (whiteT - this.modIntakeLp) * 0.16;
+        this.modIntakeLow += fWhistle * this.modIntakeBand;
+        this.modIntakeBand += fWhistle * (this.modIntakeLp - this.modIntakeLow - 0.12 * this.modIntakeBand);
+        turboLayer = (this.modIntakeBand * 0.46 + Math.sin(p * 18) * 0.015) * spool * (0.14 + loadAmt * 0.22);
+        const truckLevel = 0.44 + truckNorm * 0.28 + loadAmt * 0.20 + jakeBrake * 0.16;
+        combustSample = Number.isFinite(truckDepth * truckLevel) ? truckDepth * truckLevel : 0;
+      } else if (engineType === 14) {
+        // Honda CD 70 (72cc Air-Cooled Single-Cylinder 4-Stroke) — iconic "putt-putt-putt-putt"!
+        // 1 firing event every 2 crank revolutions = 0.5 * crankHz!
+        const halfP = 0.5 * p;
+        const fireWrap = ((halfP % TWO_PI) + TWO_PI) % TWO_PI;
+        const singlePulse = Math.exp(-Math.pow((fireWrap - 0.18) / 0.26, 2));
+        const snapPulse = Math.exp(-Math.pow((fireWrap - 0.08) / 0.09, 2));
+        const loadAmt = this.loadSmooth;
+        const rawSingle =
+          (0.85 * Math.sin(halfP) +
+            0.62 * Math.sin(p + 0.3) +
+            0.44 * Math.sin(1.5 * p + 0.7) +
+            0.34 * Math.sin(2 * p + 0.2) +
+            0.22 * Math.sin(3 * p + 1.1) +
+            0.14 * Math.sin(4 * p + 0.5)) *
+            (0.32 + 1.38 * singlePulse) +
+          snapPulse * (0.55 + loadAmt * 0.45);
+        // Classic small-pipe hollow CD70 tin muffler rasp
+        const bikeBuzz = Math.tanh(rawSingle * (0.95 + loadAmt * 0.55 + rpmNorm * 0.35)) * 0.52;
+        const cdDepth = this.applyExhaustDepth(
+          bikeBuzz,
+          invSr,
+          175 + rpmNorm * 320,
+          720 + rpmNorm * 1450 + this.throttleSmooth * 420,
+          0.46,
+          0.32,
+          0.20
+        );
+        const cdLevel = (0.34 + rpmNorm * 0.28 + loadAmt * 0.22) * (1 - this.dfcoSmooth * 0.36);
+        combustSample = cdDepth * cdLevel;
+      } else if (engineType === 15) {
+        // Harley-Davidson 45° V-Twin (Milwaukee-Eight 1,868cc) — legendary uneven "potato-potato-potato"!
+        // Firing angles in 720° 4-stroke cycle: 0° and 315° (short 315° gap, long 405° gap!)
+        const cyc = ((p % FOUR_PI) + FOUR_PI) % FOUR_PI;
+        const f1 = cyc;
+        const f2 = Math.abs(cyc - (315 * Math.PI) / 180);
+        const pulse1 = Math.exp(-Math.pow(Math.min(f1, FOUR_PI - f1) / 0.32, 2));
+        const pulse2 = Math.exp(-Math.pow(Math.min(f2, FOUR_PI - f2) / 0.32, 2)) * 0.90;
+        const twinEnv = pulse1 + pulse2;
+        const loadAmt = this.loadSmooth;
+        const rawTwin =
+          (0.95 * Math.sin(0.5 * p) +
+            0.78 * Math.sin(p + 0.4) +
+            0.52 * Math.sin(1.5 * p + 0.8) +
+            0.38 * Math.sin(2 * p + 0.25) +
+            0.24 * Math.sin(3 * p + 1.05)) *
+            (0.26 + 1.35 * twinEnv) +
+          (pulse1 * 0.48 + pulse2 * 0.40) * (0.65 + loadAmt * 0.45);
+        // Deep dual chrome pipes bass + subtle air-cooled pushrod thump
+        const shapedTwin = Math.tanh(rawTwin * (1.05 + loadAmt * 0.58)) * 0.56;
+        const twinDepth = this.applyExhaustDepth(
+          shapedTwin,
+          invSr,
+          96 + rpmNorm * 195,
+          560 + rpmNorm * 1180 + this.throttleSmooth * 380,
+          0.56,
+          0.38,
+          0.24
+        );
+        const twinLevel = (0.42 + rpmNorm * 0.26 + loadAmt * 0.24) * (1 - this.dfcoSmooth * 0.32);
+        combustSample = twinDepth * twinLevel;
+      } else if (engineType === 16) {
+        // High-Revving Superbike (Hayabusa / Yamaha R1 Crossplane / Ninja ZX-10R / Ducati V4)
+        // Differentiate uneven R1 Crossplane/Ducati V4 growl vs smooth screamer I4 via cylinders/heavyV8/pitch
+        const scream = Math.max(0, Math.min(1, (scaledRpm - 5500) / 8500));
+        const loadAmt = this.loadSmooth;
+        const isUneven = pitchScale > 1.08 || (pitchScale >= 0.99 && pitchScale <= 1.01); // V4 (1.10) & R1 Crossplane (1.00)
+        const rawBike = isUneven
+          ? (0.62 + 0.34 * loadAmt) * Math.sin(1.5 * p + 0.15) +
+            (0.95 + 0.36 * loadAmt) * Math.sin(2 * p) +
+            (0.58 + 0.38 * scream) * Math.sin(2.5 * p + 0.6) +
+            (0.76 + 0.42 * scream) * Math.sin(4 * p + 0.3) +
+            (0.42 + 0.34 * scream) * Math.sin(6 * p + 0.8) +
+            (0.28 + 0.26 * scream) * Math.sin(8 * p + 0.5)
+          : (0.98 + 0.34 * loadAmt) * Math.sin(2 * p) +
+            (0.74 + 0.44 * scream) * Math.sin(4 * p + 0.25) +
+            (0.50 + 0.38 * scream) * Math.sin(6 * p + 0.55) +
+            (0.34 + 0.32 * scream) * Math.sin(8 * p + 0.95) +
+            (0.20 + 0.24 * scream) * Math.sin(10 * p + 0.4);
+        const pulsedBike = rawBike * (0.80 + this.fireEnv * (0.24 + loadAmt * 0.18));
+        const shapedBike = Math.tanh(pulsedBike * (0.82 + loadAmt * 0.55 + scream * 0.68)) * 0.46;
+        const bikeDepth = this.applyExhaustDepth(
+          shapedBike,
+          invSr,
+          240 + rpmNorm * 620,
+          980 + rpmNorm * 2250 + scream * 1400,
+          0.38,
+          0.26,
+          0.16
+        );
+        const bikeLevel = (0.30 + rpmNorm * 0.30 + loadAmt * 0.16 + scream * 0.12) * (1 - this.dfcoSmooth * 0.28);
+        combustSample = bikeDepth * bikeLevel;
       } else {
         // Inline-4 Premio Engine (1ZZ-FE / 1NZ-FE / 1AZ-FSE) — warm 4-cyl firing thump & real exhaust throat
         sampleOrderTable(RPM_TABLE_I4, scaledRpm, orders);
